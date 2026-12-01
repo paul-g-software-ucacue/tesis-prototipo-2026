@@ -62,7 +62,9 @@
 # ampliados: el reporte general tiene a los docentes del listado, cada fila igual a su reporte
 # individual y los totales iguales a la suma de las filas; se descarga en PDF/A y en CSV con los
 # mismos datos, cada descarga queda como REPORTE_GENERAL_DESCARGADO y no cambia durante la
-# reforma. Desde F19-H02 (D-120; specs/061-exportacion-siga/contracts/demostracion.md), R11 y la suma
+# reforma. Desde F21-H01 (D-122; specs/062-mi-distributivo/contracts/demostracion.md), R12 («Mi
+# distributivo» de docente.demo) y R1 y R5 ampliados. Desde F19-H02 (D-120;
+# specs/061-exportacion-siga/contracts/demostracion.md), R11 y la suma
 # de verificación y el registro de cada exportación en R1, R4, R5 y R9. Desde F19-H01 (D-119;
 # specs/060-csv-siga/contracts/demostracion.md), R9 y R10, y R1, R4
 # y R5 ampliados: secretaria.demo genera el CSV para SIGA de la versión 1, con una fila por
@@ -1455,6 +1457,11 @@ readonly CARGADO_SIGA="servicio = 'reporting' and accion = 'LAYOUT_SIGA_CARGADO'
 # F19-H02 (D-120): las exportaciones a SIGA y el rechazo de una versión no exportable.
 readonly EXPORTACIONES_SIGA="$GATEWAY/api/reporting/periodos/$PERIODO/exportaciones-siga"
 readonly RECHAZADA_SIGA="servicio = 'reporting' and accion = 'EXPORTACION_SIGA_RECHAZADA'"
+# F21-H01 (D-122): «Mi distributivo» de docente.demo ($DESIGNADO), que tiene la identificación de una
+# docente ficticia con carga; docente.coordinador.demo no tiene identificación.
+readonly MI_DISTRIBUTIVO="$GATEWAY/api/reporting/periodos/$PERIODO/mi-distributivo"
+readonly SU_CEDULA=0109990341
+readonly SIN_DOCENTE=docente.coordinador.demo
 readonly ADMINISTRADOR=admin.demo
 
 hash_publicado() {
@@ -1565,6 +1572,14 @@ reportes_sin_publicacion() {
     iniciar "$SECRETARIA"
     pedir GET "$CSV_SIGA" "Bearer $token"
     es_codigo 409 REPORTING_SIN_PUBLICACION || return 1
+    # F21-H01: «Mi distributivo» tampoco: no hay publicación.
+    iniciar "$DESIGNADO"
+    pedir GET "$GATEWAY/api/reporting/mi-distributivo/publicaciones" "Bearer $token"
+    [[ $estado == 200 && $(jq --arg p "$PERIODO" '[.[] | select(.periodo == $p)] | length' <<<"$cuerpo") == 0 ]] \
+        || return 1
+    pedir GET "$MI_DISTRIBUTIVO" "Bearer $token"
+    es_codigo 409 REPORTING_SIN_PUBLICACION || return 1
+    iniciar "$SECRETARIA"
     # F19-H02: el 409 de «sin publicación» no es un rechazo por firmas ni una exportación.
     [[ $(exportaciones_de_la_corrida) == 0 ]] || return 1
     exportaciones_siga || return 1
@@ -1874,6 +1889,55 @@ exportacion_siga_inmutable() {
     [[ $(consultar_base "select count(*) from reporting.exportacion_siga") == "$antes" ]]
 }
 
+# --- R12. «Mi distributivo» de la versión 1 (F21-H01, D-122; specs/062-mi-distributivo/contracts/demostracion.md) ---
+# El enlace de la notificación de un título para un usuario (por defecto, docente.demo).
+enlace_de() {  # enlace_de <título> [usuario]
+    consultar_base "select enlace from notificaciones.notificacion where destinatario = '${2:-$DESIGNADO}'
+        and periodo = '$PERIODO' and titulo = '$1' and recibida_en >= '$inicio'
+        order by recibida_en desc limit 1"
+}
+
+mi_distributivo() {
+    local descargas_antes
+    # El reporte individual de la docente, pedido por el Rector, para comparar.
+    iniciar "$RECTOR"
+    pedir GET "$(ruta_del_reporte "$SU_CEDULA")" "Bearer $token"
+    [[ $estado == 200 ]] || { echo "       el reporte del Rector: $estado" >&2; return 1; }
+    jq -S 'del(.generadoPor, .generadoEn)' <<<"$cuerpo" >"$carpeta/su-reporte.json"
+    bajar "$(ruta_del_reporte "$SU_CEDULA")" csv "$carpeta/su-reporte.csv"
+    [[ $estado == 200 ]] || return 1
+    # SC-001: lo que ve docente.demo es su reporte individual.
+    iniciar "$DESIGNADO"
+    pedir GET "$MI_DISTRIBUTIVO" "Bearer $token"
+    [[ $estado == 200 && $(jq -S 'del(.generadoPor, .generadoEn)' <<<"$cuerpo") == "$(cat "$carpeta/su-reporte.json")" ]] \
+        || { echo "       Mi distributivo: $estado" >&2; return 1; }
+    echo "       $(jq -r '.docente.nombre' <<<"$cuerpo"): $(jq '.asignaturas | length' <<<"$cuerpo") asignaturas, $(jq '.horas.total' <<<"$cuerpo") h"
+    # US2: sus descargas, el CSV idéntico al del Rector, y su bitácora (SC-005).
+    descargas_antes=$(entradas "$DESCARGADO and usuario = '$DESIGNADO'")
+    bajar "$MI_DISTRIBUTIVO" csv "$carpeta/mi-distributivo.csv"
+    [[ $estado == 200 ]] && cmp -s "$carpeta/su-reporte.csv" "$carpeta/mi-distributivo.csv" \
+        || { echo "       el CSV de Mi distributivo: $estado" >&2; return 1; }
+    bajar "$MI_DISTRIBUTIVO" pdf "$carpeta/mi-distributivo.pdf"
+    [[ $estado == 200 && $(head -c 4 "$carpeta/mi-distributivo.pdf") == '%PDF' ]] || return 1
+    esperar 60 hay_entradas $((descargas_antes + 2)) "$DESCARGADO and usuario = '$DESIGNADO'
+        and objeto ->> 'identificacion' = '$SU_CEDULA'" \
+        || { echo "       entradas: $(entradas "$DESCARGADO and usuario = '$DESIGNADO'")" >&2; return 1; }
+    # SC-002 y SC-003: el docente no ve el de otro por «Reportes», y el Rector no usa «Mi distributivo».
+    pedir GET "$(ruta_del_reporte 0109990010)" "Bearer $token"
+    es_codigo 403 SEGURIDAD_ACCESO_NO_AUTORIZADO || { echo "       el docente, otro reporte: $estado" >&2; return 1; }
+    iniciar "$RECTOR"
+    pedir GET "$MI_DISTRIBUTIVO" "Bearer $token"
+    es_codigo 403 SEGURIDAD_ACCESO_NO_AUTORIZADO || { echo "       el Rector: $estado" >&2; return 1; }
+    # FR-008: una cuenta sin docente.
+    iniciar "$SIN_DOCENTE"
+    pedir GET "$MI_DISTRIBUTIVO" "Bearer $token"
+    es_codigo 409 REPORTING_CUENTA_SIN_DOCENTE || { echo "       sin docente: $estado" >&2; return 1; }
+    cp "$carpeta/su-reporte.json" "$carpeta/mi-distributivo-version-1.json"
+    # US3: la notificación de la publicación lleva a «Mi distributivo».
+    [[ $(enlace_de "$PUBLICADA") == /mi-distributivo ]] \
+        || { echo "       el enlace de la publicación: $(enlace_de "$PUBLICADA")" >&2; return 1; }
+}
+
 # --- R10. Otro layout cambia las columnas sin tocar el código; uno inválido se rechaza (US3) ---
 layout_siga_nuevo() {
     local antes numero
@@ -2005,6 +2069,19 @@ reporte_durante_la_reforma() {
     [[ $(cabecera X-Suma-Verificacion) == "$(cat "$carpeta/suma-version-1")" \
         && $(exportaciones_de_la_corrida) == $((exportadas_antes + 1)) ]] \
         || { echo "       la exportación durante la reforma no es la de la versión 1" >&2; igual=1; }
+    # F21-H01: «Mi distributivo» sale de la versión 1, y la reforma lleva al docente a él.
+    iniciar "$DESIGNADO"
+    pedir GET "$MI_DISTRIBUTIVO" "Bearer $token"
+    # El mismo reporte; solo cambia publicacion.enReforma, que ahora es true.
+    [[ $estado == 200 && $(jq -S 'del(.generadoPor, .generadoEn, .publicacion.enReforma)' <<<"$cuerpo") \
+        == "$(jq -S 'del(.publicacion.enReforma)' "$carpeta/mi-distributivo-version-1.json")" \
+        && $(jq '.publicacion.enReforma' <<<"$cuerpo") == true ]] \
+        || { echo "       Mi distributivo cambió durante la reforma: $estado" >&2; igual=1; }
+    # Un docente va a «Mi distributivo»; docente.demo, que además es el Responsable de consolidación
+    # designado, va a «Consolidado»: la reforma vuelve a su etapa, y ahí le toca trabajar.
+    [[ $(enlace_de "$REFORMADA" "$SIN_DOCENTE") == /mi-distributivo \
+        && $(enlace_de "$REFORMADA") == /consolidado ]] \
+        || { echo "       los enlaces de la reforma: $(enlace_de "$REFORMADA" "$SIN_DOCENTE") y $(enlace_de "$REFORMADA")" >&2; igual=1; }
     # Las horas vuelven a las de antes: los pasos 25 a 27 recorren la versión 2 con la oferta del
     # inicio de la prueba.
     iniciar "$VICERRECTOR"
@@ -2088,6 +2165,7 @@ verificar R8 "El general en PDF/A sin campos y en CSV con los mismos datos; dos 
 verificar R9 "El CSV para SIGA de la versión 1: una fila por asignatura y actividad, los totales del general, las convenciones de SENESCYT, dos archivos idénticos con la misma suma de verificación, 2 exportaciones registradas y 2 entradas CSV_SIGA_GENERADO con la suma" csv_siga_por_defecto
 verificar R10 "Un layout nuevo cambia las columnas sin tocar el código; uno inválido se rechaza con 2 problemas y no cambia el vigente" layout_siga_nuevo
 verificar R11 "Las exportaciones a SIGA no se modifican ni se borran" exportacion_siga_inmutable
+verificar R12 "$DESIGNADO ve solo su distributivo de la versión 1, igual a su reporte individual; descarga su PDF y su CSV con su bitácora; el Rector y una cuenta sin docente no lo ven; la notificación lleva a «Mi distributivo»" mi_distributivo
 verificar R4 "$COORDINADOR y $DESIGNADO, 403 en el individual y el general; un docente que no está, 404; una identificación o un periodo inválidos, 400; $RECTOR, $COORDINADOR y $ADMINISTRADOR, 403 en el CSV para SIGA y el layout" reporte_sin_acceso
 if [[ $CONSERVAR == PUBLICADO ]]; then
     if ((fallas > 0)); then

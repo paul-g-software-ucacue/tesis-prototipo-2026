@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -47,6 +48,25 @@ class CargaUsuariosDemoTest {
                     .allMatch(nombre -> nombre.endsWith(".demo"))
                     .doesNotHaveDuplicates();
             assertThat(usuarios.stream().flatMap(u -> u.roles().stream()).distinct()).hasSize(10);
+        }
+    }
+
+    // F21-H01 (D-122): docente.demo es una docente ficticia con carga, para «Mi distributivo»;
+    // docente.coordinador.demo queda sin identificación, para el caso de la cuenta sin docente.
+    @Test
+    void dadoElArchivoVersionado_cuandoSeLee_entoncesDocenteDemoTieneSuIdentificacion()
+            throws IOException {
+        try (InputStream archivo =
+                CargaUsuariosDemo.class.getResourceAsStream("/" + CargaUsuariosDemo.ARCHIVO)) {
+            Map<String, Optional<String>> identificaciones =
+                    CargaUsuariosDemo.leer(archivo).stream()
+                            .collect(
+                                    Collectors.toMap(
+                                            CargaUsuariosDemo.UsuarioDemo::usuario,
+                                            CargaUsuariosDemo.UsuarioDemo::identificacion));
+
+            assertThat(identificaciones.get("docente.demo")).contains("0109990341");
+            assertThat(identificaciones.get("docente.coordinador.demo")).isEmpty();
         }
     }
 

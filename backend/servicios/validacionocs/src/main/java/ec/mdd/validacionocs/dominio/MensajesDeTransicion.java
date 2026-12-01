@@ -18,8 +18,8 @@ public final class MensajesDeTransicion {
     /**
      * La ruta de la SPA donde se ve el distributivo en cada etapa de llegada, que el rol de la
      * etapa por defecto puede abrir. El Gestor de unidad no tiene una pantalla del distributivo: va
-     * al inicio. PUBLICADO va al inicio, salvo las coordinaciones, que van a la oferta (F18-H01,
-     * D-111; ver {@link #de}).
+     * al inicio. PUBLICADO va al inicio, salvo las coordinaciones, que van a la oferta, y los
+     * docentes, que van a «Mi distributivo» (F18-H01, D-111, F21-H01, D-122; ver {@link #de}).
      */
     private static final Map<TipoDeEtapa, String> ENLACES =
             Map.of(
@@ -68,9 +68,9 @@ public final class MensajesDeTransicion {
                         && transicion.hacia() == TipoDeEtapa.PUBLICADO;
         for (DestinoDeNotificacion destino : proceso.destinoDe(transicion)) {
             // F18-H01 (D-111): la publicación dice que es la versión oficial. Las coordinaciones
-            // van
-            // a la oferta, cuya tarjeta del flujo muestra la constancia; los docentes y Talento
-            // Humano no pueden abrir otra pantalla del distributivo hasta F19, y van al inicio.
+            // van a la oferta, cuya tarjeta del flujo muestra la constancia; los docentes, a «Mi
+            // distributivo» (F21-H01, D-122); Talento Humano no tiene una pantalla del distributivo
+            // publicado y va al inicio.
             if (publicacion) {
                 mensajes.add(
                         new MensajeDeTransicion(
@@ -79,9 +79,7 @@ public final class MensajesDeTransicion {
                                 "Versión "
                                         + transicion.version()
                                         + ". Es la versión oficial del periodo.",
-                                destino.rol().equals("COORDINADOR_CARRERA")
-                                        ? "/oferta"
-                                        : enlaceDe(TipoDeEtapa.PUBLICADO)));
+                                enlaceDeLaPublicacion(destino)));
                 continue;
             }
             mensajes.add(
@@ -168,12 +166,28 @@ public final class MensajesDeTransicion {
         return List.copyOf(mensajes);
     }
 
-    // Como la publicación (D-111): las coordinaciones a la oferta, los docentes y Talento Humano al
-    // inicio, y el rol de la etapa de llegada a la de su etapa.
+    /**
+     * «Mi distributivo», la pantalla del docente con su distributivo publicado (F21-H01, D-122).
+     */
+    static final String MI_DISTRIBUTIVO = "/mi-distributivo";
+
+    // D-111 y D-122: las coordinaciones a la oferta, los docentes a «Mi distributivo» y los demás
+    // (Talento Humano) al inicio.
+    private static String enlaceDeLaPublicacion(DestinoDeNotificacion destino) {
+        return switch (destino.rol()) {
+            case "COORDINADOR_CARRERA" -> "/oferta";
+            case "DOCENTE" -> MI_DISTRIBUTIVO;
+            default -> enlaceDe(TipoDeEtapa.PUBLICADO);
+        };
+    }
+
+    // Como la publicación (D-111, D-122): las coordinaciones a la oferta, los docentes a «Mi
+    // distributivo», Talento Humano al inicio, y el rol de la etapa de llegada a la de su etapa.
     private static String enlaceDeLaReforma(DestinoDeNotificacion destino, TipoDeEtapa llegada) {
         return switch (destino.rol()) {
             case "COORDINADOR_CARRERA" -> "/oferta";
-            case "DOCENTE", "OPERADOR_DATOS" -> "/";
+            case "DOCENTE" -> MI_DISTRIBUTIVO;
+            case "OPERADOR_DATOS" -> "/";
             default -> enlaceDe(llegada);
         };
     }

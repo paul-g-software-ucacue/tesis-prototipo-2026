@@ -17,7 +17,9 @@ export type Formato = 'pdf' | 'csv';
 /** Qué reporte se descarga: el individual de un docente o el general del periodo. */
 export type DeQueReporte =
   | { tipo: 'individual'; periodo: string; identificacion: string }
-  | { tipo: 'general'; periodo: string };
+  | { tipo: 'general'; periodo: string }
+  // F21-H01 (D-122): «Mi distributivo», el reporte del docente de la sesión, sin identificación.
+  | { tipo: 'mio'; periodo: string };
 
 /** Los periodos con versión publicada vigente, de la publicación más reciente a la más antigua. */
 export function usePublicaciones() {
@@ -70,6 +72,12 @@ export function useReporteGeneral(periodo: string | null, habilitado: boolean) {
 }
 
 async function pedirArchivo(reporte: DeQueReporte, formato: Formato) {
+  if (reporte.tipo === 'mio') {
+    const opciones = { params: { path: { periodo: reporte.periodo } }, parseAs: 'blob' as const };
+    return formato === 'pdf'
+      ? apiReporting.GET('/api/reporting/periodos/{periodo}/mi-distributivo.pdf', opciones)
+      : apiReporting.GET('/api/reporting/periodos/{periodo}/mi-distributivo.csv', opciones);
+  }
   if (reporte.tipo === 'general') {
     const opciones = { params: { path: { periodo: reporte.periodo } }, parseAs: 'blob' as const };
     return formato === 'pdf'
@@ -92,6 +100,9 @@ async function pedirArchivo(reporte: DeQueReporte, formato: Formato) {
 }
 
 function nombrePorDefecto(reporte: DeQueReporte, formato: Formato) {
+  if (reporte.tipo === 'mio') {
+    return `mi-distributivo-${reporte.periodo}.${formato}`;
+  }
   return reporte.tipo === 'general'
     ? `reporte-general-${reporte.periodo}.${formato}`
     : `reporte-individual-${reporte.periodo}-${reporte.identificacion}.${formato}`;

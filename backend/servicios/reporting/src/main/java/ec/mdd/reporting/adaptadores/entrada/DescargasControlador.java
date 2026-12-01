@@ -63,7 +63,8 @@ class DescargasControlador implements DescargasApi {
                 descargar.descargarGeneral(periodo, Formato.CSV, ReportesControlador.quien()));
     }
 
-    private static ResponseEntity<Resource> respuesta(ArchivoDelReporte archivo) {
+    // También la usa «Mi distributivo» (F21-H01): las mismas cabeceras para el mismo reporte.
+    static ResponseEntity<Resource> respuesta(ArchivoDelReporte archivo) {
         return ResponseEntity.ok()
                 .contentType(archivo.formato() == Formato.PDF ? MediaType.APPLICATION_PDF : CSV)
                 .header(

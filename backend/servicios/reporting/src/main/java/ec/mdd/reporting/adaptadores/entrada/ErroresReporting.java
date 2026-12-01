@@ -7,6 +7,7 @@ import ec.mdd.plataforma.errores.nucleo.EntradaCatalogo;
 import ec.mdd.reporting.dominio.ArchivoIlegible;
 import ec.mdd.reporting.dominio.CondicionesDeExportacion;
 import ec.mdd.reporting.dominio.ContenidoInconsistente;
+import ec.mdd.reporting.dominio.CuentaSinDocente;
 import ec.mdd.reporting.dominio.DocenteSinDistributivo;
 import ec.mdd.reporting.dominio.ExportacionRechazada;
 import ec.mdd.reporting.dominio.InconsistenciasAbiertas;
@@ -35,6 +36,14 @@ class ErroresReporting implements CatalogoDeErrores {
                         "Sin distributivo publicado",
                         "El periodo todavía no tiene un distributivo publicado. Los reportes salen"
                                 + " de la versión publicada."),
+                // F21-H01 (D-122): «Mi distributivo» con una cuenta sin docente.
+                EntradaCatalogo.de(
+                        CuentaSinDocente.class,
+                        "REPORTING_CUENTA_SIN_DOCENTE",
+                        409,
+                        "Cuenta sin docente",
+                        "Tu cuenta no está asociada a un docente, así que no hay un distributivo que"
+                                + " mostrar. Comunícate con el administrador."),
                 EntradaCatalogo.de(
                         DocenteSinDistributivo.class,
                         "REPORTING_DOCENTE_SIN_DISTRIBUTIVO",

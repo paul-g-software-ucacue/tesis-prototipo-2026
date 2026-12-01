@@ -21,6 +21,7 @@ import { Inconsistencias } from './pantallas/inconsistencias/Inconsistencias';
 import { Oferta } from './pantallas/oferta/Oferta';
 import { Plantillas } from './pantallas/plantillas/Plantillas';
 import { Preparacion } from './pantallas/preparacion/Preparacion';
+import { MiDistributivo } from './pantallas/mi-distributivo/MiDistributivo';
 import { Reportes } from './pantallas/reportes/Reportes';
 import { Siga } from './pantallas/siga/Siga';
 import { Periodos } from './pantallas/periodos/Periodos';
@@ -183,6 +184,14 @@ export const rutasDeLaSpa: RouteObject[] = [
         element: (
           <RutaConPermiso funcionalidad="BITACORA" tipo="LECTURA">
             <Bitacora />
+          </RutaConPermiso>
+        ),
+      },
+      {
+        path: 'mi-distributivo',
+        element: (
+          <RutaConPermiso funcionalidad="MI_DISTRIBUTIVO" tipo="LECTURA">
+            <MiDistributivo />
           </RutaConPermiso>
         ),
       },

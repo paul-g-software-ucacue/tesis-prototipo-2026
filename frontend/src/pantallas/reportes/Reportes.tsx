@@ -58,7 +58,7 @@ export const AVISO_DEL_CSV =
 
 const CAPTION = { captionSide: 'top', textAlign: 'left', px: 0 } as const;
 
-function DeLaPublicacion({ publicacion }: { publicacion: Publicacion }) {
+export function DeLaPublicacion({ publicacion }: { publicacion: Publicacion }) {
   return (
     <>
       <Typography variant="body1" sx={{ my: 1 }}>
@@ -75,7 +75,7 @@ function DeLaPublicacion({ publicacion }: { publicacion: Publicacion }) {
   );
 }
 
-function Descargas({ reporte }: { reporte: DeQueReporte }) {
+export function Descargas({ reporte }: { reporte: DeQueReporte }) {
   const [descargando, setDescargando] = useState<Formato | null>(null);
   const [fallo, setFallo] = useState<MensajeDeError | null>(null);
   const [avisoDelCsv, setAvisoDelCsv] = useState(false);
@@ -124,7 +124,14 @@ function Descargas({ reporte }: { reporte: DeQueReporte }) {
   );
 }
 
-function Reporte({ reporte }: { reporte: ReporteIndividual }) {
+export function Reporte({
+  reporte,
+  descargas,
+}: {
+  reporte: ReporteIndividual;
+  /** De dónde descargarlo; por defecto, el reporte individual del docente (F21-H01: «mio»). */
+  descargas?: DeQueReporte;
+}) {
   const titulo = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     titulo.current?.focus();
@@ -265,11 +272,13 @@ function Reporte({ reporte }: { reporte: ReporteIndividual }) {
       </TableContainer>
 
       <Descargas
-        reporte={{
-          tipo: 'individual',
-          periodo: reporte.publicacion.periodo,
-          identificacion: docente.identificacion,
-        }}
+        reporte={
+          descargas ?? {
+            tipo: 'individual',
+            periodo: reporte.publicacion.periodo,
+            identificacion: docente.identificacion,
+          }
+        }
       />
     </section>
   );
