@@ -7,6 +7,7 @@ import ec.mdd.plataforma.errores.nucleo.EntradaCatalogo;
 import ec.mdd.plataforma.pruebas.VerificadorDeCatalogo;
 import ec.mdd.reporting.dominio.ArchivoIlegible;
 import ec.mdd.reporting.dominio.ContenidoInconsistente;
+import ec.mdd.reporting.dominio.CuentaSinDocente;
 import ec.mdd.reporting.dominio.DocenteSinDistributivo;
 import ec.mdd.reporting.dominio.ExportacionRechazada;
 import ec.mdd.reporting.dominio.LayoutInvalido;
@@ -40,6 +41,7 @@ class ErroresReportingTest {
                                 ArchivoDemasiadoGrande.class,
                                 "REPORTING_ARCHIVO_DEMASIADO_GRANDE",
                                 413),
+                        tuple(CuentaSinDocente.class, "REPORTING_CUENTA_SIN_DOCENTE", 409),
                         tuple(ExportacionRechazada.class, "REPORTING_VERSION_NO_EXPORTABLE", 409),
                         tuple(
                                 ContenidoInconsistente.class,

@@ -46,6 +46,8 @@ class ClientesDeReportingTest {
     private final ContenidoDesdeGeneracion contenido =
             new ContenidoDesdeGeneracion(consultas, receptor.base());
     private final FirmasDesdeFirma firmas = new FirmasDesdeFirma(consultas, receptor.base());
+    private final IdentificacionDesdeUsuarios cuentas =
+            new IdentificacionDesdeUsuarios(consultas, receptor.base());
 
     @AfterEach
     void cerrar() {
@@ -281,5 +283,33 @@ class ClientesDeReportingTest {
 
         assertThat(contenido.contenido("2026-I", 1, "0109990099")).isEmpty();
         assertThat(contenido.docentes("2026-I", 7)).isEmpty();
+    }
+
+    // F21-H01 (D-122): la identificación de la cuenta del docente, de Usuarios.
+    @Test
+    void dadaUnaCuentaConIdentificacion_cuandoSePide_entoncesLaDa() {
+        receptor.responderConsulta(
+                "/interno/usuarios/docente.demo/identificacion",
+                200,
+                "{\"identificacion\":\"0109990341\"}");
+
+        assertThat(cuentas.de("docente.demo")).contains("0109990341");
+    }
+
+    @Test
+    void dadaUnaCuentaSinIdentificacionOEnBlanco_cuandoSePide_entoncesVacio() {
+        receptor.responderConsulta("/interno/usuarios/sin.docente/identificacion", 404, "{}");
+        receptor.responderConsulta(
+                "/interno/usuarios/en.blanco/identificacion", 200, "{\"identificacion\":\"  \"}");
+
+        assertThat(cuentas.de("sin.docente")).isEmpty();
+        assertThat(cuentas.de("en.blanco")).isEmpty();
+    }
+
+    @Test
+    void dadoUnErrorDeUsuarios_cuandoSePideLaIdentificacion_entoncesErrorDelProceso() {
+        receptor.responderConsulta("/interno/usuarios/docente.demo/identificacion", 500, "{}");
+
+        assertThatThrownBy(() -> cuentas.de("docente.demo")).isInstanceOf(ProcesoConError.class);
     }
 }

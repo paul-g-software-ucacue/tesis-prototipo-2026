@@ -6,17 +6,20 @@ import ec.mdd.reporting.adaptadores.salida.ExportacionesSigaJdbc;
 import ec.mdd.reporting.adaptadores.salida.ExportadorSigaCsv;
 import ec.mdd.reporting.adaptadores.salida.FirmasDesdeFirma;
 import ec.mdd.reporting.adaptadores.salida.GeneradorDeReportePdfa;
+import ec.mdd.reporting.adaptadores.salida.IdentificacionDesdeUsuarios;
 import ec.mdd.reporting.adaptadores.salida.LayoutsGuardadosJdbc;
 import ec.mdd.reporting.adaptadores.salida.LectorDeLayoutYaml;
 import ec.mdd.reporting.adaptadores.salida.PublicacionesDesdeAprobacion;
 import ec.mdd.reporting.adaptadores.salida.RegistroEnBitacoraEventos;
 import ec.mdd.reporting.adaptadores.salida.TransaccionSpring;
 import ec.mdd.reporting.aplicacion.ConsultarExportacionesSigaServicio;
+import ec.mdd.reporting.aplicacion.ConsultarMiDistributivoServicio;
 import ec.mdd.reporting.aplicacion.ConsultarReportesServicio;
 import ec.mdd.reporting.aplicacion.DescargarReporteServicio;
 import ec.mdd.reporting.aplicacion.GenerarCsvSigaServicio;
 import ec.mdd.reporting.aplicacion.GestionarLayoutSigaServicio;
 import ec.mdd.reporting.puertos.entrada.ConsultarExportacionesSiga;
+import ec.mdd.reporting.puertos.entrada.ConsultarMiDistributivo;
 import ec.mdd.reporting.puertos.entrada.ConsultarReportes;
 import ec.mdd.reporting.puertos.entrada.DescargarReporte;
 import ec.mdd.reporting.puertos.entrada.GenerarCsvSiga;
@@ -26,6 +29,7 @@ import ec.mdd.reporting.puertos.salida.ExportacionesSiga;
 import ec.mdd.reporting.puertos.salida.ExportadorSiga;
 import ec.mdd.reporting.puertos.salida.FirmasDeLasVersiones;
 import ec.mdd.reporting.puertos.salida.GeneradorDePdf;
+import ec.mdd.reporting.puertos.salida.IdentificacionDeCuentas;
 import ec.mdd.reporting.puertos.salida.LayoutsGuardados;
 import ec.mdd.reporting.puertos.salida.LectorDeLayout;
 import ec.mdd.reporting.puertos.salida.PublicacionesDelDistributivo;
@@ -58,6 +62,22 @@ public class ConfiguracionReporting {
             ConsultasEntreProcesos consultas,
             @Value("${mdd.procesos.distributivo}") URI distributivo) {
         return new ContenidoDesdeGeneracion(consultas, distributivo);
+    }
+
+    /** «Mi distributivo»: el reporte individual del docente de la sesión (F21-H01, D-122). */
+    @Bean
+    public ConsultarMiDistributivo consultarMiDistributivo(
+            ConsultarReportes reportes,
+            DescargarReporte descargas,
+            IdentificacionDeCuentas cuentas) {
+        return new ConsultarMiDistributivoServicio(reportes, descargas, cuentas);
+    }
+
+    /** La identificación de la cuenta del docente, de Usuarios (F21-H01, D-122). */
+    @Bean
+    public IdentificacionDeCuentas identificacionDeCuentas(
+            ConsultasEntreProcesos consultas, @Value("${mdd.procesos.identidad}") URI identidad) {
+        return new IdentificacionDesdeUsuarios(consultas, identidad);
     }
 
     /** La cadena de firmas de una versión, de Firma (F19-H02, D-120). */

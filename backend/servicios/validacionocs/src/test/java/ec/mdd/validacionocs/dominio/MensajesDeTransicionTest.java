@@ -203,8 +203,12 @@ class MensajesDeTransicionTest {
                         });
         assertThat(mensajes)
                 .extracting(mensaje -> mensaje.destino().rol() + " " + mensaje.enlace())
+                // F21-H01 (D-122): el docente, a «Mi distributivo»; Talento Humano sigue en el
+                // inicio.
                 .containsExactlyInAnyOrder(
-                        "DOCENTE /", "OPERADOR_DATOS /", "COORDINADOR_CARRERA /oferta");
+                        "DOCENTE /mi-distributivo",
+                        "OPERADOR_DATOS /",
+                        "COORDINADOR_CARRERA /oferta");
         assertThat(MensajesDeTransicion.enlaceDe(TipoDeEtapa.PUBLICADO)).isEqualTo("/");
     }
 
@@ -238,7 +242,7 @@ class MensajesDeTransicionTest {
                 .extracting(mensaje -> mensaje.destino().rol() + " " + mensaje.enlace())
                 .containsExactlyInAnyOrder(
                         "RESPONSABLE_CONSOLIDACION /consolidado",
-                        "DOCENTE /",
+                        "DOCENTE /mi-distributivo",
                         "OPERADOR_DATOS /",
                         "COORDINADOR_CARRERA /oferta");
         assertThat(mensajes)

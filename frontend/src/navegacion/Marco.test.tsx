@@ -86,6 +86,50 @@ describe('Marco', () => {
     });
   });
 
+  describe('la opción «Mi distributivo» (F21-H01, D-122)', () => {
+    // Solo MI_DISTRIBUTIVO:LECTURA, del rol Docente (D-16).
+    const SIN_MI_DISTRIBUTIVO = {
+      RECTOR: ['DISTRIBUTIVO:LECTURA', 'REPORTES:LECTURA'],
+      SECRETARIA_GENERAL: ['REPORTES:LECTURA', 'PUBLICACION:APROBACION'],
+      ADMINISTRADOR: ['USUARIOS_ROLES:LECTURA', 'REPORTES:LECTURA', 'BITACORA:LECTURA'],
+    };
+
+    function sesionCon(permisos: string[]) {
+      instalarApiSimulada().responder(
+        'GET',
+        '/api/usuarios/sesion',
+        json(200, { usuario: 'demo', roles: [], permisos }),
+      );
+    }
+
+    it('aparece para DOCENTE', async () => {
+      sesionCon(['MI_DISTRIBUTIVO:LECTURA', 'MI_DISTRIBUTIVO:ESCRITURA']);
+      montarSpa('/');
+
+      expect(await screen.findByRole('link', { name: 'Mi distributivo' })).toHaveAttribute(
+        'href',
+        '/mi-distributivo',
+      );
+      expect(screen.queryByRole('link', { name: 'Reportes' })).not.toBeInTheDocument();
+    });
+
+    it('con los dos permisos, aparecen «Mi distributivo» y «Reportes»', async () => {
+      sesionCon(['MI_DISTRIBUTIVO:LECTURA', 'REPORTES:LECTURA']);
+      montarSpa('/');
+
+      expect(await screen.findByRole('link', { name: 'Mi distributivo' })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Reportes' })).toBeInTheDocument();
+    });
+
+    it.each(Object.entries(SIN_MI_DISTRIBUTIVO))('no aparece para %s', async (_, permisos) => {
+      sesionCon(permisos);
+      montarSpa('/');
+
+      await screen.findByText('demo', { selector: '[data-usuario]' });
+      expect(screen.queryByRole('link', { name: 'Mi distributivo' })).not.toBeInTheDocument();
+    });
+  });
+
   describe('la opción «Exportación a SIGA» (F19-H01, D-119)', () => {
     // Solo PUBLICACION:APROBACION (aclaración del 2026-11-22): la Secretaría general académica.
     const SIN_APROBACION = {

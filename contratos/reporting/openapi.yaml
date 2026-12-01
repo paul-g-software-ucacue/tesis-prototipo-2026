@@ -1,7 +1,8 @@
 # Contrato de Reporting (Publicación y consulta). F20-H01 (#268, D-115): el reporte individual del
 # docente sobre la versión publicada vigente, en pantalla, en PDF/A-2b y en CSV. F20-H02 (#269,
 # D-117): el reporte general consolidado de la institución, en los mismos tres formatos. F19-H01
-# (#266, D-119): el CSV para SIGA con el layout de exportación configurable.
+# (#266, D-119): el CSV para SIGA con el layout de exportación configurable. F21-H01 (#270, D-122):
+# «Mi distributivo», el reporte individual del docente de la sesión.
 openapi: 3.0.3
 info:
   title: MDD · reporting
@@ -21,6 +22,10 @@ tags:
     description: >-
       El CSV para SIGA de la versión publicada y el layout de exportación que lo define (RF-52,
       ADR-002, D-119). Solo la Secretaría general académica (PUBLICACION:APROBACION).
+  - name: MiDistributivo
+    description: >-
+      El distributivo publicado del docente de la sesión (F21-H01, RF-51, D-122). Nunca recibe una
+      identificación: sale de la cuenta.
 paths:
   /api/reporting/publicaciones:
     get:
@@ -311,6 +316,151 @@ paths:
           $ref: '../comun/errores.yaml#/components/responses/ProcesoConError'
         '504':
           $ref: '../comun/errores.yaml#/components/responses/ProcesoSinRespuesta'
+  /api/reporting/mi-distributivo/publicaciones:
+    get:
+      tags: [MiDistributivo]
+      operationId: listarMisPublicaciones
+      summary: Devuelve los periodos con distributivo publicado, del más reciente al más antiguo.
+      description: >-
+        Las mismas publicaciones vigentes de listarPublicaciones, para el docente (D-122). Vacío si
+        ninguno se publicó.
+      x-mdd-permiso: [MI_DISTRIBUTIVO:LECTURA]
+      responses:
+        '200':
+          description: Las publicaciones vigentes.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Publicacion'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
+        '502':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoConError'
+        '504':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoSinRespuesta'
+  /api/reporting/periodos/{periodo}/mi-distributivo:
+    parameters:
+      - $ref: '#/components/parameters/Periodo'
+    get:
+      tags: [MiDistributivo]
+      operationId: consultarMiDistributivo
+      summary: Devuelve el reporte individual del docente de la sesión, para la pantalla.
+      description: >-
+        El reporte individual del docente de la cuenta en la versión publicada vigente del periodo,
+        el mismo de consultarReporteIndividual (D-122). Ver no deja entrada en la bitácora.
+      x-mdd-permiso: [MI_DISTRIBUTIVO:LECTURA]
+      responses:
+        '200':
+          description: El reporte individual del docente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReporteIndividual'
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '404':
+          $ref: '#/components/responses/DocenteSinDistributivo'
+        '409':
+          $ref: '#/components/responses/SinDocenteOSinPublicacion'
+        '500':
+          $ref: '#/components/responses/ErrorDelReporte'
+        '502':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoConError'
+        '504':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoSinRespuesta'
+  /api/reporting/periodos/{periodo}/mi-distributivo.pdf:
+    parameters:
+      - $ref: '#/components/parameters/Periodo'
+    get:
+      tags: [MiDistributivo]
+      operationId: descargarMiDistributivoPdf
+      summary: Descarga el reporte individual del docente de la sesión en PDF/A-2b.
+      description: >-
+        El mismo archivo del reporte individual del docente de la sesión. Cada descarga deja la
+        entrada REPORTE_INDIVIDUAL_DESCARGADO en la bitácora antes de responder (D-115, D-122).
+      x-mdd-permiso: [MI_DISTRIBUTIVO:LECTURA]
+      responses:
+        '200':
+          description: El archivo.
+          headers:
+            Content-Disposition:
+              $ref: '#/components/headers/ContentDisposition'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '404':
+          $ref: '#/components/responses/DocenteSinDistributivo'
+        '409':
+          $ref: '#/components/responses/SinDocenteOSinPublicacion'
+        '500':
+          $ref: '#/components/responses/ErrorDelReporte'
+        '502':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoConError'
+        '504':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoSinRespuesta'
+  /api/reporting/periodos/{periodo}/mi-distributivo.csv:
+    parameters:
+      - $ref: '#/components/parameters/Periodo'
+    get:
+      tags: [MiDistributivo]
+      operationId: descargarMiDistributivoCsv
+      summary: Descarga el reporte individual del docente de la sesión en CSV.
+      description: >-
+        El mismo archivo del reporte individual del docente de la sesión. Cada descarga deja la
+        entrada REPORTE_INDIVIDUAL_DESCARGADO en la bitácora antes de responder (D-115, D-122).
+      x-mdd-permiso: [MI_DISTRIBUTIVO:LECTURA]
+      responses:
+        '200':
+          description: El archivo.
+          headers:
+            Content-Disposition:
+              $ref: '#/components/headers/ContentDisposition'
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '404':
+          $ref: '#/components/responses/DocenteSinDistributivo'
+        '409':
+          $ref: '#/components/responses/SinDocenteOSinPublicacion'
+        '500':
+          $ref: '#/components/responses/ErrorDelReporte'
+        '502':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoConError'
+        '504':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoSinRespuesta'
   /api/reporting/periodos/{periodo}/csv-siga:
     parameters:
       - $ref: '#/components/parameters/Periodo'
@@ -536,6 +686,14 @@ components:
         type: string
         pattern: '^[0-9a-f]{64}$'
   responses:
+    SinDocenteOSinPublicacion:
+      description: >-
+        El periodo no tiene versión publicada (REPORTING_SIN_PUBLICACION), o la cuenta de la sesión
+        no está asociada a un docente (REPORTING_CUENTA_SIN_DOCENTE).
+      content:
+        application/json:
+          schema:
+            $ref: '../comun/errores.yaml#/components/schemas/Error'
     NoExportable:
       description: >-
         Sin distributivo publicado (REPORTING_SIN_PUBLICACION), o la versión publicada no tiene

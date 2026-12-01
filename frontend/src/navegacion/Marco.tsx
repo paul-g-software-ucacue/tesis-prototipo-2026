@@ -42,6 +42,12 @@ interface Entrada {
 /** Las entradas del menú principal; las historias con pantallas agregan las suyas. */
 const ENTRADAS: Entrada[] = [
   { ruta: '/', texto: 'Inicio' },
+  // F21-H01 (D-122): el distributivo publicado del docente de la sesión.
+  {
+    ruta: '/mi-distributivo',
+    texto: 'Mi distributivo',
+    permiso: { funcionalidad: 'MI_DISTRIBUTIVO', tipo: 'LECTURA' },
+  },
   { ruta: '/roles', texto: 'Roles', permiso: { funcionalidad: 'USUARIOS_ROLES', tipo: 'LECTURA' } },
   {
     ruta: '/normativa',

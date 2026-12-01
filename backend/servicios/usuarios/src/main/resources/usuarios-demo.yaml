@@ -2,8 +2,10 @@
 # rol de la matriz D-16 y uno con dos roles. Aquí no hay contraseñas: en el equipo de demostración
 # salen de secretos/claves-demo, que genera deploy/equipo/preparar.sh; en local y en la CI, de
 # MDD_USUARIOS_DEMO_CLAVE. Si se agrega un usuario, hay que volver a correr preparar.sh en el equipo.
-# identificacion (opcional, F14-H01, D-102): la del docente del cargo vigente que representa la
-# cuenta, en los datos de prueba (08_cargos_autoridades.csv). Así Firma la reconoce como firmante.
+# identificacion (opcional): la del docente que representa la cuenta, en los datos de prueba. Para
+# un cargo (F14-H01, D-102), la del docente del cargo vigente (08_cargos_autoridades.csv), y Firma la
+# reconoce como firmante. Para «Mi distributivo» (F21-H01, D-122), la de un docente con carga
+# (06_docentes.csv) que no ocupa un cargo firmante.
 usuarios:
   - usuario: admin.demo
     nombre: Administración del sistema (demo)
@@ -37,6 +39,7 @@ usuarios:
   - usuario: docente.demo
     nombre: Docente (demo)
     roles: [DOCENTE]
+    identificacion: '0109990341'
   - usuario: docente.coordinador.demo
     nombre: Docente y coordinador (demo)
     roles: [DOCENTE, COORDINADOR_CARRERA]
