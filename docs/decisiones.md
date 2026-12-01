@@ -120,6 +120,7 @@ Este archivo es la **fuente única** de las decisiones que se toman durante el d
 | D-119 | 2026-11-22 | El CSV para SIGA: Reporting arma las filas de la versión publicada desde el contenido congelado completo y las comprueba contra el reporte general; las escribe el puerto `ExportadorSiga` con el layout de exportación, un YAML versionado que carga la Secretaría; el contenido congelado guarda el tipo de identificación | Aceptada | RF-52, RNF-COM-02, RNF-SEG-04, ADR-002, ADR-007, D-04, D-16, D-113, D-115, D-117 |
 | D-120 | 2026-11-28 | La exportación a SIGA: Reporting valida las firmas (ruta interna de Firma por versión) y las inconsistencias abiertas que Generación fija al congelar, rechaza con todos los motivos y lo anota en la bitácora; cada CSV entregado es una `ExportacionSiga` con su SHA-256, guardada con su entrada `CSV_SIGA_GENERADO` antes de entregar | Aceptada | RF-44, RF-53, RNF-INT-01, MD-07, MD-11, D-113, D-115, D-119 |
 | D-121 | 2026-11-28 | Tomcat sube a 11.0.29 y CVE-2026-133325 espera con una excepción de Grype hasta que se publique la 11.0.30 | Aceptada | D-54, D-118 |
+| D-122 | 2026-12-01 | «Mi distributivo»: Reporting resuelve la identificación de la cuenta del docente en Usuarios y muestra su reporte individual de la versión publicada vigente; la publicación y la reforma llevan al docente a esa pantalla; `docente.demo` recibe la identificación de una docente ficticia con carga | Aceptada | RF-41, RF-45, RF-51, C-06, D-16, D-102, D-111, D-113, D-115 |
 | ADR-020 | 2026-10-17 | Sesión por inactividad sin estado: token corto que la SPA renueva mientras hay actividad | Aceptada | ADR-014 (claims `nombre` e `inicio`, operación de renovación) |
 
 ---
@@ -2809,3 +2810,42 @@ La raíz del BCE se sacó de la cadena que trae el certificado de firma del auto
 - `datos`, `distributivo`, `identidad` y `salida` se despliegan con Tomcat 11.0.29.
 
 **Documentos que hay que poner al día.** Ninguno.
+
+## D-122. «Mi distributivo»: Reporting resuelve la identificación de la cuenta del docente en Usuarios y muestra su reporte individual de la versión publicada vigente; la publicación y la reforma llevan al docente a esa pantalla; `docente.demo` recibe la identificación de una docente ficticia con carga
+
+- **Estado:** Aceptada · **Fecha:** 2026-12-01 · **Decidido por:** autor de la tesis
+- **Origen:** F21-H01 (#270); aclaraciones del 2026-11-28 de `specs/062-mi-distributivo/spec.md` y su plan (`research.md` §1 a §10)
+- **Relacionadas:** RF-41, RF-45, RF-51, C-06, D-16, D-102, D-108, D-111, D-113, D-115; principios I, III, IV, V, VII, IX, X y XIII
+- **Estimación:** unas 16 h de las 26 h de la feature F21 en la planificación (`lean_inception/taller/dia3-features-revision.md`); unas 10 h quedan para F21-H02. El reparto lo confirma el autor.
+
+**Decisión.**
+- **Quién es el docente:** Reporting pide la identificación de la cuenta de la sesión a Usuarios, por `consultarIdentificacion` (`/interno/usuarios/{usuario}/identificacion`, D-102), con el puerto `IdentificacionDeCuentas` y un adaptador propio, `IdentificacionDesdeUsuarios`. Nunca la toma del pedido ni del token. Sin identificación, `REPORTING_CUENTA_SIN_DOCENTE` (409).
+- **El contenido:** `ConsultarMiDistributivoServicio` resuelve la identificación y delega en `ConsultarReportes` y `DescargarReporte` (D-115): el mismo reporte individual, los mismos errores y la misma entrada `REPORTE_INDIVIDUAL_DESCARGADO` por cada descarga, con el usuario del docente. Ver no se registra.
+- **La API:** el tag `MiDistributivo`, con `listarMisPublicaciones`, `consultarMiDistributivo`, `descargarMiDistributivoPdf` y `descargarMiDistributivoCsv`, todas con `MI_DISTRIBUTIVO:LECTURA` y ninguna con una identificación. «Reportes» no cambia.
+- **Los periodos:** todos los publicados; en los que el docente no tiene carga, el 404 de siempre (aclaración del 2026-11-28).
+- **La notificación:** `MensajesDeTransicion` lleva al rol DOCENTE a `/mi-distributivo` en la publicación y en el inicio de la reforma. Talento Humano sigue en `/` y las coordinaciones en `/oferta` (aclaración del 2026-11-28). Las notificaciones ya enviadas no cambian.
+- **La cuenta de la demo (ajuste fuera de la spec):** `docente.demo` recibe en `usuarios-demo.yaml` la identificación `0109990341`, una docente ficticia con carga que no ocupa un cargo firmante. `CargaUsuariosDemo` la actualiza al arrancar. `docente.coordinador.demo` queda sin identificación, para el caso de la cuenta sin docente.
+- **La pantalla:** «Mi distributivo» (`/mi-distributivo`), con `MI_DISTRIBUTIVO:LECTURA`, con las piezas del reporte de «Reportes» exportadas y reutilizadas. Nada del acuse (aclaración del 2026-11-28).
+- **El glosario:** entra «Mi distributivo».
+- **La demostración:** R12 nuevo; R1 y R5 ampliados.
+- **Error nuevo:** `REPORTING_CUENTA_SIN_DOCENTE` (409, Negocio).
+
+**Por qué.**
+- RF-51: el docente solo ve su propio distributivo; tomar la identificación del pedido permitiría pedir la de otro.
+- La identificación es un dato personal que no va en el token (D-102), y Usuarios es su dueño (principio V).
+- Un solo cálculo para el reporte individual y para «Mi distributivo» garantiza que digan lo mismo (FR-003).
+- Sin la identificación de `docente.demo`, el escenario del issue no se puede mostrar en la demo.
+
+**Alternativas.**
+- La identificación en el token; que la SPA la mande; buscar al docente por su correo.
+- Darle `REPORTES:LECTURA` al docente; ampliar el permiso de las operaciones de «Reportes».
+- Un cálculo propio para el docente; una acción nueva en la bitácora para sus descargas.
+- Una cuenta de demo nueva para «Mi distributivo».
+- Que la SPA reescriba el enlace `/` de las notificaciones.
+
+**Consecuencias.**
+- `identidad`, `distributivo` y `salida` se despliegan de la misma versión.
+- Una cuenta de docente sin identificación no ve «Mi distributivo»; asociarla es del administrador.
+- Talento Humano sigue sin una pantalla del distributivo publicado.
+
+**Documentos que hay que poner al día.** El glosario (`sdd/modelo_dominio.md` y su `.docx`), con «Mi distributivo».
