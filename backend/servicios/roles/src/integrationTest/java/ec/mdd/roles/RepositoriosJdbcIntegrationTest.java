@@ -100,9 +100,9 @@ class RepositoriosJdbcIntegrationTest {
     void dadoLaMigracion_cuandoSeLeenLasFuncionalidades_entoncesVienenEnSuOrdenConSusTipos() {
         List<Funcionalidad> funcionalidades = roles.funcionalidades().funcionalidades();
 
-        assertThat(funcionalidades).hasSize(16);
+        assertThat(funcionalidades).hasSize(17);
         assertThat(funcionalidades.getFirst().codigo()).isEqualTo("USUARIOS_ROLES");
-        assertThat(funcionalidades.getLast().codigo()).isEqualTo("MI_DISTRIBUTIVO");
+        assertThat(funcionalidades.getLast().codigo()).isEqualTo("ACUSES");
         assertThat(funcionalidades.get(10).tipos())
                 .containsExactlyInAnyOrder(
                         TipoDePermiso.LECTURA,

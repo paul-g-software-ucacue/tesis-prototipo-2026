@@ -13,7 +13,7 @@ export const TIPOS_DE_PERMISO: readonly { tipo: TipoDePermiso; nombre: string }[
   { tipo: 'FIRMA', nombre: 'firma' },
 ];
 
-/** Las 16 funcionalidades de V2__matriz_d16.sql, en su orden. */
+/** Las 17 funcionalidades de V2__matriz_d16.sql y V10__acuses_lectura.sql (D-123), en su orden. */
 export const FUNCIONALIDADES: readonly { codigo: string; nombre: string }[] = [
   { codigo: 'USUARIOS_ROLES', nombre: 'Usuarios y roles' },
   { codigo: 'PARAMETROS', nombre: 'Parámetros y normativa' },
@@ -31,6 +31,7 @@ export const FUNCIONALIDADES: readonly { codigo: string; nombre: string }[] = [
   { codigo: 'RESOLUCION_OCS', nombre: 'Resolución del OCS' },
   { codigo: 'PUBLICACION', nombre: 'Publicación del distributivo' },
   { codigo: 'MI_DISTRIBUTIVO', nombre: 'Mi distributivo' },
+  { codigo: 'ACUSES', nombre: 'Acuses' },
 ];
 
 /** El nombre en minúsculas de un tipo de permiso. */

@@ -94,9 +94,15 @@ export function Campana() {
         onClick={abrirLista}
         sx={{ mr: 1 }}
       >
-        <Badge badgeContent={numero} color="error" invisible={numero === 0} max={99}>
+        {/* Sin notificaciones sin leer no hay globo: uno invisible con «0» dentro hace que el
+            contenido del botón no coincida con su nombre (axe-core, label-content-name-mismatch). */}
+        {numero > 0 ? (
+          <Badge badgeContent={numero} color="error" max={99}>
+            <IconoDeCampana />
+          </Badge>
+        ) : (
           <IconoDeCampana />
-        </Badge>
+        )}
       </IconButton>
       <Popover
         id={idDeLaLista}

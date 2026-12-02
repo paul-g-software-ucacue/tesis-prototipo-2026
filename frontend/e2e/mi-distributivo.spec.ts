@@ -93,6 +93,28 @@ async function simularMiDistributivo(
           },
         }),
   );
+  // F21-H02 (D-123): el acuse, pendiente hasta que se registra.
+  let acusado = false;
+  await pagina.route('**/api/reporting/periodos/2026-I/mi-distributivo/acuse', (ruta) => {
+    if (ruta.request().method() === 'POST') {
+      acusado = true;
+      return ruta.fulfill({
+        status: 201,
+        json: {
+          periodo: '2026-I',
+          version: 1,
+          identificacion: '0109990341',
+          registradoEn: '2026-12-01T15:00:00Z',
+          registradoPor: 'docente.demo',
+        },
+      });
+    }
+    return ruta.fulfill({
+      json: acusado
+        ? { version: 1, acuse: { version: 1, registradoEn: '2026-12-01T15:00:00Z' } }
+        : { version: 1 },
+    });
+  });
   await pagina.route('**/api/reporting/periodos/2026-I/mi-distributivo.csv', (ruta) =>
     ruta.fulfill({
       status: 200,
@@ -132,6 +154,33 @@ test.describe('Mi distributivo', () => {
     const csv = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Descargar CSV' }).click();
     expect((await csv).suggestedFilename()).toBe('reporte-individual-2026-I-0109990341.csv');
+  });
+
+  test('el docente acusa recibo con el teclado, y no hay fallas', async ({ page }) => {
+    await simularApi(page, { sesion: DOCENTE });
+    await simularMiDistributivo(page);
+    await page.goto('/iniciar-sesion');
+    await ingresar(page, 'docente.demo');
+    await page.getByRole('link', { name: 'Mi distributivo' }).click();
+
+    await expect(page.getByText('Todavía no acusaste recibo de la versión 1.')).toBeVisible();
+    await sinFallas(page);
+    await page.getByRole('button', { name: 'Acusar recibo' }).focus();
+    await page.keyboard.press('Enter');
+    const dialogo = page.getByRole('dialog', { name: 'Acusar recibo de la versión 1' });
+    await expect(dialogo).toBeVisible();
+    await expect(dialogo.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+    // axe-core mide el contraste: primero, que termine la animación de entrada del diálogo.
+    await expect(page.locator('.MuiDialog-container')).toHaveCSS('opacity', '1');
+    await sinFallas(page);
+    await page.keyboard.press('Tab');
+    await expect(dialogo.getByRole('button', { name: 'Acusar recibo' })).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    await expect(page.getByRole('status').filter({ hasText: 'Acuse registrado.' })).toBeVisible();
+    await expect(page.getByText(/Acusaste recibo de la versión 1 el/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Acusar recibo' })).toHaveCount(0);
+    await sinFallas(page);
   });
 
   test('desde la campana, la notificación de la publicación lleva a «Mi distributivo»', async ({

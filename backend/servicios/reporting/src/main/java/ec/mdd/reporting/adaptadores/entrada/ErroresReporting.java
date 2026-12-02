@@ -4,6 +4,7 @@ import ec.mdd.plataforma.errores.nucleo.CatalogoDeErrores;
 import ec.mdd.plataforma.errores.nucleo.DefinicionDeCodigo;
 import ec.mdd.plataforma.errores.nucleo.DetalleRespuesta;
 import ec.mdd.plataforma.errores.nucleo.EntradaCatalogo;
+import ec.mdd.reporting.dominio.AcuseYaRegistrado;
 import ec.mdd.reporting.dominio.ArchivoIlegible;
 import ec.mdd.reporting.dominio.CondicionesDeExportacion;
 import ec.mdd.reporting.dominio.ContenidoInconsistente;
@@ -44,6 +45,23 @@ class ErroresReporting implements CatalogoDeErrores {
                         "Cuenta sin docente",
                         "Tu cuenta no está asociada a un docente, así que no hay un distributivo que"
                                 + " mostrar. Comunícate con el administrador."),
+                // F21-H02 (D-123): la versión y la fecha del acuse que ya estaba, en los detalles.
+                EntradaCatalogo.conDetalles(
+                        AcuseYaRegistrado.class,
+                        new DefinicionDeCodigo(
+                                "REPORTING_ACUSE_YA_REGISTRADO",
+                                409,
+                                "Acuse ya registrado",
+                                "Ya acusaste recibo de esta versión del distributivo; el acuse no se"
+                                        + " registra dos veces."),
+                        rechazo ->
+                                List.of(
+                                        new DetalleRespuesta(
+                                                "version",
+                                                String.valueOf(rechazo.acuse().version())),
+                                        new DetalleRespuesta(
+                                                "registradoEn",
+                                                rechazo.acuse().registradoEn().toString()))),
                 EntradaCatalogo.de(
                         DocenteSinDistributivo.class,
                         "REPORTING_DOCENTE_SIN_DISTRIBUTIVO",

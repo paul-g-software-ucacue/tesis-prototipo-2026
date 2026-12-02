@@ -1,5 +1,6 @@
 // Las rutas de la SPA (ADR-019): el inicio de sesión es público; lo demás va dentro del marco y
 // protegido (D-50). Cada historia agrega sus rutas como hijas del marco.
+import { Acuses } from './pantallas/acuses/Acuses';
 import type { RouteObject } from 'react-router';
 import { Marco } from './navegacion/Marco';
 import { IniciarSesion } from './pantallas/IniciarSesion';
@@ -200,6 +201,14 @@ export const rutasDeLaSpa: RouteObject[] = [
         element: (
           <RutaConPermiso funcionalidad="REPORTES" tipo="LECTURA">
             <Reportes />
+          </RutaConPermiso>
+        ),
+      },
+      {
+        path: 'acuses',
+        element: (
+          <RutaConPermiso funcionalidad="ACUSES" tipo="LECTURA">
+            <Acuses />
           </RutaConPermiso>
         ),
       },

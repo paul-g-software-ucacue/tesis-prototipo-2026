@@ -25,3 +25,26 @@ export function useMiDistributivo(periodo: string | null) {
       ),
   });
 }
+
+/** El acuse del docente de la sesión en la versión publicada vigente del periodo (F21-H02). */
+export function useMiAcuse(periodo: string) {
+  return useQuery({
+    queryKey: ['mi-distributivo', periodo, 'acuse'],
+    retry: false,
+    queryFn: () =>
+      llamar(
+        apiReporting.GET('/api/reporting/periodos/{periodo}/mi-distributivo/acuse', {
+          params: { path: { periodo } },
+        }),
+      ),
+  });
+}
+
+/** Registra el acuse; el docente y la versión los pone el backend (D-123). */
+export function registrarMiAcuse(periodo: string) {
+  return llamar(
+    apiReporting.POST('/api/reporting/periodos/{periodo}/mi-distributivo/acuse', {
+      params: { path: { periodo } },
+    }),
+  );
+}

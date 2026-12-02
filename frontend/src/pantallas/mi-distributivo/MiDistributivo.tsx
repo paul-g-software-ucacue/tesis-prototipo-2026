@@ -1,7 +1,7 @@
 // «Mi distributivo» (F21-H01, RF-51, D-122, contracts/spa.md): el distributivo publicado del
 // docente de la sesión, con el estado de la versión y sus descargas. Muestra el reporte individual
-// con las mismas piezas de «Reportes», porque es el mismo reporte (FR-003). Nada del acuse: es de
-// F21-H02.
+// con las mismas piezas de «Reportes», porque es el mismo reporte (FR-003). Desde F21-H02 (D-123),
+// el acuse de recibo de la versión, entre su cabecera y el reporte.
 import Alert from '@mui/material/Alert';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
@@ -12,6 +12,7 @@ import { FalloDeApi, traducirError } from '../../errores/traducir';
 import { useTitulo } from '../../navegacion/useTitulo';
 import { Eleccion } from '../comun/Campos';
 import { DeLaPublicacion, Reporte } from '../reportes/Reportes';
+import { AcuseDeRecibo } from './AcuseDeRecibo';
 import { useMiDistributivo, useMisPublicaciones } from './consultas';
 
 function DelPeriodo({ periodo }: { periodo: string }) {
@@ -37,6 +38,7 @@ function DelPeriodo({ periodo }: { periodo: string }) {
   return (
     <>
       <DeLaPublicacion publicacion={mio.data.publicacion} />
+      <AcuseDeRecibo periodo={periodo} />
       <Reporte reporte={mio.data} descargas={{ tipo: 'mio', periodo }} />
     </>
   );

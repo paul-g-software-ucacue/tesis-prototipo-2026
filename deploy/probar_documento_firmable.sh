@@ -62,8 +62,10 @@
 # ampliados: el reporte general tiene a los docentes del listado, cada fila igual a su reporte
 # individual y los totales iguales a la suma de las filas; se descarga en PDF/A y en CSV con los
 # mismos datos, cada descarga queda como REPORTE_GENERAL_DESCARGADO y no cambia durante la
-# reforma. Desde F21-H01 (D-122; specs/062-mi-distributivo/contracts/demostracion.md), R12 («Mi
-# distributivo» de docente.demo) y R1 y R5 ampliados. Desde F19-H02 (D-120;
+# reforma. Desde F21-H02 (D-123; specs/063-acuse-recibo/contracts/demostracion.md), R13 (el acuse de
+# recibo y su seguimiento) y R1, R5 y R6 ampliados. Desde F21-H01 (D-122;
+# specs/062-mi-distributivo/contracts/demostracion.md), R12 («Mi distributivo» de docente.demo) y R1
+# y R5 ampliados. Desde F19-H02 (D-120;
 # specs/061-exportacion-siga/contracts/demostracion.md), R11 y la suma
 # de verificación y el registro de cada exportación en R1, R4, R5 y R9. Desde F19-H01 (D-119;
 # specs/060-csv-siga/contracts/demostracion.md), R9 y R10, y R1, R4
@@ -1462,6 +1464,10 @@ readonly RECHAZADA_SIGA="servicio = 'reporting' and accion = 'EXPORTACION_SIGA_R
 readonly MI_DISTRIBUTIVO="$GATEWAY/api/reporting/periodos/$PERIODO/mi-distributivo"
 readonly SU_CEDULA=0109990341
 readonly SIN_DOCENTE=docente.coordinador.demo
+# F21-H02 (D-123): el acuse de recibo de docente.demo y el seguimiento de los acuses.
+readonly ACUSE="$MI_DISTRIBUTIVO/acuse"
+readonly ACUSES="$GATEWAY/api/reporting/periodos/$PERIODO/acuses"
+readonly ACUSADO="servicio = 'reporting' and accion = 'ACUSE_REGISTRADO'"
 readonly ADMINISTRADOR=admin.demo
 
 hash_publicado() {
@@ -1579,6 +1585,10 @@ reportes_sin_publicacion() {
         || return 1
     pedir GET "$MI_DISTRIBUTIVO" "Bearer $token"
     es_codigo 409 REPORTING_SIN_PUBLICACION || return 1
+    # F21-H02: el acuse tampoco, sin fila ni entrada.
+    pedir POST "$ACUSE" "Bearer $token"
+    es_codigo 409 REPORTING_SIN_PUBLICACION || return 1
+    [[ $(acuses_de "$SU_CEDULA") == 0 && $(entradas "$ACUSADO") == 0 ]] || return 1
     iniciar "$SECRETARIA"
     # F19-H02: el 409 de «sin publicación» no es un rechazo por firmas ni una exportación.
     [[ $(exportaciones_de_la_corrida) == 0 ]] || return 1
@@ -1938,6 +1948,109 @@ mi_distributivo() {
         || { echo "       el enlace de la publicación: $(enlace_de "$PUBLICADA")" >&2; return 1; }
 }
 
+# --- R13. El acuse de recibo y su seguimiento en la versión 1 (F21-H02, D-123; specs/063-acuse-recibo/contracts/demostracion.md) ---
+# Los acuses de un docente en el periodo, de cualquier versión.
+acuses_de() {  # acuses_de <identificación> [versión]
+    consultar_base "select count(*) from reporting.acuse where periodo = '$PERIODO'
+        and identificacion = '$1' ${2:+and version = $2}"
+}
+
+# Dos pedidos de acuse a la vez, con el token de $token: «estado|código|registradoEn» de cada uno.
+acusar_a_la_vez() {
+    local uno dos archivo
+    uno=$(mktemp -p "$carpeta")
+    dos=$(mktemp -p "$carpeta")
+    for archivo in "$uno" "$dos"; do
+        curl -s -o "$archivo.cuerpo" -w '%{http_code}' -X POST -H "Authorization: Bearer $token" \
+            "$ACUSE" >"$archivo" &
+    done
+    wait
+    for archivo in "$uno" "$dos"; do
+        printf '%s|%s|%s\n' "$(cat "$archivo")" "$(jq -r '.codigo // ""' "$archivo.cuerpo")" \
+            "$(en_nanos "$(jq -r '.registradoEn // (.detalles // [] | map(select(.campo == "registradoEn")) | .[0].descripcion) // ""' "$archivo.cuerpo")")"
+    done
+}
+
+# Un instante ISO-8601 en nanosegundos: la respuesta y el detalle del 409 pueden escribir la
+# fracción con distinta cantidad de dígitos.
+en_nanos() {
+    date -u -d "$1" +%s%N
+}
+
+# El seguimiento con el token de $token, en $cuerpo; sus docentes en $filas_del_seguimiento, como
+# «identificación|acuse|anterior». Sin subshell: $cuerpo y $estado quedan para quien llama.
+seguimiento() {
+    pedir GET "$ACUSES" "Bearer $token"
+    [[ $estado == 200 ]] || return 1
+    filas_del_seguimiento=$(jq -r '.docentes[] | "\(.identificacion)|\(.acuse.version // "")|\(.anterior.version // "")"' <<<"$cuerpo")
+}
+
+acuse_de_recibo() {
+    local resultados registrado salida entradas_antes docentes sentencia quien
+    iniciar "$DESIGNADO"
+    pedir GET "$ACUSE" "Bearer $token"
+    [[ $estado == 200 && $(jq -c . <<<"$cuerpo") == '{"version":1}' ]] \
+        || { echo "       el estado inicial: $estado $cuerpo" >&2; return 1; }
+    # SC-002: dos pedidos a la vez dejan uno; el otro responde «ya registrado» con la misma fecha.
+    resultados=$(acusar_a_la_vez | LC_ALL=C sort)
+    echo "       $(tr '\n' ' ' <<<"$resultados")"
+    [[ $(cut -d'|' -f1,2 <<<"$resultados" | tr '\n' ' ') == "201| 409|REPORTING_ACUSE_YA_REGISTRADO " \
+        && $(cut -d'|' -f3 <<<"$resultados" | sort -u | wc -l) == 1 ]] \
+        || { echo "       los dos pedidos: $resultados" >&2; return 1; }
+    registrado=$(head -1 <<<"$resultados" | cut -d'|' -f3)
+    [[ $(acuses_de "$SU_CEDULA" 1) == 1 ]] || return 1
+    pedir POST "$ACUSE" "Bearer $token"
+    es_codigo 409 REPORTING_ACUSE_YA_REGISTRADO \
+        && [[ $(en_nanos "$(jq -r '.detalles[] | select(.campo == "registradoEn") | .descripcion' <<<"$cuerpo")") == "$registrado" ]] \
+        || { echo "       el tercer pedido: $estado" >&2; return 1; }
+    pedir GET "$ACUSE" "Bearer $token"
+    [[ $(jq -r '.acuse.version' <<<"$cuerpo") == 1 ]] || return 1
+    # FR-008: una sola entrada, con la versión y el docente.
+    esperar 60 hay_entradas 1 "$ACUSADO and usuario = '$DESIGNADO' and objeto ->> 'version' = '1'
+        and objeto ->> 'identificacion' = '$SU_CEDULA'" \
+        || { echo "       entradas: $(entradas "$ACUSADO")" >&2; return 1; }
+    # FR-006: la base no deja modificarlo ni borrarlo, tampoco al superusuario.
+    for sentencia in "update reporting.acuse set version = 2" "delete from reporting.acuse"; do
+        if salida=$(consultar_base "$sentencia" 2>&1); then
+            echo "       pasó: $sentencia" >&2; return 1
+        fi
+        grep -q 'no se puede modificar ni borrar' <<<"$salida" || { echo "       $salida" >&2; return 1; }
+    done
+    # La cuenta sin docente y el Rector.
+    iniciar "$SIN_DOCENTE"
+    pedir POST "$ACUSE" "Bearer $token"
+    es_codigo 409 REPORTING_CUENTA_SIN_DOCENTE || { echo "       sin docente: $estado" >&2; return 1; }
+    iniciar "$RECTOR"
+    pedir POST "$ACUSE" "Bearer $token"
+    es_codigo 403 SEGURIDAD_ACCESO_NO_AUTORIZADO || { echo "       el Rector al acusar: $estado" >&2; return 1; }
+    pedir GET "$ACUSES" "Bearer $token"
+    es_codigo 403 SEGURIDAD_ACCESO_NO_AUTORIZADO || { echo "       el Rector, el seguimiento: $estado" >&2; return 1; }
+    iniciar "$DESIGNADO"
+    pedir GET "$ACUSES" "Bearer $token"
+    es_codigo 403 SEGURIDAD_ACCESO_NO_AUTORIZADO || { echo "       el docente, el seguimiento: $estado" >&2; return 1; }
+    # US2 y SC-005: el seguimiento del Vicerrector y de Talento Humano, con los docentes del general.
+    entradas_antes=$(entradas "servicio = 'reporting'")
+    iniciar "$RECTOR"
+    pedir GET "$(ruta_del_general)" "Bearer $token"
+    docentes=$(jq -r '.docentes[].identificacion' <<<"$cuerpo" | LC_ALL=C sort)
+    for quien in "$VICERRECTOR" datos.demo; do
+        iniciar "$quien"
+        seguimiento || { echo "       $quien, el seguimiento: $estado" >&2; return 1; }
+        salida=$filas_del_seguimiento
+        [[ $(cut -d'|' -f1 <<<"$salida" | LC_ALL=C sort) == "$docentes" \
+            && $(cut -d'|' -f1 <<<"$salida" | sort | uniq -d | wc -l) == 0 \
+            && $(grep -c "^$SU_CEDULA|1|$" <<<"$salida") == 1 \
+            && $(jq -c '.resumen' <<<"$cuerpo") \
+                == "$(jq -cn --argjson t "$(wc -l <<<"$docentes")" '{acusados: 1, pendientes: ($t - 1), total: $t}')" ]] \
+            || { echo "       $quien, el seguimiento: $(jq -c '.resumen' <<<"$cuerpo")" >&2; return 1; }
+    done
+    echo "       $(jq -r '"\(.resumen.acusados) de \(.resumen.total) acusaron"' <<<"$cuerpo")"
+    # FR-017: consultar el estado y el seguimiento no deja entradas.
+    sleep 2
+    [[ $(entradas "servicio = 'reporting'") == "$entradas_antes" ]] \
+        || { echo "       el seguimiento dejó entradas" >&2; return 1; }
+}
+
 # --- R10. Otro layout cambia las columnas sin tocar el código; uno inválido se rechaza (US3) ---
 layout_siga_nuevo() {
     local antes numero
@@ -2082,6 +2195,17 @@ reporte_durante_la_reforma() {
     [[ $(enlace_de "$REFORMADA" "$SIN_DOCENTE") == /mi-distributivo \
         && $(enlace_de "$REFORMADA") == /consolidado ]] \
         || { echo "       los enlaces de la reforma: $(enlace_de "$REFORMADA" "$SIN_DOCENTE") y $(enlace_de "$REFORMADA")" >&2; igual=1; }
+    # F21-H02: el acuse sigue siendo de la versión 1, y el seguimiento también.
+    pedir GET "$ACUSE" "Bearer $token"
+    [[ $estado == 200 && $(jq -c '[.version, .acuse.version]' <<<"$cuerpo") == '[1,1]' ]] \
+        || { echo "       el acuse durante la reforma: $estado $cuerpo" >&2; igual=1; }
+    pedir POST "$ACUSE" "Bearer $token"
+    es_codigo 409 REPORTING_ACUSE_YA_REGISTRADO \
+        || { echo "       acusar durante la reforma: $estado" >&2; igual=1; }
+    iniciar "$VICERRECTOR"
+    pedir GET "$ACUSES" "Bearer $token"
+    [[ $estado == 200 && $(jq -c '[.publicacion.version, .resumen.acusados]' <<<"$cuerpo") == '[1,1]' ]] \
+        || { echo "       el seguimiento durante la reforma: $estado" >&2; igual=1; }
     # Las horas vuelven a las de antes: los pasos 25 a 27 recorren la versión 2 con la oferta del
     # inicio de la prueba.
     iniciar "$VICERRECTOR"
@@ -2105,7 +2229,29 @@ reporte_de_la_version_2() {
     printf '%s' "$cuerpo" >"$carpeta/general-2.json"
     totales_son_la_suma "$carpeta/general-2.json" || return 1
     [[ $(consultar_base "select tardio from generacion.contenido_congelado where periodo = '$PERIODO'
-        and numero = 2") == f ]]
+        and numero = 2") == f ]] || return 1
+    # F21-H02 (US3): el acuse de la versión 2, pendiente con el de la 1; registrarlo no toca el de la 1.
+    local antes
+    antes=$(consultar_base "select registrado_en from reporting.acuse where periodo = '$PERIODO'
+        and identificacion = '$SU_CEDULA' and version = 1")
+    iniciar "$DESIGNADO"
+    pedir GET "$ACUSE" "Bearer $token"
+    [[ $estado == 200 && $(jq -c '[.version, .acuse, .anterior.version]' <<<"$cuerpo") == '[2,null,1]' ]] \
+        || { echo "       el estado con la versión 2: $estado $cuerpo" >&2; return 1; }
+    iniciar "$VICERRECTOR"
+    seguimiento || return 1
+    [[ $(grep "^$SU_CEDULA|" <<<"$filas_del_seguimiento") == "$SU_CEDULA||1" \
+        && $(jq -r '.publicacion.version' <<<"$cuerpo") == 2 ]] \
+        || { echo "       el seguimiento de la versión 2: $(grep "^$SU_CEDULA|" <<<"$filas_del_seguimiento")" >&2; return 1; }
+    iniciar "$DESIGNADO"
+    pedir POST "$ACUSE" "Bearer $token"
+    [[ $estado == 201 && $(jq -r '.version' <<<"$cuerpo") == 2 ]] \
+        || { echo "       el acuse de la versión 2: $estado" >&2; return 1; }
+    [[ $(acuses_de "$SU_CEDULA") == 2 && $(consultar_base "select registrado_en from reporting.acuse
+        where periodo = '$PERIODO' and identificacion = '$SU_CEDULA' and version = 1") == "$antes" ]] \
+        || { echo "       los acuses de la docente: $(acuses_de "$SU_CEDULA")" >&2; return 1; }
+    esperar 60 hay_entradas 2 "$ACUSADO and usuario = '$DESIGNADO'" \
+        || { echo "       entradas: $(entradas "$ACUSADO")" >&2; return 1; }
 }
 
 verificar 1 "El consolidado listo, enviado a revisión y aprobado por vicerrectorado.demo: CONGELADO_EN_FIRMA" aprobado_y_congelado
@@ -2166,6 +2312,7 @@ verificar R9 "El CSV para SIGA de la versión 1: una fila por asignatura y activ
 verificar R10 "Un layout nuevo cambia las columnas sin tocar el código; uno inválido se rechaza con 2 problemas y no cambia el vigente" layout_siga_nuevo
 verificar R11 "Las exportaciones a SIGA no se modifican ni se borran" exportacion_siga_inmutable
 verificar R12 "$DESIGNADO ve solo su distributivo de la versión 1, igual a su reporte individual; descarga su PDF y su CSV con su bitácora; el Rector y una cuenta sin docente no lo ven; la notificación lleva a «Mi distributivo»" mi_distributivo
+verificar R13 "$DESIGNADO acusa recibo de la versión 1: dos pedidos a la vez dejan uno, con su bitácora y sin cambios ni borrado; la cuenta sin docente y el Rector no; el seguimiento de $VICERRECTOR y datos.demo tiene los docentes del general con su resumen, y consultarlo no deja entrada" acuse_de_recibo
 verificar R4 "$COORDINADOR y $DESIGNADO, 403 en el individual y el general; un docente que no está, 404; una identificación o un periodo inválidos, 400; $RECTOR, $COORDINADOR y $ADMINISTRADOR, 403 en el CSV para SIGA y el layout" reporte_sin_acceso
 if [[ $CONSERVAR == PUBLICADO ]]; then
     if ((fallas > 0)); then

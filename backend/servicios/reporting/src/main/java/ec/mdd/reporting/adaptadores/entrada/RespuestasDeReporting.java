@@ -1,10 +1,14 @@
 package ec.mdd.reporting.adaptadores.entrada;
 
+import ec.mdd.reporting.adaptadores.entrada.api.Acuse;
+import ec.mdd.reporting.adaptadores.entrada.api.AcuseDeUnDocente;
+import ec.mdd.reporting.adaptadores.entrada.api.AcuseDelDocente;
 import ec.mdd.reporting.adaptadores.entrada.api.Componente;
 import ec.mdd.reporting.adaptadores.entrada.api.DatosDelDocente;
 import ec.mdd.reporting.adaptadores.entrada.api.Dedicacion;
 import ec.mdd.reporting.adaptadores.entrada.api.DocenteDeLaVersion;
 import ec.mdd.reporting.adaptadores.entrada.api.DocentesDelPeriodo;
+import ec.mdd.reporting.adaptadores.entrada.api.EstadoDelAcuse;
 import ec.mdd.reporting.adaptadores.entrada.api.FilaDeActividad;
 import ec.mdd.reporting.adaptadores.entrada.api.FilaDeAsignatura;
 import ec.mdd.reporting.adaptadores.entrada.api.FilaDelDocente;
@@ -12,6 +16,8 @@ import ec.mdd.reporting.adaptadores.entrada.api.HorasPorComponente;
 import ec.mdd.reporting.adaptadores.entrada.api.Publicacion;
 import ec.mdd.reporting.adaptadores.entrada.api.ReporteGeneral;
 import ec.mdd.reporting.adaptadores.entrada.api.ReporteIndividual;
+import ec.mdd.reporting.adaptadores.entrada.api.SeguimientoDeAcuses;
+import ec.mdd.reporting.adaptadores.entrada.api.SeguimientoDeAcusesResumen;
 import ec.mdd.reporting.puertos.entrada.ConsultarReportes;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -110,5 +116,52 @@ final class RespuestasDeReporting {
     // Con dos decimales, como el PDF y el CSV. El dominio ya exige que no tengan más.
     private static BigDecimal horas(BigDecimal horas) {
         return horas.setScale(2, RoundingMode.UNNECESSARY);
+    }
+
+    /** Un acuse registrado (F21-H02, D-123). Sin el hash de la versión, que queda en la base. */
+    static Acuse acuse(ec.mdd.reporting.dominio.Acuse acuse) {
+        return new Acuse(
+                acuse.periodo(),
+                acuse.version(),
+                acuse.identificacion(),
+                acuse.registradoEn().atOffset(ZoneOffset.UTC),
+                acuse.usuario());
+    }
+
+    /** El estado del acuse del docente de la sesión (F21-H02, D-123). */
+    static EstadoDelAcuse estado(ec.mdd.reporting.dominio.EstadoDelAcuse estado) {
+        return new EstadoDelAcuse(estado.publicacion().version())
+                .acuse(estado.acuse().map(RespuestasDeReporting::delDocente).orElse(null))
+                .anterior(estado.anterior().map(RespuestasDeReporting::delDocente).orElse(null));
+    }
+
+    /** El seguimiento de los acuses (F21-H02, D-123), con su resumen. */
+    static SeguimientoDeAcuses seguimiento(
+            ec.mdd.reporting.dominio.SeguimientoDeAcuses seguimiento) {
+        return new SeguimientoDeAcuses(
+                publicacion(seguimiento.publicacion()),
+                new SeguimientoDeAcusesResumen(
+                        seguimiento.acusados(), seguimiento.pendientes(), seguimiento.total()),
+                seguimiento.docentes().stream()
+                        .map(
+                                fila ->
+                                        new AcuseDeUnDocente(fila.identificacion(), fila.nombre())
+                                                .acuse(
+                                                        fila.acuse()
+                                                                .map(
+                                                                        RespuestasDeReporting
+                                                                                ::delDocente)
+                                                                .orElse(null))
+                                                .anterior(
+                                                        fila.anterior()
+                                                                .map(
+                                                                        RespuestasDeReporting
+                                                                                ::delDocente)
+                                                                .orElse(null)))
+                        .toList());
+    }
+
+    private static AcuseDelDocente delDocente(ec.mdd.reporting.dominio.Acuse acuse) {
+        return new AcuseDelDocente(acuse.version(), acuse.registradoEn().atOffset(ZoneOffset.UTC));
     }
 }

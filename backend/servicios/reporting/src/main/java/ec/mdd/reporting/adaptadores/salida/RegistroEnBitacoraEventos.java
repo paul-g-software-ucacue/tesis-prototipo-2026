@@ -1,6 +1,7 @@
 package ec.mdd.reporting.adaptadores.salida;
 
 import ec.mdd.plataforma.eventos.EventoEntreProcesos;
+import ec.mdd.reporting.dominio.Acuse;
 import ec.mdd.reporting.dominio.CondicionesDeExportacion;
 import ec.mdd.reporting.dominio.DescargaDeReporte;
 import ec.mdd.reporting.dominio.ExportacionSiga;
@@ -33,6 +34,7 @@ public final class RegistroEnBitacoraEventos implements RegistroEnBitacora {
     private static final String CSV_SIGA_GENERADO = "CSV_SIGA_GENERADO";
     private static final String LAYOUT_SIGA_CARGADO = "LAYOUT_SIGA_CARGADO";
     private static final String EXPORTACION_SIGA_RECHAZADA = "EXPORTACION_SIGA_RECHAZADA";
+    private static final String ACUSE_REGISTRADO = "ACUSE_REGISTRADO";
 
     private final ApplicationEventPublisher eventos;
     private final Clock reloj;
@@ -170,6 +172,32 @@ public final class RegistroEnBitacoraEventos implements RegistroEnBitacora {
         entrada.put("periodo", descarga.periodo());
         entrada.put("objeto", objeto);
         entrada.put("nuevo", Map.of("formato", descarga.formato().name()));
+        return entrada;
+    }
+
+    @Override
+    public void registrar(Acuse acuse) {
+        eventos.publishEvent(
+                EventoEntreProcesos.nuevo(TIPO, ORIGEN, DESTINO, entrada(acuse), reloj));
+    }
+
+    /**
+     * Un acuse de recibo (F21-H02, D-123): el objeto es el periodo, la versión y el docente, como
+     * en la descarga del reporte individual; lo nuevo, el identificador del acuse. Sin nombres ni
+     * el hash de la versión, que queda en el acuse.
+     */
+    static Map<String, Object> entrada(Acuse acuse) {
+        Map<String, Object> objeto = new LinkedHashMap<>();
+        objeto.put("periodo", acuse.periodo());
+        objeto.put("version", acuse.version());
+        objeto.put("identificacion", acuse.identificacion());
+        Map<String, Object> entrada = new LinkedHashMap<>();
+        entrada.put("usuario", acuse.usuario());
+        entrada.put("accion", ACUSE_REGISTRADO);
+        entrada.put("momento", acuse.registradoEn().toString());
+        entrada.put("periodo", acuse.periodo());
+        entrada.put("objeto", objeto);
+        entrada.put("nuevo", Map.of("acuse", acuse.id().toString()));
         return entrada;
     }
 }
