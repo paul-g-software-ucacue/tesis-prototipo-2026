@@ -72,6 +72,7 @@ Lo hizo Claude, a pedido del autor, el 2026-12-02, sobre el perfil local con la 
 - **Los detalles del 409:** `version` y `registradoEn`, como texto, en `detalles` del modelo común de errores; la pantalla no los lee: vuelve a pedir el estado.
 - **El orden de los periodos del seguimiento:** el mismo de «Reportes» y «Mi distributivo», por fecha de publicación.
 - **La campana (encontrado por el CI del PR #298):** `acuses.spec.ts` falló en el CI, y no en local, con `label-content-name-mismatch` en la campana: con `sinLeer: 0` simulado, el botón se llama «Notificaciones» pero el globo invisible conserva el texto «0». Las demás pruebas no simulaban la bandeja, por eso no había salido. Se corrigió en `Campana.tsx`: el globo solo se dibuja con notificaciones sin leer. Después, Playwright 143 de 143 y Vitest de navegación 75 de 75.
+- **La animación del diálogo (CI del PR #298):** la segunda corrida del CI marcó `color-contrast` en el diálogo del acuse: axe-core midió mientras aparecía. La prueba espera ahora a que el diálogo termine de aparecer (`opacity` 1), como las demás pruebas del repositorio con diálogos.
 - **El glosario (T003):** el `.md` y el `.docx` tienen «Seguimiento de los acuses» y «Acuses»; los originales quedan como `*.antes-F21-H02`.
 
 ## Los criterios de terminado

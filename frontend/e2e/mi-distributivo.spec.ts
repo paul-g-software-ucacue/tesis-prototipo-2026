@@ -170,6 +170,8 @@ test.describe('Mi distributivo', () => {
     const dialogo = page.getByRole('dialog', { name: 'Acusar recibo de la versión 1' });
     await expect(dialogo).toBeVisible();
     await expect(dialogo.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+    // axe-core mide el contraste: primero, que termine la animación de entrada del diálogo.
+    await expect(page.locator('.MuiDialog-container')).toHaveCSS('opacity', '1');
     await sinFallas(page);
     await page.keyboard.press('Tab');
     await expect(dialogo.getByRole('button', { name: 'Acusar recibo' })).toBeFocused();
