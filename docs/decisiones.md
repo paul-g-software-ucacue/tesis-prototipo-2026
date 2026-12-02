@@ -121,6 +121,7 @@ Este archivo es la **fuente única** de las decisiones que se toman durante el d
 | D-120 | 2026-11-28 | La exportación a SIGA: Reporting valida las firmas (ruta interna de Firma por versión) y las inconsistencias abiertas que Generación fija al congelar, rechaza con todos los motivos y lo anota en la bitácora; cada CSV entregado es una `ExportacionSiga` con su SHA-256, guardada con su entrada `CSV_SIGA_GENERADO` antes de entregar | Aceptada | RF-44, RF-53, RNF-INT-01, MD-07, MD-11, D-113, D-115, D-119 |
 | D-121 | 2026-11-28 | Tomcat sube a 11.0.29 y CVE-2026-133325 espera con una excepción de Grype hasta que se publique la 11.0.30 | Aceptada | D-54, D-118 |
 | D-122 | 2026-12-01 | «Mi distributivo»: Reporting resuelve la identificación de la cuenta del docente en Usuarios y muestra su reporte individual de la versión publicada vigente; la publicación y la reforma llevan al docente a esa pantalla; `docente.demo` recibe la identificación de una docente ficticia con carga | Aceptada | RF-41, RF-45, RF-51, C-06, D-16, D-102, D-111, D-113, D-115 |
+| D-123 | 2026-12-01 | El acuse de recibo: Reporting lo guarda en una tabla propia, uno por docente, periodo y versión, sin cambios ni borrado y con su entrada en la bitácora en la misma transacción; el seguimiento de la versión vigente con el permiso nuevo «Acuses: lectura» para el Vicerrector, Talento Humano y el Administrador | Aceptada | RF-44, RF-51, C-06, D-16, D-63, D-113, D-115, D-117, D-120, D-122 |
 | ADR-020 | 2026-10-17 | Sesión por inactividad sin estado: token corto que la SPA renueva mientras hay actividad | Aceptada | ADR-014 (claims `nombre` e `inicio`, operación de renovación) |
 
 ---
@@ -2849,3 +2850,42 @@ La raíz del BCE se sacó de la cadena que trae el certificado de firma del auto
 - Talento Humano sigue sin una pantalla del distributivo publicado.
 
 **Documentos que hay que poner al día.** El glosario (`sdd/modelo_dominio.md` y su `.docx`), con «Mi distributivo».
+
+## D-123. El acuse de recibo: Reporting lo guarda en una tabla propia, uno por docente, periodo y versión, sin cambios ni borrado y con su entrada en la bitácora en la misma transacción; el seguimiento de la versión vigente con el permiso nuevo «Acuses: lectura» para el Vicerrector, Talento Humano y el Administrador
+
+- **Estado:** Aceptada · **Fecha:** 2026-12-01 · **Decidido por:** autor de la tesis
+- **Origen:** F21-H02 (#271); aclaraciones del 2026-12-01 de `specs/063-acuse-recibo/spec.md` y su plan (`research.md` §1 a §10)
+- **Relacionadas:** RF-44, RF-51, C-06, D-16, D-63, D-107, D-113, D-115, D-117, D-120, D-122; principios I, II, III, IV, V, VII, IX, X y XIII
+- **Estimación:** unas 10 h, las que D-122 dejó para F21-H02. El reparto lo confirma el autor.
+
+**Decisión.**
+- **El acuse:** `reporting.acuse` (V4), con el periodo, la versión publicada vigente y su hash, la identificación de la cuenta (D-122), el usuario y el momento del servidor. Una restricción única por `(periodo, version, identificacion)`; el registro inserta con `on conflict do nothing`, así dos pedidos a la vez dejan uno. Un disparador rechaza `update` y `delete`.
+- **El caso de uso:** `RegistrarAcuseServicio` resuelve la cuenta, la publicación vigente y la carga del docente en ella, con los mismos errores que «Mi distributivo»; en una transacción guarda el acuse y publica `ACUSE_REGISTRADO`. Si ya había uno, `REPORTING_ACUSE_YA_REGISTRADO` (409) con su versión y su fecha, sin entrada. El pedido no elige la versión ni el docente.
+- **La reforma:** durante una reforma sin publicar, el acuse es de la versión vigente, la anterior (D-113), sin bloquearse; publicada la nueva, el docente la acusa y los acuses anteriores no cambian (aclaración del 2026-12-01).
+- **En «Mi distributivo»:** `consultarMiAcuse` (`MI_DISTRIBUTIVO:LECTURA`) y `registrarMiAcuse` (`MI_DISTRIBUTIVO:ESCRITURA`); la sección «Acuse de recibo» con su confirmación («no es una aprobación y no se puede deshacer»).
+- **El seguimiento:** el tag `Acuses`, con `listarPublicacionesDeAcuses` y `consultarAcuses`: cada docente con carga en la versión vigente (el contenido congelado, D-117), su acuse y, si no lo tiene, el último de una versión anterior con su fecha (aclaración del 2026-12-01), y el resumen. Se calcula; no se guarda. El filtro es de la pantalla «Acuses». Consultarlo no deja entrada.
+- **El permiso:** `V10__acuses_lectura.sql` en Roles suma la funcionalidad `ACUSES` («Acuses», para que el permiso se lea «Acuses: lectura») con `LECTURA`, y `ACUSES:LECTURA` para `VICERRECTOR`, `OPERADOR_DATOS` y `ADMINISTRADOR` (aclaración del 2026-12-01; D-63).
+- **El glosario:** entran «Seguimiento de los acuses» y la funcionalidad «Acuses».
+- **La demostración:** R13 nuevo; R1, R5 y R6 ampliados.
+- **Error nuevo:** `REPORTING_ACUSE_YA_REGISTRADO` (409, Negocio).
+
+**Por qué.**
+- RF-51: «el acuse queda registrado con fecha»; C-06: deja evidencia de que el docente conoció su carga, sin ser una aprobación.
+- Solo la base garantiza «uno por versión» con pedidos simultáneos.
+- El acuse y su entrada juntos, o ninguno, como la exportación a SIGA (D-120).
+- El issue pide el seguimiento para el Vicerrector y Talento Humano, y Talento Humano no tiene «Reportes: lectura»: un permiso propio es el mínimo (principio IX).
+
+**Alternativas.**
+- Guardar el acuse solo en la bitácora, o en Aprobación.
+- Una lectura antes de insertar, o la versión en el pedido.
+- Responder 200 al segundo pedido.
+- Para el seguimiento: «Reportes: lectura», dárselo a Talento Humano, o aceptar «Docentes: lectura».
+- Bloquear el acuse durante una reforma en curso.
+
+**Consecuencias.**
+- `identidad` y `salida` se despliegan de la misma versión; Roles y Reporting migran al arrancar.
+- Las sesiones abiertas antes del despliegue no traen «Acuses: lectura» hasta volver a iniciar sesión.
+- Un docente de la versión sin cuenta con identificación queda pendiente en el seguimiento hasta que el administrador se la dé.
+- El Rector, el OCS y la Secretaría no ven el seguimiento.
+
+**Documentos que hay que poner al día.** El glosario (`sdd/modelo_dominio.md` y su `.docx`), con «Seguimiento de los acuses» y «Acuses».
