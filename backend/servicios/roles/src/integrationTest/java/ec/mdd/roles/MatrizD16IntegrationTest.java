@@ -30,6 +30,8 @@ class MatrizD16IntegrationTest {
             Map.of(
                     "ADMINISTRADOR",
                     List.of(
+                            // D-123: el seguimiento de los acuses (F21-H02).
+                            "ACUSES:LECTURA",
                             "BITACORA:LECTURA",
                             "CARGAS:LECTURA",
                             "CATALOGOS:ESCRITURA",
@@ -49,6 +51,8 @@ class MatrizD16IntegrationTest {
                             "USUARIOS_ROLES:LECTURA"),
                     "OPERADOR_DATOS",
                     List.of(
+                            // D-123: el seguimiento de los acuses (F21-H02).
+                            "ACUSES:LECTURA",
                             "CARGAS:ESCRITURA",
                             "CARGAS:LECTURA",
                             "DOCENTES:ESCRITURA",
@@ -80,6 +84,8 @@ class MatrizD16IntegrationTest {
                             "PROYECTOS:LECTURA"),
                     "VICERRECTOR",
                     List.of(
+                            // D-123: el seguimiento de los acuses (F21-H02).
+                            "ACUSES:LECTURA",
                             "BITACORA:LECTURA",
                             // D-71: ejecuta las cargas, como el rol que inicia el proceso
                             // (F01-H02).
@@ -138,7 +144,9 @@ class MatrizD16IntegrationTest {
                     Map.entry("VOTACION_OCS", "APROBACION"),
                     Map.entry("RESOLUCION_OCS", "ESCRITURA,LECTURA"),
                     Map.entry("PUBLICACION", "APROBACION"),
-                    Map.entry("MI_DISTRIBUTIVO", "ESCRITURA,LECTURA"));
+                    Map.entry("MI_DISTRIBUTIVO", "ESCRITURA,LECTURA"),
+                    // D-123 (F21-H02).
+                    Map.entry("ACUSES", "LECTURA"));
 
     private static JdbcClient jdbc;
 
@@ -189,7 +197,7 @@ class MatrizD16IntegrationTest {
     }
 
     @Test
-    void dadoLaMigracion_cuandoSeLeenLasFuncionalidades_entoncesSonLas16ConSusTipos() {
+    void dadoLaMigracion_cuandoSeLeenLasFuncionalidades_entoncesSonLas17ConSusTipos() {
         Map<String, String> enLaBase =
                 jdbc
                         .sql(

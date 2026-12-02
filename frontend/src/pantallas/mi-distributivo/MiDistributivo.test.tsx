@@ -1,5 +1,6 @@
 // «Mi distributivo» (F21-H01, D-122, contracts/spa.md): el reporte individual del docente de la
-// sesión, sus descargas y sus estados. Nunca pide una identificación.
+// sesión, sus descargas y sus estados. Nunca pide una identificación. Desde F21-H02 (D-123), el
+// acuse de recibo de la versión.
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -58,6 +59,7 @@ const REPORTE = {
 };
 const PUBLICACIONES = '/api/reporting/mi-distributivo/publicaciones';
 const MIO = '/api/reporting/periodos/2026-I/mi-distributivo';
+const ACUSE = `${MIO}/acuse`;
 
 describe('Mi distributivo', () => {
   let simulada: ApiSimulada;
@@ -93,11 +95,10 @@ describe('Mi distributivo', () => {
     expect(screen.getByText(/Versión 1, publicada el/)).toBeVisible();
     expect(screen.getByText('BD-301')).toBeVisible();
     expect(screen.getByText('Proyecto')).toBeVisible();
-    // Ninguna petición lleva una identificación (FR-004), y nada del acuse (FR-014a).
+    // Ninguna petición lleva una identificación (FR-004).
     expect(simulada.peticiones.map((p) => new URL(p.url).pathname)).not.toContainEqual(
       expect.stringContaining('/docentes/'),
     );
-    expect(screen.queryByText(/acuse/i)).toBeNull();
   });
 
   it('durante una reforma, lo dice', async () => {
@@ -219,5 +220,160 @@ describe('Mi distributivo', () => {
       ]),
     );
     expect(await screen.findByText(AVISO_DEL_CSV)).toBeVisible();
+  });
+
+  // F21-H02 (D-123): el acuse de recibo (US1 y US3).
+  describe('el acuse de recibo', () => {
+    it('pendiente, con el botón; al confirmar lo registra, lo anuncia y muestra su fecha', async () => {
+      let acusado = false;
+      simulada.responder('GET', ACUSE, () =>
+        json(
+          200,
+          acusado
+            ? { version: 1, acuse: { version: 1, registradoEn: '2026-12-01T15:00:00Z' } }
+            : { version: 1 },
+        ),
+      );
+      simulada.responder('POST', ACUSE, () => {
+        acusado = true;
+        return json(201, {
+          periodo: '2026-I',
+          version: 1,
+          identificacion: '0109990341',
+          registradoEn: '2026-12-01T15:00:00Z',
+          registradoPor: 'docente.demo',
+        });
+      });
+      montarSpa('/mi-distributivo');
+
+      expect(await screen.findByText('Todavía no acusaste recibo de la versión 1.')).toBeVisible();
+      await userEvent.click(screen.getByRole('button', { name: 'Acusar recibo' }));
+      const dialogo = await screen.findByRole('dialog', {
+        name: 'Acusar recibo de la versión 1',
+      });
+      expect(
+        within(dialogo).getByText(/No es una aprobación y no se puede deshacer/),
+      ).toBeVisible();
+      await userEvent.click(within(dialogo).getByRole('button', { name: 'Acusar recibo' }));
+
+      expect(await screen.findByText('Acuse registrado.')).toBeVisible();
+      expect(
+        await screen.findByText(/Acusaste recibo de la versión 1 el 1\/12\/26, 10:00/),
+      ).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Acusar recibo' })).toBeNull();
+      // El POST no lleva cuerpo: el docente y la versión los pone el backend.
+      const post = simulada.peticiones.find((p) => p.method === 'POST');
+      expect(await post?.text()).toBe('');
+    });
+
+    it('«Cancelar» no registra nada y devuelve el foco al botón', async () => {
+      simulada.responder('GET', ACUSE, json(200, { version: 1 }));
+      montarSpa('/mi-distributivo');
+
+      const boton = await screen.findByRole('button', { name: 'Acusar recibo' });
+      await userEvent.click(boton);
+      const dialogo = await screen.findByRole('dialog');
+      expect(within(dialogo).getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+      await userEvent.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await waitFor(() => expect(boton).toHaveFocus());
+      expect(simulada.peticiones.some((p) => p.method === 'POST')).toBe(false);
+    });
+
+    it('si ya estaba registrado, vuelve a pedir el estado y lo anuncia', async () => {
+      let pedidos = 0;
+      simulada.responder('GET', ACUSE, () => {
+        pedidos += 1;
+        return json(
+          200,
+          pedidos === 1
+            ? { version: 1 }
+            : { version: 1, acuse: { version: 1, registradoEn: '2026-12-01T10:00:00Z' } },
+        );
+      });
+      simulada.responder(
+        'POST',
+        ACUSE,
+        json(409, {
+          titulo: 'Acuse ya registrado',
+          descripcion:
+            'Ya acusaste recibo de esta versión del distributivo; el acuse no se registra dos veces.',
+          codigo: 'REPORTING_ACUSE_YA_REGISTRADO',
+        }),
+      );
+      montarSpa('/mi-distributivo');
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Acusar recibo' }));
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', { name: 'Acusar recibo' }),
+      );
+
+      expect(await screen.findByText('Ya habías acusado recibo de esta versión.')).toBeVisible();
+      expect(await screen.findByText(/Acusaste recibo de la versión 1 el/)).toBeVisible();
+    });
+
+    it('otro error queda en el diálogo, sin cerrarlo', async () => {
+      simulada.responder('GET', ACUSE, json(200, { version: 1 }));
+      simulada.responder(
+        'POST',
+        ACUSE,
+        json(504, {
+          titulo: 'Servicio sin respuesta',
+          descripcion: 'Una parte del sistema tardó demasiado en responder.',
+          codigo: 'COMUN_PROCESO_SIN_RESPUESTA',
+        }),
+      );
+      montarSpa('/mi-distributivo');
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Acusar recibo' }));
+      const dialogo = await screen.findByRole('dialog');
+      await userEvent.click(within(dialogo).getByRole('button', { name: 'Acusar recibo' }));
+
+      expect(await within(dialogo).findByText('Servicio sin respuesta')).toBeVisible();
+      expect(screen.getByRole('dialog')).toBeVisible();
+    });
+
+    it('con una versión nueva, pendiente y con la versión anterior que acusó', async () => {
+      simulada.responder(
+        'GET',
+        ACUSE,
+        json(200, { version: 2, anterior: { version: 1, registradoEn: '2026-11-19T15:00:00Z' } }),
+      );
+      montarSpa('/mi-distributivo');
+
+      expect(await screen.findByText('Todavía no acusaste recibo de la versión 2.')).toBeVisible();
+      expect(screen.getByText(/Acusaste la versión 1 el 19\/11\/26, 10:00/)).toBeVisible();
+    });
+
+    it('sin «Mi distributivo: escritura», el estado sin el botón', async () => {
+      simulada.responder(
+        'GET',
+        '/api/usuarios/sesion',
+        json(200, { usuario: 'docente.demo', roles: [], permisos: ['MI_DISTRIBUTIVO:LECTURA'] }),
+      );
+      simulada.responder('GET', ACUSE, json(200, { version: 1 }));
+      montarSpa('/mi-distributivo');
+
+      expect(await screen.findByText('Todavía no acusaste recibo de la versión 1.')).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Acusar recibo' })).toBeNull();
+    });
+
+    it('sin carga en el periodo, sin la sección', async () => {
+      simulada.responder(
+        'GET',
+        MIO,
+        json(404, {
+          titulo: 'Docente sin distributivo',
+          descripcion: 'El docente no tiene asignaciones en la versión publicada de este periodo.',
+          codigo: 'REPORTING_DOCENTE_SIN_DISTRIBUTIVO',
+        }),
+      );
+      montarSpa('/mi-distributivo');
+
+      await screen.findByText('No tienes carga en el distributivo publicado de 2026-I.');
+      expect(screen.queryByRole('heading', { name: 'Acuse de recibo' })).toBeNull();
+      expect(simulada.peticiones.map((p) => new URL(p.url).pathname)).not.toContain(ACUSE);
+    });
   });
 });

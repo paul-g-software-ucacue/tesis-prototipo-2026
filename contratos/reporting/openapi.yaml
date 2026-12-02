@@ -2,7 +2,8 @@
 # docente sobre la versión publicada vigente, en pantalla, en PDF/A-2b y en CSV. F20-H02 (#269,
 # D-117): el reporte general consolidado de la institución, en los mismos tres formatos. F19-H01
 # (#266, D-119): el CSV para SIGA con el layout de exportación configurable. F21-H01 (#270, D-122):
-# «Mi distributivo», el reporte individual del docente de la sesión.
+# «Mi distributivo», el reporte individual del docente de la sesión. F21-H02 (#271, D-123): el acuse
+# de recibo del docente y el seguimiento de los acuses.
 openapi: 3.0.3
 info:
   title: MDD · reporting
@@ -24,8 +25,13 @@ tags:
       ADR-002, D-119). Solo la Secretaría general académica (PUBLICACION:APROBACION).
   - name: MiDistributivo
     description: >-
-      El distributivo publicado del docente de la sesión (F21-H01, RF-51, D-122). Nunca recibe una
-      identificación: sale de la cuenta.
+      El distributivo publicado del docente de la sesión (F21-H01, RF-51, D-122) y su acuse de
+      recibo (F21-H02, D-123). Nunca recibe una identificación ni una versión: salen de la cuenta y
+      de la publicación vigente.
+  - name: Acuses
+    description: >-
+      El seguimiento de los acuses de recibo de la versión publicada vigente (F21-H02, RF-51,
+      D-123). Vicerrector, Talento Humano y Administrador (ACUSES:LECTURA).
 paths:
   /api/reporting/publicaciones:
     get:
@@ -461,6 +467,143 @@ paths:
           $ref: '../comun/errores.yaml#/components/responses/ProcesoConError'
         '504':
           $ref: '../comun/errores.yaml#/components/responses/ProcesoSinRespuesta'
+  /api/reporting/periodos/{periodo}/mi-distributivo/acuse:
+    parameters:
+      - $ref: '#/components/parameters/Periodo'
+    get:
+      tags: [MiDistributivo]
+      operationId: consultarMiAcuse
+      summary: Devuelve el estado del acuse del docente de la sesión en la versión publicada vigente.
+      description: >-
+        El acuse de la versión publicada vigente del periodo, si lo registró y, si no, el último de
+        una versión anterior del periodo (D-123). Consultarlo no deja entrada en la bitácora.
+      x-mdd-permiso: [MI_DISTRIBUTIVO:LECTURA]
+      responses:
+        '200':
+          description: El estado del acuse.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EstadoDelAcuse'
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '404':
+          $ref: '#/components/responses/DocenteSinDistributivo'
+        '409':
+          $ref: '#/components/responses/SinDocenteOSinPublicacion'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
+        '502':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoConError'
+        '504':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoSinRespuesta'
+    post:
+      tags: [MiDistributivo]
+      operationId: registrarMiAcuse
+      summary: Registra el acuse de recibo del docente de la sesión para la versión publicada vigente.
+      description: >-
+        Uno por docente y versión, que no se modifica ni se borra. El docente y la versión salen de
+        la cuenta y de la publicación vigente, nunca del pedido, que no tiene cuerpo. Publica el
+        evento ACUSE_REGISTRADO en la misma transacción. No es una aprobación del distributivo
+        (C-06, D-123).
+      x-mdd-permiso: [MI_DISTRIBUTIVO:ESCRITURA]
+      responses:
+        '201':
+          description: El acuse registrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Acuse'
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '404':
+          $ref: '#/components/responses/DocenteSinDistributivo'
+        '409':
+          $ref: '#/components/responses/AcuseOSinDocenteOSinPublicacion'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
+        '502':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoConError'
+        '504':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoSinRespuesta'
+  /api/reporting/acuses/publicaciones:
+    get:
+      tags: [Acuses]
+      operationId: listarPublicacionesDeAcuses
+      summary: Devuelve los periodos con distributivo publicado, del más reciente al más antiguo.
+      description: >-
+        Las mismas publicaciones vigentes de listarPublicaciones, para el seguimiento de los acuses
+        (D-123). Vacío si ninguno se publicó.
+      x-mdd-permiso: [ACUSES:LECTURA]
+      responses:
+        '200':
+          description: Las publicaciones vigentes.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Publicacion'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
+        '502':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoConError'
+        '504':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoSinRespuesta'
+  /api/reporting/periodos/{periodo}/acuses:
+    parameters:
+      - $ref: '#/components/parameters/Periodo'
+    get:
+      tags: [Acuses]
+      operationId: consultarAcuses
+      summary: Devuelve el seguimiento de los acuses de la versión publicada vigente del periodo.
+      description: >-
+        Cada docente con carga en la versión publicada vigente, con su acuse de esa versión y, si no
+        lo tiene, el último de una versión anterior, y el resumen (D-123). Consultarlo no deja
+        entrada en la bitácora.
+      x-mdd-permiso: [ACUSES:LECTURA]
+      responses:
+        '200':
+          description: El seguimiento.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/CacheControl'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeguimientoDeAcuses'
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '409':
+          $ref: '#/components/responses/SinPublicacion'
+        '500':
+          $ref: '#/components/responses/ErrorDelReporte'
+        '502':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoConError'
+        '504':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoSinRespuesta'
   /api/reporting/periodos/{periodo}/csv-siga:
     parameters:
       - $ref: '#/components/parameters/Periodo'
@@ -690,6 +833,16 @@ components:
       description: >-
         El periodo no tiene versión publicada (REPORTING_SIN_PUBLICACION), o la cuenta de la sesión
         no está asociada a un docente (REPORTING_CUENTA_SIN_DOCENTE).
+      content:
+        application/json:
+          schema:
+            $ref: '../comun/errores.yaml#/components/schemas/Error'
+    AcuseOSinDocenteOSinPublicacion:
+      description: >-
+        El docente ya acusó recibo de la versión publicada vigente (REPORTING_ACUSE_YA_REGISTRADO,
+        con version y registradoEn en los detalles), el periodo no tiene versión publicada
+        (REPORTING_SIN_PUBLICACION) o la cuenta de la sesión no está asociada a un docente
+        (REPORTING_CUENTA_SIN_DOCENTE).
       content:
         application/json:
           schema:
@@ -925,6 +1078,100 @@ components:
         generadoEn:
           type: string
           format: date-time
+    Acuse:
+      description: >-
+        La constancia, con fecha, de que el docente conoce su carga de una versión publicada
+        (RF-51, C-06). No es una aprobación; no se modifica ni se borra.
+      type: object
+      additionalProperties: false
+      required: [periodo, version, identificacion, registradoEn, registradoPor]
+      properties:
+        periodo:
+          type: string
+        version:
+          type: integer
+          minimum: 1
+        identificacion:
+          $ref: '#/components/schemas/NumeroDeIdentificacion'
+        registradoEn:
+          type: string
+          format: date-time
+        registradoPor:
+          description: El usuario de la cuenta que lo registró.
+          type: string
+    AcuseDelDocente:
+      description: Cuándo acusó recibo un docente, y de qué versión.
+      type: object
+      additionalProperties: false
+      required: [version, registradoEn]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        registradoEn:
+          type: string
+          format: date-time
+    EstadoDelAcuse:
+      description: >-
+        El acuse del docente de la sesión para la versión publicada vigente. Sin acuse, está
+        pendiente; anterior es el último de una versión anterior del periodo, solo si no hay acuse.
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version:
+          description: La versión publicada vigente.
+          type: integer
+          minimum: 1
+        acuse:
+          $ref: '#/components/schemas/AcuseDelDocente'
+        anterior:
+          $ref: '#/components/schemas/AcuseDelDocente'
+    SeguimientoDeAcuses:
+      description: >-
+        Cada docente con carga en la versión publicada vigente, por nombre, con su acuse (D-123).
+        El resumen es siempre el de toda la versión: acusados + pendientes = total.
+      type: object
+      additionalProperties: false
+      required: [publicacion, resumen, docentes]
+      properties:
+        publicacion:
+          $ref: '#/components/schemas/Publicacion'
+        resumen:
+          type: object
+          additionalProperties: false
+          required: [acusados, pendientes, total]
+          properties:
+            acusados:
+              type: integer
+              minimum: 0
+            pendientes:
+              type: integer
+              minimum: 0
+            total:
+              type: integer
+              minimum: 0
+        docentes:
+          type: array
+          items:
+            $ref: '#/components/schemas/AcuseDeUnDocente'
+    AcuseDeUnDocente:
+      description: >-
+        Un docente del seguimiento: acuse, si acusó la versión vigente; si no, anterior, el último
+        de una versión anterior, si lo hay.
+      type: object
+      additionalProperties: false
+      required: [identificacion, nombre]
+      properties:
+        identificacion:
+          $ref: '#/components/schemas/NumeroDeIdentificacion'
+        nombre:
+          description: Los apellidos y los nombres.
+          type: string
+        acuse:
+          $ref: '#/components/schemas/AcuseDelDocente'
+        anterior:
+          $ref: '#/components/schemas/AcuseDelDocente'
     ExportacionesSiga:
       description: Las exportaciones a SIGA de un periodo (F19-H02, D-120).
       type: object

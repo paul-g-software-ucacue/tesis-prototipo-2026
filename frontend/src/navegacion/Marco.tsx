@@ -78,6 +78,8 @@ const ENTRADAS: Entrada[] = [
   },
   { ruta: '/resolucion-ocs', texto: 'Resolución del OCS', permiso: RESOLUCION_DEL_OCS },
   { ruta: '/reportes', texto: 'Reportes', permiso: { funcionalidad: 'REPORTES', tipo: 'LECTURA' } },
+  // F21-H02 (D-123): el seguimiento de los acuses de recibo.
+  { ruta: '/acuses', texto: 'Acuses', permiso: { funcionalidad: 'ACUSES', tipo: 'LECTURA' } },
   { ruta: '/exportacion-siga', texto: 'Exportación a SIGA', permiso: EXPORTACION_A_SIGA },
   { ruta: '/bitacora', texto: 'Bitácora', permiso: { funcionalidad: 'BITACORA', tipo: 'LECTURA' } },
 ];

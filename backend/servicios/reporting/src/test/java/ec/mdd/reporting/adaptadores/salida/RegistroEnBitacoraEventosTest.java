@@ -2,6 +2,7 @@ package ec.mdd.reporting.adaptadores.salida;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ec.mdd.reporting.dominio.Acuse;
 import ec.mdd.reporting.dominio.CondicionesDeExportacion;
 import ec.mdd.reporting.dominio.DescargaDeReporte;
 import ec.mdd.reporting.dominio.ExportacionSiga;
@@ -176,5 +177,29 @@ class RegistroEnBitacoraEventosTest {
                 .containsEntry("objeto", Map.of("layout", 2))
                 .containsEntry("nuevo", Map.of("columnas", 12, "sha256", "b".repeat(64)))
                 .doesNotContainKey("periodo");
+    }
+
+    @Test
+    void dadoUnAcuse_cuandoSeRegistra_entoncesLlevaAlDocenteYLaVersionSinNombreNiHash() {
+        Acuse acuse =
+                Acuse.de(
+                        new Publicacion(
+                                "2026-I", 2, "d".repeat(64), AHORA, "secretaria.demo", false),
+                        "0109990341",
+                        "docente.demo",
+                        AHORA);
+
+        Map<String, Object> entrada = RegistroEnBitacoraEventos.entrada(acuse);
+
+        assertThat(entrada)
+                .containsEntry("accion", "ACUSE_REGISTRADO")
+                .containsEntry("usuario", "docente.demo")
+                .containsEntry("momento", AHORA.toString())
+                .containsEntry("periodo", "2026-I")
+                .containsEntry(
+                        "objeto",
+                        Map.of("periodo", "2026-I", "version", 2, "identificacion", "0109990341"))
+                .containsEntry("nuevo", Map.of("acuse", acuse.id().toString()));
+        assertThat(entrada.toString()).doesNotContain("d".repeat(64));
     }
 }

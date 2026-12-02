@@ -1,5 +1,6 @@
 package ec.mdd.reporting.puertos.salida;
 
+import ec.mdd.reporting.dominio.Acuse;
 import ec.mdd.reporting.dominio.DescargaDeReporte;
 import ec.mdd.reporting.dominio.ExportacionSiga;
 import ec.mdd.reporting.dominio.LayoutCargado;
@@ -35,4 +36,12 @@ public interface RegistroEnBitacora {
      * @param rechazo un CSV para SIGA rechazado por firmas o inconsistencias (F19-H02, FR-016)
      */
     void registrar(RechazoDeExportacion rechazo);
+
+    /**
+     * Un acuse de recibo registrado (F21-H02, FR-008, D-123): la entrada ACUSE_REGISTRADO. Se llama
+     * en la misma transacción que guarda el acuse, y solo si se guardó.
+     *
+     * @param acuse el acuse nuevo
+     */
+    void registrar(Acuse acuse);
 }

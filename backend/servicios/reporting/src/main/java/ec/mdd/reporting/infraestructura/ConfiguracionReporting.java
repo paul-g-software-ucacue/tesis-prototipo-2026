@@ -1,6 +1,7 @@
 package ec.mdd.reporting.infraestructura;
 
 import ec.mdd.plataforma.eventos.ConsultasEntreProcesos;
+import ec.mdd.reporting.adaptadores.salida.AcusesJdbc;
 import ec.mdd.reporting.adaptadores.salida.ContenidoDesdeGeneracion;
 import ec.mdd.reporting.adaptadores.salida.ExportacionesSigaJdbc;
 import ec.mdd.reporting.adaptadores.salida.ExportadorSigaCsv;
@@ -12,18 +13,23 @@ import ec.mdd.reporting.adaptadores.salida.LectorDeLayoutYaml;
 import ec.mdd.reporting.adaptadores.salida.PublicacionesDesdeAprobacion;
 import ec.mdd.reporting.adaptadores.salida.RegistroEnBitacoraEventos;
 import ec.mdd.reporting.adaptadores.salida.TransaccionSpring;
+import ec.mdd.reporting.aplicacion.ConsultarAcusesServicio;
 import ec.mdd.reporting.aplicacion.ConsultarExportacionesSigaServicio;
 import ec.mdd.reporting.aplicacion.ConsultarMiDistributivoServicio;
 import ec.mdd.reporting.aplicacion.ConsultarReportesServicio;
 import ec.mdd.reporting.aplicacion.DescargarReporteServicio;
 import ec.mdd.reporting.aplicacion.GenerarCsvSigaServicio;
 import ec.mdd.reporting.aplicacion.GestionarLayoutSigaServicio;
+import ec.mdd.reporting.aplicacion.RegistrarAcuseServicio;
+import ec.mdd.reporting.puertos.entrada.ConsultarAcuses;
 import ec.mdd.reporting.puertos.entrada.ConsultarExportacionesSiga;
 import ec.mdd.reporting.puertos.entrada.ConsultarMiDistributivo;
 import ec.mdd.reporting.puertos.entrada.ConsultarReportes;
 import ec.mdd.reporting.puertos.entrada.DescargarReporte;
 import ec.mdd.reporting.puertos.entrada.GenerarCsvSiga;
 import ec.mdd.reporting.puertos.entrada.GestionarLayoutSiga;
+import ec.mdd.reporting.puertos.entrada.RegistrarAcuse;
+import ec.mdd.reporting.puertos.salida.Acuses;
 import ec.mdd.reporting.puertos.salida.ContenidoDeLaVersion;
 import ec.mdd.reporting.puertos.salida.ExportacionesSiga;
 import ec.mdd.reporting.puertos.salida.ExportadorSiga;
@@ -71,6 +77,41 @@ public class ConfiguracionReporting {
             DescargarReporte descargas,
             IdentificacionDeCuentas cuentas) {
         return new ConsultarMiDistributivoServicio(reportes, descargas, cuentas);
+    }
+
+    /** Los acuses de recibo registrados (F21-H02, D-123). */
+    @Bean
+    public Acuses acuses(JdbcClient jdbc) {
+        return new AcusesJdbc(jdbc);
+    }
+
+    /** El acuse de recibo, con su entrada en la bitácora (F21-H02, D-123). */
+    @Bean
+    public RegistrarAcuse registrarAcuse(
+            IdentificacionDeCuentas cuentas,
+            PublicacionesDelDistributivo publicaciones,
+            ContenidoDeLaVersion contenido,
+            Acuses acuses,
+            RegistroEnBitacora registro,
+            Transaccion transaccion) {
+        return new RegistrarAcuseServicio(
+                cuentas,
+                publicaciones,
+                contenido,
+                acuses,
+                registro,
+                transaccion,
+                Clock.systemUTC());
+    }
+
+    /** El estado del acuse del docente y el seguimiento de los acuses (F21-H02, D-123). */
+    @Bean
+    public ConsultarAcuses consultarAcuses(
+            IdentificacionDeCuentas cuentas,
+            PublicacionesDelDistributivo publicaciones,
+            ContenidoDeLaVersion contenido,
+            Acuses acuses) {
+        return new ConsultarAcusesServicio(cuentas, publicaciones, contenido, acuses);
     }
 
     /** La identificación de la cuenta del docente, de Usuarios (F21-H01, D-122). */

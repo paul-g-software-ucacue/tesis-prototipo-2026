@@ -130,6 +130,52 @@ describe('Marco', () => {
     });
   });
 
+  describe('la opción «Acuses» (F21-H02, D-123)', () => {
+    // Solo ACUSES:LECTURA: el Vicerrector, Talento Humano y el Administrador (aclaración del
+    // 2026-12-01).
+    const SIN_ACUSES = {
+      RECTOR: ['DISTRIBUTIVO:LECTURA', 'REPORTES:LECTURA'],
+      DOCENTE: ['MI_DISTRIBUTIVO:LECTURA', 'MI_DISTRIBUTIVO:ESCRITURA'],
+      COORDINADOR_CARRERA: ['OFERTA:LECTURA', 'DISTRIBUTIVO:LECTURA', 'DOCENTES:LECTURA'],
+    };
+
+    function sesionCon(permisos: string[]) {
+      instalarApiSimulada().responder(
+        'GET',
+        '/api/usuarios/sesion',
+        json(200, { usuario: 'demo', roles: [], permisos }),
+      );
+    }
+
+    it('aparece con ACUSES:LECTURA, después de «Reportes»', async () => {
+      sesionCon(['REPORTES:LECTURA', 'ACUSES:LECTURA', 'BITACORA:LECTURA']);
+      montarSpa('/');
+
+      expect(await screen.findByRole('link', { name: 'Acuses' })).toHaveAttribute(
+        'href',
+        '/acuses',
+      );
+      const textos = screen.getAllByRole('link').map((enlace) => enlace.textContent);
+      expect(textos.indexOf('Acuses')).toBe(textos.indexOf('Reportes') + 1);
+    });
+
+    it('aparece para Talento Humano, que no tiene «Reportes»', async () => {
+      sesionCon(['CARGAS:LECTURA', 'DOCENTES:LECTURA', 'ACUSES:LECTURA']);
+      montarSpa('/');
+
+      expect(await screen.findByRole('link', { name: 'Acuses' })).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Reportes' })).not.toBeInTheDocument();
+    });
+
+    it.each(Object.entries(SIN_ACUSES))('no aparece para %s', async (_, permisos) => {
+      sesionCon(permisos);
+      montarSpa('/');
+
+      await screen.findByText('demo', { selector: '[data-usuario]' });
+      expect(screen.queryByRole('link', { name: 'Acuses' })).not.toBeInTheDocument();
+    });
+  });
+
   describe('la opción «Exportación a SIGA» (F19-H01, D-119)', () => {
     // Solo PUBLICACION:APROBACION (aclaración del 2026-11-22): la Secretaría general académica.
     const SIN_APROBACION = {
