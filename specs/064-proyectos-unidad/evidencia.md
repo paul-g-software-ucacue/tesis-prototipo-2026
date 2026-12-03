@@ -44,6 +44,7 @@ OK     12. Quitar el rol borra la unidad
 ```
 
 - **Pasa sin cambios del script ni del código.** La segunda corrida empezó con la base vacía (paso 0): la limpieza deja la base como estaba.
+- **`probar_cargos_proyectos.sh` (F03-H05), encontrado por el CI del PR #299:** su paso 7 esperaba que `gestion.demo` recibiera el 403 común al listar los proyectos; ahora, sin unidad, recibe 403 `COMUN_UNIDAD_SIN_INDICAR`. El paso se puso al día, y suma que el Gestor sigue sin leer los cargos. Pasa en un perfil aislado.
 - **`probar_carrera_coordinador.sh`** también pasa en el mismo perfil (13 OK), porque la historia toca `AsignarRolesServicio` y el token.
 - **Tu perfil local** quedó levantado de nuevo con sus datos. Ya corre la versión de la rama, y Roles aplicó V11 al arrancar.
 - **`poblar_demo.sh`** (T029) no se corrió aquí: necesita el equipo de demostración (`/opt/mdd`). Pasó shellcheck; su paso 4 nuevo indica `G-INV` a `gestion.demo`.
