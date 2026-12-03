@@ -3,5 +3,5 @@
 # cambia, porque la versión de PostgreSQL es la misma.
 # Ejemplo: docker build -f deploy/docker/postgres.Dockerfile -t mdd-postgres .
 
-FROM postgres:18.7-alpine@sha256:ff64c9e3bdf8e2120107d3559de8db314e8305f7e38c5105903c6295876738ff
+FROM postgres:19.0-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
 RUN apk upgrade --no-cache
