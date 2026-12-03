@@ -95,6 +95,23 @@ public record Referencias(
         return periodo;
     }
 
+    /**
+     * La gestión autorizada de la unidad de un Gestor de investigación o de vinculación (F08-H01,
+     * D-124): la unidad existe, está activa y es de la gestión G06 o G07.
+     *
+     * @throws UnidadNoValida si no existe, está inactiva o es de otra gestión
+     */
+    public String gestionDeUnidad(String codigo) {
+        Unidad unidad = codigo == null ? null : unidades.get(codigo);
+        if (unidad == null
+                || !unidad.activa()
+                || !(TipoDeProyecto.INVESTIGACION.gestion().equals(unidad.gestion())
+                        || TipoDeProyecto.VINCULACION.gestion().equals(unidad.gestion()))) {
+            throw new UnidadNoValida();
+        }
+        return unidad.gestion();
+    }
+
     /** El nombre de la unidad, si existe. */
     public Optional<String> unidad(String codigo) {
         return Optional.ofNullable(codigo).map(unidades::get).map(Unidad::nombre);

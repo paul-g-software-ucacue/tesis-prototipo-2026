@@ -5,7 +5,8 @@
 # Sobre una demo sin estructura orgánica, carreras, periodos, docentes ni distributivos (recién
 # preparada con preparar.sh): sube y confirma las 10 cargas de prueba (ficticias, RNF-SEG-06) con
 # datos.demo; asigna su política al periodo 2026-I con vicerrectorado.demo; le da a coordinacion.demo
-# la carrera con menos oferta (admin.demo); crea el distributivo (vicerrectorado.demo) y le asigna 4
+# la carrera con menos oferta y a gestion.demo la unidad de investigación, G-INV (admin.demo, F08-H01,
+# D-124); crea el distributivo (vicerrectorado.demo) y le asigna 4
 # horas de la actividad 140-b a un docente sin cargo ni proyecto (coordinacion.demo). No designa al
 # Responsable de consolidación: eso queda para la comprobación del autor.
 # Si la base ya tiene alguno de esos datos, termina sin tocar nada. No borra lo que crea, porque es para
@@ -24,6 +25,8 @@ readonly CARGAS=(estructura_organica carreras ciclos_academicos asignaturas_mall
 readonly PERIODO=2026-I
 readonly ACTIVIDAD=140-b
 readonly HORAS=4
+# La unidad de la gestión de investigación (G07) en 01_estructura_organica.csv (F08-H01, D-124).
+readonly UNIDAD_DEL_GESTOR=G-INV
 # Lo que tarda un evento entre procesos en llegar, con margen (el reenvío es cada 30 s).
 readonly ESPERA=60
 
@@ -175,10 +178,11 @@ ya_estan=$(consultar_base "select (select count(*) from academico.unidad_organic
     + (select count(*) from academico.periodo_academico where codigo in ($periodos))
     + (select count(*) from docentes.docente where identificacion in ($docentes))
     + (select count(*) from roles.carrera_de_coordinador)
+    + (select count(*) from roles.unidad_de_gestor)
     + (select count(*) from generacion.distributivo)") \
     || { echo "FALLA  0. No se pudo consultar la base en $proyecto-postgres-1: ¿está levantada la demo?" >&2; exit 1; }
 if [[ $ya_estan != 0 ]]; then
-    echo "FALLA  0. La demo ya tiene $ya_estan unidades, carreras, periodos, docentes, carreras de coordinadores o distributivos: no se toca nada." >&2
+    echo "FALLA  0. La demo ya tiene $ya_estan unidades, carreras, periodos, docentes, carreras de coordinadores, unidades de gestores o distributivos: no se toca nada." >&2
     exit 1
 fi
 echo "OK     0. La demo no tiene estructura, carreras, periodos, docentes ni distributivos"
@@ -221,18 +225,23 @@ iniciar admin.demo
 paso 3 "coordinacion.demo coordina $carrera ($nombre_carrera)" \
     hasta 200 PUT /api/roles/usuarios/coordinacion.demo/carrera "{\"carrera\":\"$carrera\"}"
 
-# --- 4. El distributivo del periodo, con vicerrectorado.demo ---------------------------------------
-iniciar vicerrectorado.demo
-paso 4 "El distributivo de $PERIODO" hasta 201 POST "/api/generacion/periodos/$PERIODO/distributivo"
+# --- 4. La unidad de gestion.demo, con admin.demo (F08-H01) -----------------------------------------
+paso 4 "gestion.demo trabaja con la unidad $UNIDAD_DEL_GESTOR (investigación)" \
+    hasta 200 PUT /api/roles/usuarios/gestion.demo/unidad "{\"unidad\":\"$UNIDAD_DEL_GESTOR\"}"
 
-# --- 5. Una actividad con 4 horas, con coordinacion.demo -------------------------------------------
+# --- 5. El distributivo del periodo, con vicerrectorado.demo ---------------------------------------
+iniciar vicerrectorado.demo
+paso 5 "El distributivo de $PERIODO" hasta 201 POST "/api/generacion/periodos/$PERIODO/distributivo"
+
+# --- 6. Una actividad con 4 horas, con coordinacion.demo -------------------------------------------
 iniciar coordinacion.demo
-paso 5 "$nombre_libre tiene $HORAS horas de la actividad $ACTIVIDAD" \
+paso 6 "$nombre_libre tiene $HORAS horas de la actividad $ACTIVIDAD" \
     hasta 200 PUT "/api/generacion/periodos/$PERIODO/parciales/$carrera/docentes/$libre/actividades/$ACTIVIDAD" \
     "{\"horas\":$HORAS}"
 
 cat <<FIN
 
 Listo. En https://$direccion, con coordinacion.demo: periodo $PERIODO, carrera $carrera ($nombre_carrera),
-docente $nombre_libre, actividad $ACTIVIDAD con $HORAS horas.
+docente $nombre_libre, actividad $ACTIVIDAD con $HORAS horas. Con gestion.demo, los proyectos de
+investigación de la unidad $UNIDAD_DEL_GESTOR.
 FIN

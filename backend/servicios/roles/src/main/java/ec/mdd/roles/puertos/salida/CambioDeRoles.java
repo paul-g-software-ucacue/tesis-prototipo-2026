@@ -112,6 +112,13 @@ public record CambioDeRoles(
         INDICAR_CARRERA(Clase.CREA_O_CAMBIA),
         /** Carrera quitada a un coordinador (F06-H05). */
         QUITAR_CARRERA(Clase.QUITA),
+        /**
+         * Unidad indicada a un Gestor de investigación o de vinculación, con la que tenía
+         * (F08-H01).
+         */
+        INDICAR_UNIDAD(Clase.CREA_O_CAMBIA),
+        /** Unidad quitada a un Gestor de investigación o de vinculación (F08-H01). */
+        QUITAR_UNIDAD(Clase.QUITA),
         /** Responsable de consolidación designado en un periodo, con el anterior (F05-H03). */
         DESIGNAR_RESPONSABLE(Clase.CREA_O_CAMBIA);
 

@@ -52,6 +52,7 @@ class AutorizacionControlador implements AutorizacionApi {
                 new Autorizacion(
                         autorizacion.usuario(), autorizacion.roles(), autorizacion.permisos());
         respuesta.setCarrera(autorizacion.carrera());
+        respuesta.setUnidad(autorizacion.unidad());
         return ResponseEntity.ok(respuesta);
     }
 }

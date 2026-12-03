@@ -1,6 +1,7 @@
 package ec.mdd.plataforma.seguridad;
 
 import ec.mdd.plataforma.errores.nucleo.AlcanceDeCarrera;
+import ec.mdd.plataforma.errores.nucleo.AlcanceDeUnidad;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -15,8 +16,9 @@ import org.springframework.security.oauth2.jwt.Jwt;
  *
  * <p>El alcance ({@code :PROPIO}) no forma parte de la autoridad: decide qué datos ve el usuario,
  * no si puede usar la operación (D-64). Por eso va en otra autoridad, junto con la carrera del
- * claim {@code carrera}: las leen los servicios con {@code AlcanceDeCarrera}, sin conocer el token.
- * Un token sin {@code permisos}, como el de proceso, solo da sus roles.
+ * claim {@code carrera} y la unidad del claim {@code unidad}: las leen los servicios con {@code
+ * AlcanceDeCarrera} y {@code AlcanceDeUnidad}, sin conocer el token (D-124). Un token sin {@code
+ * permisos}, como el de proceso, solo da sus roles.
  */
 public final class AutoridadesDelToken implements Converter<Jwt, Collection<GrantedAuthority>> {
 
@@ -45,6 +47,10 @@ public final class AutoridadesDelToken implements Converter<Jwt, Collection<Gran
         String carrera = token.getClaimAsString("carrera");
         if (carrera != null) {
             autoridades.add(new SimpleGrantedAuthority(AlcanceDeCarrera.PREFIJO_CARRERA + carrera));
+        }
+        String unidad = token.getClaimAsString("unidad");
+        if (unidad != null) {
+            autoridades.add(new SimpleGrantedAuthority(AlcanceDeUnidad.PREFIJO_UNIDAD + unidad));
         }
         return autoridades;
     }

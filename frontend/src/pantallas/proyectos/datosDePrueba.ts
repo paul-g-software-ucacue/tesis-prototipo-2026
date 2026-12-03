@@ -55,3 +55,16 @@ export const PRACTICAS_FUERA_DE_VIGENCIA: Proyecto = {
   asignable: false,
   motivos: ['ESTADO', 'VIGENCIA'],
 };
+
+/** Un proyecto de vinculación aprobado cuya vigencia no se cruza con el periodo (F08-H01). */
+export const VINCULACION_FUERA_DE_VIGENCIA: Proyecto = {
+  ...INVESTIGACION,
+  codigo: 'VIN-2026-02',
+  nombre: 'Mejoramiento de viviendas rurales',
+  tipo: 'VINCULACION',
+  estado: 'APROBADO',
+  vigenciaInicio: '2026-04-01',
+  vigenciaFin: '2026-08-31',
+  asignable: false,
+  motivos: ['VIGENCIA'],
+};

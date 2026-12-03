@@ -18,23 +18,28 @@ import ec.mdd.docentes.puertos.entrada.ConsultarProyectos;
 import ec.mdd.docentes.puertos.entrada.MantenerProyectos;
 import ec.mdd.docentes.puertos.entrada.ProyectoConsultado;
 import ec.mdd.docentes.puertos.entrada.ProyectoNoEncontrado;
+import ec.mdd.plataforma.errores.nucleo.AlcanceDeUnidad;
 import ec.mdd.plataforma.errores.nucleo.DetalleRespuesta;
 import ec.mdd.plataforma.errores.nucleo.SolicitudInvalida;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Supplier;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Los proyectos aprobados ({@code contratos/docentes/openapi.yaml}, tag {@code Proyectos}, RF-18,
- * F03-H05). Los leen y los mantienen los mismos que los docentes (D-70); «Proyectos y horas de
- * participantes: lectura» no basta, porque su «solo lo propio» todavía no se puede aplicar (D-64).
- * Con un periodo, cada proyecto dice si es asignable en él y por qué no.
+ * F03-H05). Los leen y los mantienen los mismos que los docentes (D-70). Desde F08-H01 los lee
+ * también quien tiene «Proyectos y horas de participantes: lectura»: con alcance propio, el Gestor
+ * de investigación o de vinculación ve solo los de su unidad ({@link AlcanceDeUnidad}, D-124); uno
+ * de otra unidad responde 404. Con un periodo, cada proyecto dice si es asignable en él y por qué
+ * no.
  *
  * <p>Un dato inválido, también un periodo que no existe, responde 400 con su campo; un proyecto que
  * no existe, 404; uno repetido, {@code DOCENTES_PROYECTO_REPETIDO}. Los modelos del contrato se
@@ -45,7 +50,16 @@ class ProyectosControlador implements ProyectosApi {
 
     private static final String LECTURA =
             "hasAnyAuthority('PERMISO_DOCENTES:LECTURA', 'PERMISO_CATALOGOS:LECTURA',"
-                    + " 'PERMISO_DISTRIBUTIVO:LECTURA')";
+                    + " 'PERMISO_DISTRIBUTIVO:LECTURA', 'PERMISO_PROYECTOS:LECTURA')";
+
+    /** Los cuatro permisos alternativos de la lectura, para el alcance de la unidad. */
+    private static final List<String> PERMISOS_DE_LECTURA =
+            List.of(
+                    "DOCENTES:LECTURA",
+                    "CATALOGOS:LECTURA",
+                    "DISTRIBUTIVO:LECTURA",
+                    "PROYECTOS:LECTURA");
+
     private static final String ESCRITURA =
             "hasAnyAuthority('PERMISO_DOCENTES:ESCRITURA', 'PERMISO_CATALOGOS:ESCRITURA',"
                     + " 'PERMISO_DISTRIBUTIVO:ESCRITURA')";
@@ -77,7 +91,8 @@ class ProyectosControlador implements ProyectosApi {
                                         estado == null
                                                 ? null
                                                 : ec.mdd.docentes.dominio.EstadoDeProyecto.valueOf(
-                                                        estado.getValue())));
+                                                        estado.getValue()),
+                                        unidad()));
         Referencias referencias = docentes.referencias();
         return ResponseEntity.ok(
                 proyectos.stream().map(uno -> respuesta(uno, referencias)).toList());
@@ -87,7 +102,7 @@ class ProyectosControlador implements ProyectosApi {
     @PreAuthorize(LECTURA)
     public ResponseEntity<Proyecto> consultarProyecto(String codigo, String periodo) {
         ProyectoConsultado proyecto =
-                existente(() -> valida(() -> consultar.proyecto(codigo, periodo)));
+                existente(() -> valida(() -> consultar.proyecto(codigo, periodo, unidad())));
         return ResponseEntity.ok(respuesta(proyecto, docentes.referencias()));
     }
 
@@ -212,6 +227,15 @@ class ProyectosControlador implements ProyectosApi {
                                                                                 motivo.name()))
                                                         .toList()));
         return respuesta;
+    }
+
+    // La unidad de quien solo lee «lo propio»; vacía si lee todos (D-124).
+    private static Optional<String> unidad() {
+        return AlcanceDeUnidad.propia(
+                SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
+                        .map(GrantedAuthority::getAuthority)
+                        .toList(),
+                PERMISOS_DE_LECTURA);
     }
 
     private static String quien() {

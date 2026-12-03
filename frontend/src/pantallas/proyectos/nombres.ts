@@ -30,7 +30,7 @@ export const NOMBRE_DEL_ROL: Record<RolDeParticipante, string> = {
 
 export const POR_QUE_NO_ES_ASIGNABLE: Record<MotivoNoAsignable, string> = {
   ESTADO: 'por su estado',
-  VIGENCIA: 'por su vigencia',
+  VIGENCIA: 'fuera de vigencia en este periodo',
 };
 
 /** «1 proyecto», «11 proyectos». */

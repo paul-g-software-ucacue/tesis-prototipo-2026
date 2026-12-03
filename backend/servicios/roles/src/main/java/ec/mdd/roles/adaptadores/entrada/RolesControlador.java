@@ -12,11 +12,13 @@ import ec.mdd.roles.adaptadores.entrada.api.RolesApi;
 import ec.mdd.roles.adaptadores.entrada.api.RolesAsignados;
 import ec.mdd.roles.adaptadores.entrada.api.RolesDeUsuario;
 import ec.mdd.roles.adaptadores.entrada.api.RolesDeUsuariosApi;
+import ec.mdd.roles.adaptadores.entrada.api.UnidadDelGestor;
 import ec.mdd.roles.dominio.Alcance;
 import ec.mdd.roles.dominio.PermisosInvalidos;
 import ec.mdd.roles.dominio.TipoDePermiso;
 import ec.mdd.roles.puertos.entrada.AsignarCarrera;
 import ec.mdd.roles.puertos.entrada.AsignarRoles;
+import ec.mdd.roles.puertos.entrada.AsignarUnidad;
 import ec.mdd.roles.puertos.entrada.DatosDeRol;
 import ec.mdd.roles.puertos.entrada.GestionarRoles;
 import ec.mdd.roles.puertos.entrada.RolConUsuarios;
@@ -51,11 +53,17 @@ class RolesControlador implements FuncionalidadesApi, RolesApi, RolesDeUsuariosA
     private final GestionarRoles gestionar;
     private final AsignarRoles asignar;
     private final AsignarCarrera carreras;
+    private final AsignarUnidad unidades;
 
-    RolesControlador(GestionarRoles gestionar, AsignarRoles asignar, AsignarCarrera carreras) {
+    RolesControlador(
+            GestionarRoles gestionar,
+            AsignarRoles asignar,
+            AsignarCarrera carreras,
+            AsignarUnidad unidades) {
         this.gestionar = gestionar;
         this.asignar = asignar;
         this.carreras = carreras;
+        this.unidades = unidades;
     }
 
     @Override
@@ -129,6 +137,7 @@ class RolesControlador implements FuncionalidadesApi, RolesApi, RolesDeUsuariosA
     @PreAuthorize(LECTURA)
     public ResponseEntity<List<RolesDeUsuario>> listarRolesDeUsuarios() {
         java.util.Map<String, String> indicadas = carreras.carreras();
+        java.util.Map<String, String> deUnidad = unidades.unidades();
         return ResponseEntity.ok(
                 asignar.rolesDeUsuarios().entrySet().stream()
                         .sorted(java.util.Map.Entry.comparingByKey())
@@ -137,7 +146,8 @@ class RolesControlador implements FuncionalidadesApi, RolesApi, RolesDeUsuariosA
                                         respuesta(
                                                 fila.getKey(),
                                                 fila.getValue(),
-                                                indicadas.get(fila.getKey())))
+                                                indicadas.get(fila.getKey()),
+                                                deUnidad.get(fila.getKey())))
                         .toList());
     }
 
@@ -156,17 +166,35 @@ class RolesControlador implements FuncionalidadesApi, RolesApi, RolesDeUsuariosA
         return ResponseEntity.ok(deUsuario(usuario));
     }
 
-    private RolesDeUsuario deUsuario(String usuario) {
-        String nombre = ec.mdd.roles.dominio.NombreDeUsuario.normalizar(usuario);
-        return respuesta(
-                nombre,
-                asignar.rolesDeUsuarios().getOrDefault(nombre, List.of()),
-                carreras.carreras().get(nombre));
+    @Override
+    @PreAuthorize(ESCRITURA)
+    public ResponseEntity<RolesDeUsuario> indicarUnidad(String usuario, UnidadDelGestor unidad) {
+        unidades.indicar(usuario, unidad.getUnidad(), quien());
+        return ResponseEntity.ok(deUsuario(usuario));
     }
 
-    private static RolesDeUsuario respuesta(String usuario, List<String> roles, String carrera) {
+    @Override
+    @PreAuthorize(ESCRITURA)
+    public ResponseEntity<RolesDeUsuario> quitarUnidad(String usuario) {
+        unidades.quitar(usuario, quien());
+        return ResponseEntity.ok(deUsuario(usuario));
+    }
+
+    private RolesDeUsuario deUsuario(String usuario) {
+        String nombre = ec.mdd.roles.dominio.NombreDeUsuario.normalizar(usuario);
+        return respuesta(nombre, asignar.rolesDeUsuarios().getOrDefault(nombre, List.of()));
+    }
+
+    private RolesDeUsuario respuesta(String nombre, List<String> roles) {
+        return respuesta(
+                nombre, roles, carreras.carreras().get(nombre), unidades.unidades().get(nombre));
+    }
+
+    private static RolesDeUsuario respuesta(
+            String usuario, List<String> roles, String carrera, String unidad) {
         RolesDeUsuario respuesta = new RolesDeUsuario(usuario, roles);
         respuesta.setCarrera(carrera);
+        respuesta.setUnidad(unidad);
         return respuesta;
     }
 
@@ -176,7 +204,7 @@ class RolesControlador implements FuncionalidadesApi, RolesApi, RolesDeUsuariosA
         try {
             List<String> asignados = asignar.asignar(usuario, roles.getRoles(), quien());
             String nombre = ec.mdd.roles.dominio.NombreDeUsuario.normalizar(usuario);
-            return ResponseEntity.ok(respuesta(nombre, asignados, carreras.carreras().get(nombre)));
+            return ResponseEntity.ok(respuesta(nombre, asignados));
         } catch (RolDesconocido error) {
             throw new SolicitudInvalida(
                     List.of(

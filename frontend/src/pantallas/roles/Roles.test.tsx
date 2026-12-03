@@ -428,6 +428,185 @@ describe('Roles', () => {
       });
     });
 
+    describe('la unidad del gestor', () => {
+      const UNIDADES = [
+        {
+          codigo: 'G-INV',
+          tipo: 'GESTION',
+          nombre: 'Gestión de Investigación',
+          gestionAutorizada: 'G07',
+          padre: 'VRA',
+          activa: true,
+        },
+        {
+          codigo: 'G-VIN',
+          tipo: 'GESTION',
+          nombre: 'Gestión de Vinculación',
+          gestionAutorizada: 'G06',
+          padre: 'VRA',
+          activa: true,
+        },
+        {
+          codigo: 'G-TIC',
+          tipo: 'GESTION',
+          nombre: 'Unidad de TIC',
+          gestionAutorizada: 'G20',
+          padre: 'VRA',
+          activa: true,
+        },
+        {
+          codigo: 'G-INV-ANT',
+          tipo: 'GESTION',
+          nombre: 'Investigación anterior',
+          gestionAutorizada: 'G07',
+          padre: 'VRA',
+          activa: false,
+        },
+      ];
+      const GESTOR = { usuario: 'gestion.demo', roles: ['GESTOR_UNIDAD'] };
+      const CON_GESTOR = [...ROLES_DE_USUARIOS, GESTOR];
+      const CON_UNIDAD = [...ROLES_DE_USUARIOS, { ...GESTOR, unidad: 'G-INV' }];
+
+      beforeEach(() => {
+        simulada.responder('GET', '/api/academico/unidades', json(200, UNIDADES));
+        simulada.responder('GET', '/api/roles/usuarios', json(200, CON_GESTOR));
+        simulada.responder(
+          'GET',
+          '/api/usuarios/usuarios',
+          json(200, [
+            ...USUARIOS,
+            { usuario: 'gestion.demo', nombre: 'Gestión (demo)', activo: true },
+          ]),
+        );
+      });
+
+      async function tablaDeUsuarios(usuario: ReturnType<typeof userEvent.setup>) {
+        montarSpa('/roles');
+        await usuario.click(await screen.findByRole('tab', { name: 'Usuarios' }));
+        return screen.findByRole('table', { name: 'Usuarios y sus roles' });
+      }
+
+      async function abrirDialogo(usuario: ReturnType<typeof userEvent.setup>) {
+        const tabla = await tablaDeUsuarios(usuario);
+        await usuario.click(
+          within(tabla).getByRole('button', { name: 'Indicar unidad de gestion.demo' }),
+        );
+        return screen.findByRole('dialog', { name: 'Unidad de gestion.demo' });
+      }
+
+      it('se ve con su nombre junto a los roles', async () => {
+        simulada.responder('GET', '/api/roles/usuarios', json(200, CON_UNIDAD));
+        const tabla = await tablaDeUsuarios(userEvent.setup());
+
+        expect(within(tabla).getByRole('row', { name: /gestion\.demo/ })).toHaveTextContent(
+          'Gestión de Investigación',
+        );
+      });
+
+      it('sin unidad, la fila del gestor dice que falta', async () => {
+        const tabla = await tablaDeUsuarios(userEvent.setup());
+
+        expect(within(tabla).getByRole('row', { name: /gestion\.demo/ })).toHaveTextContent(
+          'Sin unidad',
+        );
+      });
+
+      it('solo los gestores ofrecen indicar la unidad', async () => {
+        const tabla = await tablaDeUsuarios(userEvent.setup());
+
+        expect(
+          within(tabla).getByRole('button', { name: 'Indicar unidad de gestion.demo' }),
+        ).toBeInTheDocument();
+        expect(
+          within(tabla).queryByRole('button', { name: /unidad de coordinacion\.demo/ }),
+        ).not.toBeInTheDocument();
+      });
+
+      it('la lista trae solo las unidades activas de investigación y vinculación', async () => {
+        const dialogo = await abrirDialogo(userEvent.setup());
+
+        expect(
+          within(dialogo).getByRole('option', { name: 'Gestión de Investigación' }),
+        ).toBeInTheDocument();
+        expect(
+          within(dialogo).getByRole('option', { name: 'Gestión de Vinculación' }),
+        ).toBeInTheDocument();
+        expect(
+          within(dialogo).queryByRole('option', { name: 'Unidad de TIC' }),
+        ).not.toBeInTheDocument();
+        expect(
+          within(dialogo).queryByRole('option', { name: 'Investigación anterior' }),
+        ).not.toBeInTheDocument();
+        expect(within(dialogo).getByText(/próxima renovación de su sesión/)).toBeInTheDocument();
+      });
+
+      it('la indica y recarga la lista', async () => {
+        simulada.responder(
+          'PUT',
+          '/api/roles/usuarios/gestion.demo/unidad',
+          json(200, { ...GESTOR, unidad: 'G-VIN' }),
+        );
+        const usuario = userEvent.setup();
+        const dialogo = await abrirDialogo(usuario);
+
+        await usuario.selectOptions(
+          within(dialogo).getByLabelText('Unidad'),
+          within(dialogo).getByRole('option', { name: 'Gestión de Vinculación' }),
+        );
+        await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
+
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(await cuerpoDe(simulada, 'PUT', '/api/roles/usuarios/gestion.demo/unidad')).toEqual({
+          unidad: 'G-VIN',
+        });
+      });
+
+      it('sin elegir una unidad no deja guardar ni quitar', async () => {
+        const dialogo = await abrirDialogo(userEvent.setup());
+
+        expect(within(dialogo).getByRole('button', { name: 'Guardar' })).toBeDisabled();
+        expect(
+          within(dialogo).queryByRole('button', { name: 'Quitar unidad' }),
+        ).not.toBeInTheDocument();
+      });
+
+      it('la quita', async () => {
+        simulada.responder('GET', '/api/roles/usuarios', json(200, CON_UNIDAD));
+        simulada.responder('DELETE', '/api/roles/usuarios/gestion.demo/unidad', json(200, GESTOR));
+        const usuario = userEvent.setup();
+        const dialogo = await abrirDialogo(usuario);
+
+        await usuario.click(within(dialogo).getByRole('button', { name: 'Quitar unidad' }));
+
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(simulada.peticiones.some((peticion) => peticion.method === 'DELETE')).toBe(true);
+      });
+
+      it('un 409 muestra el aviso del catálogo y no cierra', async () => {
+        simulada.responder(
+          'PUT',
+          '/api/roles/usuarios/gestion.demo/unidad',
+          json(409, {
+            titulo: 'Usuario sin rol de gestor',
+            descripcion:
+              'Solo un usuario con el rol Gestor de investigación o de vinculación puede tener unidad. Dale ese rol primero.',
+            codigo: 'ROLES_UNIDAD_SIN_ROL',
+          }),
+        );
+        const usuario = userEvent.setup();
+        const dialogo = await abrirDialogo(usuario);
+
+        await usuario.selectOptions(
+          within(dialogo).getByLabelText('Unidad'),
+          within(dialogo).getByRole('option', { name: 'Gestión de Investigación' }),
+        );
+        await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
+
+        expect(await within(dialogo).findByText('Usuario sin rol de gestor')).toBeInTheDocument();
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+      });
+    });
+
     it('si el cambio dejaría al sistema sin administrador, lo dice y no cierra', async () => {
       const usuario = userEvent.setup();
       simulada.responder(
@@ -458,6 +637,31 @@ describe('Roles', () => {
   describe('con solo lectura de «Usuarios y roles»', () => {
     beforeEach(() => {
       simulada.responder('GET', '/api/usuarios/sesion', json(200, SOLO_LECTURA_SESION));
+    });
+
+    it('ve la unidad del gestor, pero no la indica', async () => {
+      simulada.responder(
+        'GET',
+        '/api/roles/usuarios',
+        json(200, [...ROLES_DE_USUARIOS, { usuario: 'gestion.demo', roles: ['GESTOR_UNIDAD'] }]),
+      );
+      simulada.responder(
+        'GET',
+        '/api/usuarios/usuarios',
+        json(200, [
+          ...USUARIOS,
+          { usuario: 'gestion.demo', nombre: 'Gestión (demo)', activo: true },
+        ]),
+      );
+      const usuario = userEvent.setup();
+      montarSpa('/roles');
+      await usuario.click(await screen.findByRole('tab', { name: 'Usuarios' }));
+      const tabla = await screen.findByRole('table', { name: 'Usuarios y sus roles' });
+
+      expect(within(tabla).getByRole('row', { name: /gestion\.demo/ })).toHaveTextContent(
+        'Sin unidad',
+      );
+      expect(screen.queryByRole('button', { name: /^Indicar unidad/ })).not.toBeInTheDocument();
     });
 
     it('ve la carrera, pero no la indica', async () => {

@@ -7,10 +7,12 @@ import ec.mdd.roles.adaptadores.salida.RepositorioDesignacionesJdbc;
 import ec.mdd.roles.adaptadores.salida.RepositorioEventosRecibidosJdbc;
 import ec.mdd.roles.adaptadores.salida.RepositorioPeriodosConocidosJdbc;
 import ec.mdd.roles.adaptadores.salida.RepositorioRolesJdbc;
+import ec.mdd.roles.adaptadores.salida.RepositorioUnidadesDeGestoresJdbc;
 import ec.mdd.roles.adaptadores.salida.TransaccionSpring;
 import ec.mdd.roles.aplicacion.AsignarCarreraServicio;
 import ec.mdd.roles.aplicacion.AsignarRolesInicialesServicio;
 import ec.mdd.roles.aplicacion.AsignarRolesServicio;
+import ec.mdd.roles.aplicacion.AsignarUnidadServicio;
 import ec.mdd.roles.aplicacion.ConsultarAutorizacionServicio;
 import ec.mdd.roles.aplicacion.ConsultarDestinatariosServicio;
 import ec.mdd.roles.aplicacion.ConsultarFirmantesServicio;
@@ -21,6 +23,7 @@ import ec.mdd.roles.aplicacion.RecibirEventosServicio;
 import ec.mdd.roles.puertos.entrada.AsignarCarrera;
 import ec.mdd.roles.puertos.entrada.AsignarRoles;
 import ec.mdd.roles.puertos.entrada.AsignarRolesIniciales;
+import ec.mdd.roles.puertos.entrada.AsignarUnidad;
 import ec.mdd.roles.puertos.entrada.ConsultarAutorizacion;
 import ec.mdd.roles.puertos.entrada.ConsultarDestinatarios;
 import ec.mdd.roles.puertos.entrada.ConsultarFirmantes;
@@ -35,6 +38,7 @@ import ec.mdd.roles.puertos.salida.RepositorioDesignaciones;
 import ec.mdd.roles.puertos.salida.RepositorioEventosRecibidos;
 import ec.mdd.roles.puertos.salida.RepositorioPeriodosConocidos;
 import ec.mdd.roles.puertos.salida.RepositorioRoles;
+import ec.mdd.roles.puertos.salida.RepositorioUnidadesDeGestores;
 import ec.mdd.roles.puertos.salida.Transaccion;
 import java.time.Clock;
 import org.springframework.context.ApplicationEventPublisher;
@@ -153,8 +157,10 @@ public class ConfiguracionRoles {
             RepositorioRoles roles,
             RepositorioAsignacionesDeRol asignaciones,
             RepositorioDesignaciones designaciones,
-            RepositorioCarrerasDeCoordinadores carreras) {
-        return new ConsultarAutorizacionServicio(roles, asignaciones, designaciones, carreras);
+            RepositorioCarrerasDeCoordinadores carreras,
+            RepositorioUnidadesDeGestores unidades) {
+        return new ConsultarAutorizacionServicio(
+                roles, asignaciones, designaciones, carreras, unidades);
     }
 
     /** La administración de roles (RF-02, FR-004). */
@@ -175,9 +181,10 @@ public class ConfiguracionRoles {
             RepositorioAsignacionesDeRol asignaciones,
             RegistroDeCambios registro,
             RepositorioCarrerasDeCoordinadores carreras,
+            RepositorioUnidadesDeGestores unidades,
             Transaccion transaccion) {
         return new AsignarRolesServicio(
-                roles, asignaciones, registro, carreras, transaccion, Clock.systemUTC());
+                roles, asignaciones, registro, carreras, unidades, transaccion, Clock.systemUTC());
     }
 
     /** La carrera de cada coordinador (F06-H05). */
@@ -195,6 +202,23 @@ public class ConfiguracionRoles {
             Transaccion transaccion) {
         return new AsignarCarreraServicio(
                 carreras, asignaciones, registro, transaccion, Clock.systemUTC());
+    }
+
+    /** La unidad de cada Gestor de investigación o de vinculación (F08-H01). */
+    @Bean
+    public RepositorioUnidadesDeGestores repositorioUnidadesDeGestores(JdbcClient jdbc) {
+        return new RepositorioUnidadesDeGestoresJdbc(jdbc);
+    }
+
+    /** Indicar y quitar la unidad de un Gestor (F08-H01, D-64, D-124). */
+    @Bean
+    public AsignarUnidad asignarUnidad(
+            RepositorioUnidadesDeGestores unidades,
+            RepositorioAsignacionesDeRol asignaciones,
+            RegistroDeCambios registro,
+            Transaccion transaccion) {
+        return new AsignarUnidadServicio(
+                unidades, asignaciones, registro, transaccion, Clock.systemUTC());
     }
 
     /** Roles iniciales de la demo, una sola vez por usuario (research §8). */

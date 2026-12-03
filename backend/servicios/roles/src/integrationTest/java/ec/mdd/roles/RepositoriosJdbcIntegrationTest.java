@@ -6,6 +6,7 @@ import ec.mdd.roles.adaptadores.salida.RegistroDeCambiosJdbc;
 import ec.mdd.roles.adaptadores.salida.RepositorioAsignacionesDeRolJdbc;
 import ec.mdd.roles.adaptadores.salida.RepositorioCarrerasDeCoordinadoresJdbc;
 import ec.mdd.roles.adaptadores.salida.RepositorioRolesJdbc;
+import ec.mdd.roles.adaptadores.salida.RepositorioUnidadesDeGestoresJdbc;
 import ec.mdd.roles.dominio.Alcance;
 import ec.mdd.roles.dominio.Funcionalidad;
 import ec.mdd.roles.dominio.Permiso;
@@ -93,6 +94,41 @@ class RepositoriosJdbcIntegrationTest {
                         CambioDeRoles.Accion.QUITAR_CARRERA,
                         java.util.Map.of("usuario", "coordinacion.demo"),
                         java.util.Map.of("carrera", "DS-01"),
+                        java.util.Map.of()));
+    }
+
+    @Test
+    void dadaUnaUnidad_cuandoSeGuardaSeReemplazaYSeQuita_entoncesSeLeeIgualCadaVez() {
+        RepositorioUnidadesDeGestoresJdbc unidades = new RepositorioUnidadesDeGestoresJdbc(jdbc);
+        String usuario = "gestor." + sufijo();
+
+        unidades.guardar(usuario, "G-INV", "admin.demo", AHORA);
+        unidades.guardar(usuario, "G-VIN", "admin.demo", AHORA);
+
+        assertThat(unidades.de(usuario)).contains("G-VIN");
+        assertThat(unidades.todas()).containsEntry(usuario, "G-VIN");
+        assertThat(unidades.quitar(usuario)).isTrue();
+        assertThat(unidades.quitar(usuario)).isFalse();
+        assertThat(unidades.de(usuario)).isEmpty();
+    }
+
+    @Test
+    void dadoUnCambioDeUnidad_cuandoSeRegistra_entoncesLaRestriccionLoAcepta() {
+        registro.registrar(
+                new CambioDeRoles(
+                        AHORA,
+                        "admin.demo",
+                        CambioDeRoles.Accion.INDICAR_UNIDAD,
+                        java.util.Map.of("usuario", "gestion.demo", "unidad", "G-INV"),
+                        java.util.Map.of(),
+                        java.util.Map.of("unidad", "G-INV")));
+        registro.registrar(
+                new CambioDeRoles(
+                        AHORA,
+                        "admin.demo",
+                        CambioDeRoles.Accion.QUITAR_UNIDAD,
+                        java.util.Map.of("usuario", "gestion.demo"),
+                        java.util.Map.of("unidad", "G-INV"),
                         java.util.Map.of()));
     }
 

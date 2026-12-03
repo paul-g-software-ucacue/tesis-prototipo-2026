@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 
-/** Las autoridades de un token, con su alcance y su carrera (ADR-021, D-64). */
+/** Las autoridades de un token, con su alcance, su carrera y su unidad (ADR-021, D-64, D-124). */
 class AutoridadesDelTokenTest {
 
     private final AutoridadesDelToken autoridades = new AutoridadesDelToken();
@@ -35,6 +35,27 @@ class AutoridadesDelTokenTest {
     void dadoUnPermisoSinAlcancePropioNiCarrera_cuandoSeConvierte_entoncesNoAgregaNada() {
         assertThat(convertir(Map.of("permisos", List.of("OFERTA:LECTURA"))))
                 .containsExactly("PERMISO_OFERTA:LECTURA");
+    }
+
+    @Test
+    void dadoUnPermisoPropioConUnidad_cuandoSeConvierte_entoncesMarcaLaUnidad() {
+        assertThat(
+                        convertir(
+                                Map.of(
+                                        "permisos",
+                                        List.of("PROYECTOS:LECTURA:PROPIO"),
+                                        "unidad",
+                                        "G-INV")))
+                .containsExactlyInAnyOrder(
+                        "PERMISO_PROYECTOS:LECTURA",
+                        "ALCANCE_PROPIO_PROYECTOS:LECTURA",
+                        "UNIDAD_G-INV");
+    }
+
+    @Test
+    void dadoUnTokenSinUnidad_cuandoSeConvierte_entoncesNoHayAutoridadDeUnidad() {
+        assertThat(convertir(Map.of("permisos", List.of("PROYECTOS:LECTURA:PROPIO"))))
+                .noneMatch(autoridad -> autoridad.startsWith("UNIDAD_"));
     }
 
     @Test

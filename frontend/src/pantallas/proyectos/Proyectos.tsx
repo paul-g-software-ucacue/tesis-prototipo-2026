@@ -2,6 +2,9 @@
 // periodo elegido, si cada uno es asignable o por qué no (su estado o su vigencia). La ven quienes
 // leen los docentes; con «Docentes», «Catálogos y datos maestros» o «Distributivo del periodo» de
 // escritura se registran y se corrigen (D-70). Ninguno se borra: cambia de estado.
+// Desde F08-H01 la ve también el Gestor de investigación o de vinculación, en solo lectura y con
+// solo los proyectos de su unidad, que filtra el servidor (D-124). Cada fila despliega su detalle,
+// con los participantes y sus horas, y la lista se filtra por asignables o no asignables.
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
@@ -14,7 +17,7 @@ import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { AvisoDeError } from '../../errores/AvisoDeError';
 import { traducirError } from '../../errores/traducir';
 import { useTitulo } from '../../navegacion/useTitulo';
@@ -30,6 +33,7 @@ import {
   type PeriodoDeReferencia,
   type Proyecto,
 } from './consultas';
+import { DetalleDelProyecto } from './DetalleDelProyecto';
 import { DialogoProyecto } from './DialogoProyecto';
 import {
   NOMBRE_DEL_ESTADO_DEL_PROYECTO,
@@ -41,6 +45,19 @@ import {
 
 /** Lo que está abierto: el diálogo de registrar o el de un proyecto. */
 type Abierto = { que: 'registrar' } | { que: 'corregir'; proyecto: Proyecto } | null;
+
+/** Qué proyectos se muestran según su condición en el periodo (FR-010). */
+type Filtro = 'TODOS' | 'ASIGNABLES' | 'NO_ASIGNABLES';
+
+function pasa(proyecto: Proyecto, filtro: Filtro) {
+  if (filtro === 'ASIGNABLES') {
+    return proyecto.asignable === true;
+  }
+  if (filtro === 'NO_ASIGNABLES') {
+    return proyecto.asignable === false;
+  }
+  return true;
+}
 
 /** El periodo que empieza más tarde: el que se elige al abrir la pantalla. */
 function masReciente(periodos: readonly PeriodoDeReferencia[]) {
@@ -56,7 +73,7 @@ function asignabilidad(proyecto: Proyecto) {
     return 'Asignable';
   }
   const motivos = (proyecto.motivos ?? []).map((motivo) => POR_QUE_NO_ES_ASIGNABLE[motivo]);
-  return `No asignable ${motivos.join(' y ')}`;
+  return `No asignable: ${motivos.join(' y ')}`;
 }
 
 export function Proyectos() {
@@ -65,11 +82,29 @@ export function Proyectos() {
   const escritura = tieneAlguno(sesion.data?.permisos, ESCRITURA_DE_LOS_DOCENTES);
   const consultas = useQueryClient();
   const referencias = useReferenciasDeDocentes();
-  const docentes = useDocentes({ texto: '', carrera: '', estado: '' });
+  // La lista de docentes solo la usa el diálogo de registrar y corregir (F08-H01).
+  const docentes = useDocentes({ texto: '', carrera: '', estado: '' }, escritura);
   const [elegido, setElegido] = useState<string | null>(null);
   const periodo = elegido ?? masReciente(referencias.data?.periodos ?? []);
   const lista = useProyectos(periodo);
   const [abierto, setAbierto] = useState<Abierto>(null);
+  const [filtro, setFiltro] = useState<Filtro>('TODOS');
+  const [desplegados, setDesplegados] = useState<ReadonlySet<string>>(new Set());
+  const sinPeriodos = referencias.data?.periodos.length === 0;
+  const filtroActivo = periodo ? filtro : 'TODOS';
+  const visibles = (lista.data ?? []).filter((proyecto) => pasa(proyecto, filtroActivo));
+  const columnas = escritura ? 10 : 9;
+
+  const alternar = (codigo: string) =>
+    setDesplegados((actuales) => {
+      const nuevos = new Set(actuales);
+      if (nuevos.has(codigo)) {
+        nuevos.delete(codigo);
+      } else {
+        nuevos.add(codigo);
+      }
+      return nuevos;
+    });
 
   const terminar = async () => {
     await consultas.invalidateQueries({ queryKey: CLAVE_PROYECTOS });
@@ -84,7 +119,7 @@ export function Proyectos() {
       {lista.error && <AvisoDeError mensaje={traducirError(lista.error)} />}
       {referencias.error && <AvisoDeError mensaje={traducirError(referencias.error)} />}
       {!escritura && sesion.data && (
-        <Alert severity="info" sx={{ my: 1 }}>
+        <Alert severity="info" role="status" sx={{ my: 1 }}>
           Solo lectura: tu rol no registra ni corrige proyectos.
         </Alert>
       )}
@@ -105,7 +140,26 @@ export function Proyectos() {
             </option>
           ))}
         </TextField>
+        <TextField
+          select
+          label="Mostrar"
+          value={filtroActivo}
+          onChange={(evento) => setFiltro(evento.target.value as Filtro)}
+          slotProps={SELECCION}
+          disabled={!periodo}
+          helperText={periodo ? undefined : 'Elige un periodo para filtrar.'}
+          sx={{ minWidth: 220 }}
+        >
+          <option value="TODOS">Todos</option>
+          <option value="ASIGNABLES">Asignables</option>
+          <option value="NO_ASIGNABLES">No asignables</option>
+        </TextField>
       </Stack>
+      {sinPeriodos && (
+        <Typography component="p" role="status" sx={{ mb: 2 }}>
+          Todavía no hay periodos registrados.
+        </Typography>
+      )}
       {/* El Gestor de unidad avanza BORRADOR_UNIDADES, si está activa (F12-H02, US3). */}
       <EstadoDelFlujoDelPeriodo periodo={periodo || undefined} soloEn={['BORRADOR_UNIDADES']} />
       {escritura && (
@@ -113,10 +167,12 @@ export function Proyectos() {
           Registrar proyecto
         </Button>
       )}
-      {lista.data && (
+      {lista.data && !referencias.error && !sinPeriodos && (
         <>
           <Typography component="p" sx={{ mb: 1 }}>
-            {proyectos(lista.data.length)}
+            {filtroActivo === 'TODOS'
+              ? proyectos(lista.data.length)
+              : `${proyectos(visibles.length)} de ${String(lista.data.length)}`}
           </Typography>
           <TableContainer>
             <Table aria-label="Proyectos" size="small">
@@ -130,32 +186,55 @@ export function Proyectos() {
                   <TableCell>Director</TableCell>
                   <TableCell>Horas aprobadas</TableCell>
                   <TableCell>{periodo ? `En ${periodo}` : 'Asignable'}</TableCell>
+                  <TableCell>Detalle</TableCell>
                   {escritura && <TableCell>Acciones</TableCell>}
                 </TableRow>
               </TableHead>
               <TableBody>
-                {lista.data.map((proyecto) => (
-                  <TableRow key={proyecto.codigo}>
-                    <TableCell>{proyecto.codigo}</TableCell>
-                    <TableCell>{proyecto.nombre}</TableCell>
-                    <TableCell>{NOMBRE_DEL_TIPO_DE_PROYECTO[proyecto.tipo]}</TableCell>
-                    <TableCell>{NOMBRE_DEL_ESTADO_DEL_PROYECTO[proyecto.estado]}</TableCell>
-                    <TableCell>{`${proyecto.vigenciaInicio} a ${proyecto.vigenciaFin}`}</TableCell>
-                    <TableCell>{proyecto.nombreDelDirector ?? proyecto.director}</TableCell>
-                    <TableCell>{horas(proyecto.horasAprobadas)}</TableCell>
-                    <TableCell>{asignabilidad(proyecto)}</TableCell>
-                    {escritura && (
+                {visibles.map((proyecto) => (
+                  <Fragment key={proyecto.codigo}>
+                    <TableRow>
+                      <TableCell>{proyecto.codigo}</TableCell>
+                      <TableCell>{proyecto.nombre}</TableCell>
+                      <TableCell>{NOMBRE_DEL_TIPO_DE_PROYECTO[proyecto.tipo]}</TableCell>
+                      <TableCell>{NOMBRE_DEL_ESTADO_DEL_PROYECTO[proyecto.estado]}</TableCell>
+                      <TableCell>{`${proyecto.vigenciaInicio} a ${proyecto.vigenciaFin}`}</TableCell>
+                      <TableCell>{proyecto.nombreDelDirector ?? proyecto.director}</TableCell>
+                      <TableCell>{horas(proyecto.horasAprobadas)}</TableCell>
+                      <TableCell>{asignabilidad(proyecto)}</TableCell>
                       <TableCell>
                         <Button
                           size="small"
-                          aria-label={`Corregir el proyecto ${proyecto.codigo}`}
-                          onClick={() => setAbierto({ que: 'corregir', proyecto })}
+                          aria-label={`Ver participantes de ${proyecto.codigo}`}
+                          aria-expanded={desplegados.has(proyecto.codigo)}
+                          aria-controls={`detalle-${proyecto.codigo}`}
+                          onClick={() => alternar(proyecto.codigo)}
                         >
-                          Corregir
+                          {/* El texto no cambia: el estado lo dice aria-expanded, y el nombre
+                            accesible tiene que contener el texto visible (WCAG 2.5.3). */}
+                          Ver participantes
                         </Button>
                       </TableCell>
+                      {escritura && (
+                        <TableCell>
+                          <Button
+                            size="small"
+                            aria-label={`Corregir el proyecto ${proyecto.codigo}`}
+                            onClick={() => setAbierto({ que: 'corregir', proyecto })}
+                          >
+                            Corregir
+                          </Button>
+                        </TableCell>
+                      )}
+                    </TableRow>
+                    {desplegados.has(proyecto.codigo) && (
+                      <TableRow id={`detalle-${proyecto.codigo}`}>
+                        <TableCell colSpan={columnas}>
+                          <DetalleDelProyecto proyecto={proyecto} />
+                        </TableCell>
+                      </TableRow>
                     )}
-                  </TableRow>
+                  </Fragment>
                 ))}
               </TableBody>
             </Table>

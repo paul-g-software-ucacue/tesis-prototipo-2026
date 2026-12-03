@@ -52,6 +52,6 @@ class RespuestaErrorTest {
         assertThat(CodigosComunes.segunEstado(503))
                 .isEqualTo(CodigosComunes.SERVICIO_NO_DISPONIBLE);
         assertThat(CodigosComunes.segunEstado(502)).isEqualTo(CodigosComunes.ERROR_INTERNO);
-        assertThat(CodigosComunes.TODOS).hasSize(15);
+        assertThat(CodigosComunes.TODOS).hasSize(16);
     }
 }

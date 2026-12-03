@@ -255,4 +255,44 @@ describe('Marco', () => {
       expect(screen.queryByRole('link', { name: 'Reportes' })).not.toBeInTheDocument();
     });
   });
+
+  describe('la opción «Proyectos» (F08-H01, D-124)', () => {
+    function sesionCon(permisos: string[]) {
+      const simulada = instalarApiSimulada();
+      simulada.responder(
+        'GET',
+        '/api/usuarios/sesion',
+        json(200, { usuario: 'gestion.demo', roles: ['GESTOR_UNIDAD'], permisos }),
+      );
+      return simulada;
+    }
+
+    it('aparece para el Gestor, que solo tiene «Proyectos: lectura»', async () => {
+      sesionCon(['PROYECTOS:LECTURA', 'PROYECTOS:ESCRITURA', 'PROYECTOS:APROBACION']);
+      montarSpa('/');
+
+      expect(await screen.findByRole('link', { name: 'Proyectos' })).toHaveAttribute(
+        'href',
+        '/proyectos',
+      );
+      expect(screen.queryByRole('link', { name: 'Docentes' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Cargos' })).not.toBeInTheDocument();
+    });
+
+    it('la ruta /proyectos abre la pantalla y no el acceso no autorizado', async () => {
+      const simulada = sesionCon(['PROYECTOS:LECTURA']);
+      simulada.responder(
+        'GET',
+        '/api/docentes/referencias',
+        json(200, { carreras: [], asignaturas: [], camposAmplios: [], unidades: [], periodos: [] }),
+      );
+      simulada.responder('GET', '/api/docentes/proyectos', json(200, []));
+      montarSpa('/proyectos');
+
+      expect(
+        await screen.findByRole('heading', { name: 'Proyectos', level: 1 }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Acceso no autorizado')).not.toBeInTheDocument();
+    });
+  });
 });

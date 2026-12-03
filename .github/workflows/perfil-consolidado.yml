@@ -215,6 +215,11 @@ jobs:
         shell: bash
         run: deploy/probar_carrera_coordinador.sh
 
+      # F08-H01: el Gestor ve solo los proyectos de su unidad (D-124). Borra lo que crea.
+      - name: Los proyectos de la unidad del Gestor de punta a punta
+        shell: bash
+        run: deploy/probar_proyectos_unidad.sh
+
       - name: Las propuestas de punta a punta
         shell: bash
         run: deploy/probar_propuestas.sh

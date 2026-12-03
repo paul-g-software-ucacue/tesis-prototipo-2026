@@ -14,8 +14,8 @@ import org.springframework.stereotype.Component;
 /**
  * Los errores de Docentes en el catálogo (ADR-016): la identificación y el correo repetidos
  * (F03-H04); el cargo repetido, el segundo coordinador vigente, el docente no habilitado y el
- * proyecto repetido (F03-H05). Sus textos son los de {@code contratos/comun/errores.md}, con sus 8
- * columnas (D-72); una prueba lo comprueba.
+ * proyecto repetido (F03-H05); la unidad no válida del Gestor (F08-H01, D-124). Sus textos son los
+ * de {@code contratos/comun/errores.md}, con sus 8 columnas (D-72); una prueba lo comprueba.
  */
 @Component
 class ErroresDocentes implements CatalogoDeErrores {
@@ -61,6 +61,14 @@ class ErroresDocentes implements CatalogoDeErrores {
                         "DOCENTES_PROYECTO_REPETIDO",
                         409,
                         "Proyecto repetido",
-                        "Ya existe un proyecto con ese código. Búscalo y corrígelo."));
+                        "Ya existe un proyecto con ese código. Búscalo y corrígelo."),
+                EntradaCatalogo.de(
+                        ec.mdd.docentes.dominio.UnidadNoValida.class,
+                        "DOCENTES_UNIDAD_NO_VALIDA",
+                        409,
+                        "Tu unidad no es válida",
+                        "Tu unidad no está activa o no es de investigación ni de vinculación. Pide"
+                                + " al Administrador del sistema que indique otra en «Roles de"
+                                + " usuarios»."));
     }
 }

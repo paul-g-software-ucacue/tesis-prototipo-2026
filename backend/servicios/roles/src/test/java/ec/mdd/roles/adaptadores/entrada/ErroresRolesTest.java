@@ -41,6 +41,12 @@ class ErroresRolesTest {
                                 ec.mdd.roles.puertos.entrada.UsuarioSinCarrera.class,
                                 "ROLES_USUARIO_SIN_CARRERA"),
                         org.assertj.core.groups.Tuple.tuple(
+                                ec.mdd.roles.puertos.entrada.UnidadSinRol.class,
+                                "ROLES_UNIDAD_SIN_ROL"),
+                        org.assertj.core.groups.Tuple.tuple(
+                                ec.mdd.roles.puertos.entrada.UsuarioSinUnidad.class,
+                                "ROLES_USUARIO_SIN_UNIDAD"),
+                        org.assertj.core.groups.Tuple.tuple(
                                 ec.mdd.roles.puertos.entrada.SinResponsable.class,
                                 "ROLES_SIN_RESPONSABLE"),
                         org.assertj.core.groups.Tuple.tuple(
@@ -50,7 +56,10 @@ class ErroresRolesTest {
                 .filteredOn(entrada -> entrada.definicion().codigo().startsWith("ROLES_"))
                 .filteredOn(
                         entrada ->
-                                !List.of("ROLES_USUARIO_SIN_CARRERA", "ROLES_SIN_RESPONSABLE")
+                                !List.of(
+                                                "ROLES_USUARIO_SIN_CARRERA",
+                                                "ROLES_USUARIO_SIN_UNIDAD",
+                                                "ROLES_SIN_RESPONSABLE")
                                         .contains(entrada.definicion().codigo()))
                 .allMatch(entrada -> entrada.definicion().estado() == 409);
     }

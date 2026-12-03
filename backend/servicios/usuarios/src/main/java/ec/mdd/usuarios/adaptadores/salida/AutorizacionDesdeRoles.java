@@ -28,7 +28,10 @@ public final class AutorizacionDesdeRoles implements ProveedorDeAutorizacion {
     public AutorizacionDeUsuario consultar(String nombreUsuario) {
         Autorizacion autorizacion = consultar.consultar(nombreUsuario);
         return new AutorizacionDeUsuario(
-                autorizacion.roles(), autorizacion.permisos(), autorizacion.carrera());
+                autorizacion.roles(),
+                autorizacion.permisos(),
+                autorizacion.carrera(),
+                autorizacion.unidad());
     }
 
     @Override

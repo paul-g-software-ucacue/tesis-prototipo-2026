@@ -51,6 +51,17 @@ class PermisosDocentesTest {
             "([DOCENTES:ESCRITURA, CATALOGOS:ESCRITURA, DISTRIBUTIVO:ESCRITURA])";
     private static final String LECTURA_F03H05 =
             "([DOCENTES:LECTURA, CATALOGOS:LECTURA, DISTRIBUTIVO:LECTURA])";
+    private static final String LECTURA_DE_PROYECTOS =
+            "([DOCENTES:LECTURA, CATALOGOS:LECTURA, DISTRIBUTIVO:LECTURA, PROYECTOS:LECTURA])";
+    private static final String LECTURA_DE_REFERENCIAS =
+            "([DOCENTES:LECTURA, DISTRIBUTIVO:LECTURA, CATALOGOS:LECTURA, PROYECTOS:LECTURA])";
+
+    /** Las tres que también abre «Proyectos: lectura» (F08-H01, D-124). */
+    private static final List<String> ABRE_PROYECTOS =
+            List.of(
+                    "GET /api/docentes/referencias",
+                    "GET /api/docentes/proyectos",
+                    "GET /api/docentes/proyectos/INV-2025-01");
 
     private final VerificadorDePermisos verificador = VerificadorDePermisos.para("docentes");
 
@@ -68,24 +79,28 @@ class PermisosDocentesTest {
                         "GET /api/docentes/docentes/0109990010 " + LECTURA,
                         "PUT /api/docentes/docentes/0109990010 " + ESCRITURA,
                         "PUT /api/docentes/docentes/0109990010/estado " + ESCRITURA,
-                        "GET /api/docentes/referencias " + LECTURA,
+                        "GET /api/docentes/referencias " + LECTURA_DE_REFERENCIAS,
                         "GET /api/docentes/cargos " + LECTURA_F03H05,
                         "POST /api/docentes/cargos " + ESCRITURA,
                         "PUT /api/docentes/cargos/0109990044/COORDINADOR_CARRERA/2025-04-01 "
                                 + ESCRITURA,
-                        "GET /api/docentes/proyectos " + LECTURA_F03H05,
+                        "GET /api/docentes/proyectos " + LECTURA_DE_PROYECTOS,
                         "POST /api/docentes/proyectos " + ESCRITURA,
-                        "GET /api/docentes/proyectos/INV-2025-01 " + LECTURA_F03H05,
+                        "GET /api/docentes/proyectos/INV-2025-01 " + LECTURA_DE_PROYECTOS,
                         "PUT /api/docentes/proyectos/INV-2025-01 " + ESCRITURA);
 
         verificador.verificar(mvc, conversor);
     }
 
     @Test
-    void dadoUnTokenConSoloProyectosLectura_cuandoLlamaCadaOperacion_entoncesRecibe403()
+    void dadoUnTokenConSoloProyectosLectura_cuandoLlamaCadaOtraOperacion_entoncesRecibe403()
             throws Exception {
         List<String> sin403 = new ArrayList<>();
         for (VerificadorDePermisos.OperacionProtegida operacion : verificador.operaciones()) {
+            if (ABRE_PROYECTOS.stream()
+                    .anyMatch(abre -> operacion.toString().startsWith(abre + " "))) {
+                continue;
+            }
             MockHttpServletRequestBuilder peticion =
                     request(HttpMethod.valueOf(operacion.metodo()), operacion.ruta())
                             .with(

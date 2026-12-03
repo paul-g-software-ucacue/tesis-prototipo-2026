@@ -21,6 +21,8 @@ import java.util.stream.Collectors;
 /**
  * Consultar los proyectos y si son asignables en un periodo (F03-H05, RF-18, research §7). Las
  * fechas del periodo vienen de Académico; la regla es del dominio ({@link Proyecto#asignableEn}).
+ * Con la unidad de un Gestor, solo los proyectos cuyo tipo es de la gestión de esa unidad, y uno de
+ * otra unidad no se encuentra (F08-H01, D-124).
  */
 public final class ConsultarProyectosServicio implements ConsultarProyectos {
 
@@ -40,7 +42,8 @@ public final class ConsultarProyectosServicio implements ConsultarProyectos {
 
     @Override
     public List<ProyectoConsultado> listar(
-            String periodo, TipoDeProyecto tipo, EstadoDeProyecto estado) {
+            String periodo, TipoDeProyecto tipo, EstadoDeProyecto estado, Optional<String> unidad) {
+        Optional<String> gestion = gestion(unidad);
         Optional<Referencias.Periodo> elPeriodo = periodo(periodo);
         Map<String, Docente> porIdentificacion =
                 docentes.todos().stream()
@@ -48,6 +51,7 @@ public final class ConsultarProyectosServicio implements ConsultarProyectos {
                                 Collectors.toMap(
                                         uno -> uno.identificacion().numero(), Function.identity()));
         return repositorio.todos().stream()
+                .filter(proyecto -> deLaGestion(proyecto, gestion))
                 .filter(proyecto -> tipo == null || proyecto.tipo() == tipo)
                 .filter(proyecto -> estado == null || proyecto.estado() == estado)
                 .map(
@@ -60,10 +64,24 @@ public final class ConsultarProyectosServicio implements ConsultarProyectos {
     }
 
     @Override
-    public ProyectoConsultado proyecto(String codigo, String periodo) {
+    public ProyectoConsultado proyecto(String codigo, String periodo, Optional<String> unidad) {
+        Optional<String> gestion = gestion(unidad);
         Optional<Referencias.Periodo> elPeriodo = periodo(periodo);
-        Proyecto proyecto = repositorio.buscar(codigo).orElseThrow(ProyectoNoEncontrado::new);
+        // Uno de otra unidad responde como uno que no existe: no se revela (FR-007).
+        Proyecto proyecto =
+                repositorio
+                        .buscar(codigo)
+                        .filter(uno -> deLaGestion(uno, gestion))
+                        .orElseThrow(ProyectoNoEncontrado::new);
         return consultado(proyecto, elPeriodo, docentes::buscar);
+    }
+
+    private Optional<String> gestion(Optional<String> unidad) {
+        return unidad.map(codigo -> referencias.referencias().gestionDeUnidad(codigo));
+    }
+
+    private static boolean deLaGestion(Proyecto proyecto, Optional<String> gestion) {
+        return gestion.map(una -> una.equals(proyecto.tipo().gestion())).orElse(true);
     }
 
     private Optional<Referencias.Periodo> periodo(String codigo) {

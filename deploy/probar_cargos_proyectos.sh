@@ -9,7 +9,7 @@
 # los 47 docentes de la carga 06, los 21 cargos de la carga 08 y los 11 proyectos de la carga 09
 # (SC-002). Comprueba la advertencia de RN-20, los cuatro 409, la suma de horas que pasa las
 # aprobadas, los proyectos asignables en cada periodo (SC-003), uno suspendido, un coordinador
-# finalizado que deja su carrera libre, quién lee (D-64, D-70) y el registro de Docentes. Los datos
+# finalizado que deja su carrera libre, quién lee (D-64, D-70, D-124) y el registro de Docentes. Los datos
 # de prueba son ficticios; si un docente de prueba ya existe en la base, el script falla sin tocarlo.
 # Al terminar, aunque un paso falle, borra en la base solo lo que creó y sus registros, también la
 # copia de los periodos en Roles: la API no borra (principio VII). Termina con 0 si todos los pasos
@@ -356,7 +356,9 @@ deja_libre() { [[ $finalizado == FINALIZADO && $otro_coordinador == 201 ]]; }
 verificar 6 "Finalizar al coordinador de $(cod "$carrera_coordinada") deja su carrera para otro (recibido: ${finalizado:-?} y $otro_coordinador)" \
     deja_libre
 
-# 7. Quién los ve (D-64, D-70): consolidación lee sin escribir; un gestor y un docente no leen
+# 7. Quién los ve (D-64, D-70): consolidación lee sin escribir; un docente no lee; un gestor sin
+# unidad no ve proyectos (F08-H01, D-124: con unidad ve los de ella, en probar_proyectos_unidad.sh)
+# ni cargos
 iniciar consolidacion.demo
 pedir GET "$cargos" "Bearer $token"
 lee_los_cargos() { [[ $estado == 200 ]]; }
@@ -365,8 +367,11 @@ pedir POST "$proyectos" "Bearer $token" "$(proyecto_de "$fila_inv")"
 verificar 7 "consolidacion.demo registra un proyecto: 403 común (recibido: $estado)" es_403_comun
 iniciar gestion.demo
 pedir GET "$proyectos" "Bearer $token"
-verificar 7 "gestion.demo, con «Proyectos: lectura» solo de lo propio, lista los proyectos: 403 común (recibido: $estado)" \
-    es_403_comun
+sin_unidad() { es_codigo 403 COMUN_UNIDAD_SIN_INDICAR; }
+verificar 7 "gestion.demo, con «Proyectos: lectura» solo de lo propio y sin unidad, lista los proyectos: 403 COMUN_UNIDAD_SIN_INDICAR (recibido: $estado)" \
+    sin_unidad
+pedir GET "$cargos" "Bearer $token"
+verificar 7 "gestion.demo lista los cargos: 403 común (recibido: $estado)" es_403_comun
 iniciar docente.demo
 pedir GET "$cargos" "Bearer $token"
 verificar 7 "docente.demo lista los cargos: 403 común (recibido: $estado)" es_403_comun

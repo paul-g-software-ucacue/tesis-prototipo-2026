@@ -10,6 +10,7 @@ import ec.mdd.roles.puertos.salida.RepositorioAsignacionesDeRol;
 import ec.mdd.roles.puertos.salida.RepositorioCarrerasDeCoordinadores;
 import ec.mdd.roles.puertos.salida.RepositorioDesignaciones;
 import ec.mdd.roles.puertos.salida.RepositorioRoles;
+import ec.mdd.roles.puertos.salida.RepositorioUnidadesDeGestores;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -24,17 +25,20 @@ public final class ConsultarAutorizacionServicio implements ConsultarAutorizacio
     private final RepositorioAsignacionesDeRol asignaciones;
     private final RepositorioDesignaciones designaciones;
     private final RepositorioCarrerasDeCoordinadores carreras;
+    private final RepositorioUnidadesDeGestores unidades;
 
     /** Recibe los puertos de salida. */
     public ConsultarAutorizacionServicio(
             RepositorioRoles roles,
             RepositorioAsignacionesDeRol asignaciones,
             RepositorioDesignaciones designaciones,
-            RepositorioCarrerasDeCoordinadores carreras) {
+            RepositorioCarrerasDeCoordinadores carreras,
+            RepositorioUnidadesDeGestores unidades) {
         this.roles = roles;
         this.asignaciones = asignaciones;
         this.designaciones = designaciones;
         this.carreras = carreras;
+        this.unidades = unidades;
     }
 
     @Override
@@ -46,12 +50,16 @@ public final class ConsultarAutorizacionServicio implements ConsultarAutorizacio
             suyos.add(Designacion.ROL);
         }
         if (suyos.isEmpty()) {
-            return new Autorizacion(nombre, List.of(), List.of(), null);
+            return new Autorizacion(nombre, List.of(), List.of(), null, null);
         }
         List<Rol> asignados =
                 roles.todos().stream().filter(rol -> suyos.contains(rol.identificador())).toList();
         PermisosEfectivos efectivos = PermisosEfectivos.de(asignados);
         return new Autorizacion(
-                nombre, efectivos.roles(), efectivos.textos(), carreras.de(nombre).orElse(null));
+                nombre,
+                efectivos.roles(),
+                efectivos.textos(),
+                carreras.de(nombre).orElse(null),
+                unidades.de(nombre).orElse(null));
     }
 }
