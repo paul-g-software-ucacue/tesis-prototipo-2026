@@ -10,7 +10,9 @@ import ec.mdd.roles.dominio.RolAsignado;
 import ec.mdd.roles.dominio.RolPredefinido;
 import ec.mdd.roles.dominio.SinAdministrador;
 import ec.mdd.roles.puertos.entrada.CarreraSinRol;
+import ec.mdd.roles.puertos.entrada.UnidadSinRol;
 import ec.mdd.roles.puertos.entrada.UsuarioSinCarrera;
+import ec.mdd.roles.puertos.entrada.UsuarioSinUnidad;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
@@ -76,6 +78,19 @@ class ErroresRoles implements CatalogoDeErrores {
                         404,
                         "Usuario sin carrera",
                         "Este usuario no tiene una carrera indicada."),
+                EntradaCatalogo.de(
+                        UnidadSinRol.class,
+                        "ROLES_UNIDAD_SIN_ROL",
+                        409,
+                        "Usuario sin rol de gestor",
+                        "Solo un usuario con el rol Gestor de investigación o de vinculación puede"
+                                + " tener unidad. Dale ese rol primero."),
+                EntradaCatalogo.de(
+                        UsuarioSinUnidad.class,
+                        "ROLES_USUARIO_SIN_UNIDAD",
+                        404,
+                        "Usuario sin unidad",
+                        "Este usuario no tiene una unidad indicada."),
                 new EntradaCatalogo(EventoNoReconocido.class, CodigosComunes.EVENTO_NO_RECONOCIDO));
     }
 }

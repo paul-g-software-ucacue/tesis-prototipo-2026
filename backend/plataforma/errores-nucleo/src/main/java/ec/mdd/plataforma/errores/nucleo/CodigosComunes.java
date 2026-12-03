@@ -141,6 +141,15 @@ public final class CodigosComunes {
                     "Todavía no tienes una carrera indicada. Pide al Administrador del sistema que"
                             + " la indique en «Roles de usuarios».");
 
+    /** 403: quien solo tiene «lo propio» sobre los proyectos no tiene unidad indicada (D-124). */
+    public static final DefinicionDeCodigo UNIDAD_SIN_INDICAR =
+            new DefinicionDeCodigo(
+                    "COMUN_UNIDAD_SIN_INDICAR",
+                    403,
+                    "Falta tu unidad",
+                    "Todavía no tienes una unidad indicada. Pide al Administrador del sistema que"
+                            + " la indique en «Roles de usuarios».");
+
     /** Todos los códigos de la plataforma, para verificarlos contra el catálogo documentado. */
     public static final List<DefinicionDeCodigo> TODOS =
             List.of(
@@ -158,7 +167,8 @@ public final class CodigosComunes {
                     EVENTO_NO_RECONOCIDO,
                     SEGURIDAD_NO_AUTENTICADO,
                     ACCESO_NO_AUTORIZADO,
-                    CARRERA_SIN_INDICAR);
+                    CARRERA_SIN_INDICAR,
+                    UNIDAD_SIN_INDICAR);
 
     private CodigosComunes() {}
 

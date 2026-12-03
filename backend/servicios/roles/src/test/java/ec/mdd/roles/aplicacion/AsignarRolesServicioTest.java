@@ -22,6 +22,7 @@ import ec.mdd.roles.puertos.salida.RegistroDeCambios;
 import ec.mdd.roles.puertos.salida.RepositorioAsignacionesDeRol;
 import ec.mdd.roles.puertos.salida.RepositorioCarrerasDeCoordinadores;
 import ec.mdd.roles.puertos.salida.RepositorioRoles;
+import ec.mdd.roles.puertos.salida.RepositorioUnidadesDeGestores;
 import ec.mdd.roles.puertos.salida.Transaccion;
 import java.time.Clock;
 import java.time.Instant;
@@ -67,12 +68,22 @@ class AsignarRolesServicioTest {
                     true,
                     List.of(new Permiso("OFERTA", TipoDePermiso.LECTURA, Alcance.PROPIO)));
 
+    private static final Rol GESTOR =
+            new Rol(
+                    "GESTOR_UNIDAD",
+                    "Gestor de investigación o vinculación",
+                    "Confirma las horas de los proyectos de su unidad.",
+                    true,
+                    List.of(new Permiso("PROYECTOS", TipoDePermiso.LECTURA, Alcance.PROPIO)));
+
     private final RepositorioRoles roles = mock(RepositorioRoles.class);
     private final RepositorioAsignacionesDeRol asignaciones =
             mock(RepositorioAsignacionesDeRol.class);
     private final RegistroDeCambios registro = mock(RegistroDeCambios.class);
     private final RepositorioCarrerasDeCoordinadores carreras =
             mock(RepositorioCarrerasDeCoordinadores.class);
+    private final RepositorioUnidadesDeGestores unidades =
+            mock(RepositorioUnidadesDeGestores.class);
     private final Transaccion transaccion =
             new Transaccion() {
                 @Override
@@ -88,6 +99,7 @@ class AsignarRolesServicioTest {
                     asignaciones,
                     registro,
                     carreras,
+                    unidades,
                     transaccion,
                     Clock.fixed(AHORA, ZoneOffset.UTC));
 
@@ -173,6 +185,46 @@ class AsignarRolesServicioTest {
     void dadoQueBorrarLaCarreraFalla_cuandoSeAsigna_entoncesElFalloLlegaALaTransaccion() {
         when(carreras.de("docente.demo")).thenReturn(Optional.of("DS-01"));
         when(carreras.quitar("docente.demo")).thenThrow(new IllegalStateException("base caída"));
+
+        assertThatThrownBy(() -> servicio.asignar("docente.demo", List.of(), "admin.demo"))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(dentroDeLaTransaccion).isTrue();
+    }
+
+    @Test
+    void dadoQuienPierdeElRolDeGestor_cuandoSeAsigna_entoncesSuUnidadSeBorraYSeRegistra() {
+        when(asignaciones.rolesDe("docente.demo")).thenReturn(List.of("GESTOR_UNIDAD"));
+        when(unidades.de("docente.demo")).thenReturn(Optional.of("G-INV"));
+        when(unidades.quitar("docente.demo")).thenReturn(true);
+
+        servicio.asignar("docente.demo", List.of("DOCENTE"), "admin.demo");
+
+        assertThat(dentroDeLaTransaccion).isTrue();
+        List<CambioDeRoles> cambios = registrado(3);
+        assertThat(cambios)
+                .extracting(CambioDeRoles::accion)
+                .containsExactly(
+                        CambioDeRoles.Accion.ASIGNAR_ROL,
+                        CambioDeRoles.Accion.QUITAR_ROL,
+                        CambioDeRoles.Accion.QUITAR_UNIDAD);
+        assertThat(cambios.get(2).detalle()).isEqualTo(Map.of("usuario", "docente.demo"));
+        assertThat(cambios.get(2).anterior()).isEqualTo(Map.of("unidad", "G-INV"));
+        assertThat(cambios.get(2).nuevo()).isEmpty();
+    }
+
+    @Test
+    void dadoQuienConservaElRolDeGestor_cuandoSeAsigna_entoncesConservaSuUnidad() {
+        when(roles.todos()).thenReturn(List.of(ADMINISTRADOR, AUDITOR, DOCENTE, GESTOR));
+
+        servicio.asignar("docente.demo", List.of("GESTOR_UNIDAD"), "admin.demo");
+
+        verify(unidades, never()).quitar(anyString());
+    }
+
+    @Test
+    void dadoQueBorrarLaUnidadFalla_cuandoSeAsigna_entoncesElFalloLlegaALaTransaccion() {
+        when(unidades.de("docente.demo")).thenReturn(Optional.of("G-INV"));
+        when(unidades.quitar("docente.demo")).thenThrow(new IllegalStateException("base caída"));
 
         assertThatThrownBy(() -> servicio.asignar("docente.demo", List.of(), "admin.demo"))
                 .isInstanceOf(IllegalStateException.class);

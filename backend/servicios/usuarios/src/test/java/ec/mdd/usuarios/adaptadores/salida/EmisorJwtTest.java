@@ -68,6 +68,29 @@ class EmisorJwtTest {
         assertThat(token.venceEn()).isEqualTo(jwt.getExpiresAt());
         assertThat(token.toString()).doesNotContain(token.valor());
         assertThat(jwt.getClaims()).doesNotContainKey("carrera");
+        assertThat(jwt.getClaims()).doesNotContainKey("unidad");
+    }
+
+    @Test
+    void dadoUnGestorConUnidad_cuandoSeEmiteSuToken_entoncesLaLleva() throws Exception {
+        Usuario usuario = new Usuario("gestion.demo", "Gestión (demo)", "hash", true);
+
+        TokenEmitido token =
+                emisor.emitir(
+                        usuario,
+                        new AutorizacionDeUsuario(
+                                List.of("GESTOR_UNIDAD"),
+                                List.of("PROYECTOS:LECTURA:PROPIO"),
+                                null,
+                                "G-INV"),
+                        ahora);
+
+        Jwt jwt =
+                NimbusJwtDecoder.withPublicKey(llaves.llave().toRSAPublicKey())
+                        .build()
+                        .decode(token.valor());
+        assertThat(jwt.getClaimAsString("unidad")).isEqualTo("G-INV");
+        assertThat(jwt.getClaims()).doesNotContainKey("carrera");
     }
 
     @Test

@@ -71,6 +71,10 @@ public final class EmisorJwt implements EmisorDeTokens {
         if (autorizacion.carrera() != null) {
             reclamos.put("carrera", autorizacion.carrera());
         }
+        // La unidad del Gestor, como la carrera: un código, no un dato personal (D-124).
+        if (autorizacion.unidad() != null) {
+            reclamos.put("unidad", autorizacion.unidad());
+        }
         return firmar(
                 usuario.nombreUsuario(),
                 autorizacion.roles().stream().sorted().toList(),

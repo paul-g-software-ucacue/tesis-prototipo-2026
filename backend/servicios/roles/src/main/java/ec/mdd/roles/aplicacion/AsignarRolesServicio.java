@@ -5,12 +5,14 @@ import ec.mdd.roles.dominio.ReglaDeAdministracion;
 import ec.mdd.roles.dominio.Rol;
 import ec.mdd.roles.puertos.entrada.AsignarCarrera;
 import ec.mdd.roles.puertos.entrada.AsignarRoles;
+import ec.mdd.roles.puertos.entrada.AsignarUnidad;
 import ec.mdd.roles.puertos.entrada.RolDesconocido;
 import ec.mdd.roles.puertos.salida.CambioDeRoles;
 import ec.mdd.roles.puertos.salida.RegistroDeCambios;
 import ec.mdd.roles.puertos.salida.RepositorioAsignacionesDeRol;
 import ec.mdd.roles.puertos.salida.RepositorioCarrerasDeCoordinadores;
 import ec.mdd.roles.puertos.salida.RepositorioRoles;
+import ec.mdd.roles.puertos.salida.RepositorioUnidadesDeGestores;
 import ec.mdd.roles.puertos.salida.Transaccion;
 import java.time.Clock;
 import java.time.Instant;
@@ -23,7 +25,8 @@ import java.util.stream.Collectors;
 
 /**
  * Asignaciones de rol con la regla de no quedarse sin administrador y su registro (FR-011). Al
- * quitar el rol Coordinador de carrera, la carrera se va con él, en la misma transacción (F06-H05).
+ * quitar el rol Coordinador de carrera, la carrera se va con él, en la misma transacción (F06-H05);
+ * al quitar el rol Gestor de investigación o de vinculación, su unidad (F08-H01, D-124).
  */
 public final class AsignarRolesServicio implements AsignarRoles {
 
@@ -31,6 +34,7 @@ public final class AsignarRolesServicio implements AsignarRoles {
     private final RepositorioAsignacionesDeRol asignaciones;
     private final RegistroDeCambios registro;
     private final RepositorioCarrerasDeCoordinadores carreras;
+    private final RepositorioUnidadesDeGestores unidades;
     private final Transaccion transaccion;
     private final Clock reloj;
 
@@ -40,12 +44,14 @@ public final class AsignarRolesServicio implements AsignarRoles {
             RepositorioAsignacionesDeRol asignaciones,
             RegistroDeCambios registro,
             RepositorioCarrerasDeCoordinadores carreras,
+            RepositorioUnidadesDeGestores unidades,
             Transaccion transaccion,
             Clock reloj) {
         this.roles = roles;
         this.asignaciones = asignaciones;
         this.registro = registro;
         this.carreras = carreras;
+        this.unidades = unidades;
         this.transaccion = transaccion;
         this.reloj = reloj;
     }
@@ -99,6 +105,19 @@ public final class AsignarRolesServicio implements AsignarRoles {
                                             CambioDeRoles.Accion.QUITAR_CARRERA,
                                             Map.of("usuario", nombre),
                                             Map.of("carrera", previa.get()),
+                                            Map.of()));
+                        }
+                    }
+                    if (!ordenados.contains(AsignarUnidad.ROL)) {
+                        Optional<String> previa = unidades.de(nombre);
+                        if (previa.isPresent() && unidades.quitar(nombre)) {
+                            registro.registrar(
+                                    new CambioDeRoles(
+                                            ahora,
+                                            quien,
+                                            CambioDeRoles.Accion.QUITAR_UNIDAD,
+                                            Map.of("usuario", nombre),
+                                            Map.of("unidad", previa.get()),
                                             Map.of()));
                         }
                     }

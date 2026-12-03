@@ -34,14 +34,18 @@ class PermisosRolesTest {
 
     @Test
     void dadoElContratoDeRoles_cuandoSeVerificaCadaOperacion_entoncesExigeSuPermiso() {
-        // 8 de F05-H02 y 3 del Responsable de consolidación (F05-H03, D-69).
-        assertThat(verificador.operaciones()).hasSize(13);
+        // 8 de F05-H02, 3 del Responsable de consolidación (F05-H03, D-69), 2 de la carrera
+        // (F06-H05) y 2 de la unidad (F08-H01).
+        assertThat(verificador.operaciones()).hasSize(15);
         assertThat(verificador.operaciones())
                 .extracting(VerificadorDePermisos.OperacionProtegida::toString)
                 .contains(
                         "GET /api/roles/responsables (DISTRIBUTIVO:LECTURA)",
                         "PUT /api/roles/responsables/2026-2 (DISTRIBUTIVO:ESCRITURA)",
-                        "GET /api/roles/docentes (DISTRIBUTIVO:ESCRITURA)");
+                        "GET /api/roles/docentes (DISTRIBUTIVO:ESCRITURA)",
+                        "PUT /api/roles/usuarios/docente.demo/unidad (USUARIOS_ROLES:ESCRITURA)",
+                        "DELETE /api/roles/usuarios/docente.demo/unidad"
+                                + " (USUARIOS_ROLES:ESCRITURA)");
 
         verificador.verificar(mvc, conversor);
     }

@@ -189,7 +189,7 @@ test('Talento Humano registra un proyecto: es asignable en 2026-I y no en 2026-I
 
   await expect(page.getByLabel('Periodo')).toHaveValue('2026-II');
   await expect(tabla).toContainText('PPP-2026-DS');
-  await expect(tabla).toContainText('No asignable por su vigencia');
+  await expect(tabla).toContainText('No asignable: fuera de vigencia en este periodo');
   await page.getByLabel('Periodo').selectOption('2026-I');
   await expect(tabla).toContainText('Asignable');
   await expect(tabla).not.toContainText('No asignable');

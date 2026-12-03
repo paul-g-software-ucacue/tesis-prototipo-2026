@@ -10,9 +10,11 @@ import java.util.List;
  * @param roles identificadores de sus roles, ordenados
  * @param permisos permisos efectivos en la forma {@code FUNCIONALIDAD:TIPO[:PROPIO]}, ordenados
  * @param carrera la carrera del coordinador; {@code null} si no tiene (D-64)
+ * @param unidad la unidad del Gestor de investigación o de vinculación; {@code null} si no tiene
+ *     (D-124)
  */
 public record Autorizacion(
-        String usuario, List<String> roles, List<String> permisos, String carrera) {
+        String usuario, List<String> roles, List<String> permisos, String carrera, String unidad) {
 
     /** Copia las listas. */
     public Autorizacion {

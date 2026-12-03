@@ -32,7 +32,10 @@ class ErroresDocentesTest {
                         tuple(CargoRepetido.class, "DOCENTES_CARGO_REPETIDO"),
                         tuple(CoordinadorVigente.class, "DOCENTES_COORDINADOR_VIGENTE"),
                         tuple(DocenteNoHabilitado.class, "DOCENTES_DOCENTE_NO_HABILITADO"),
-                        tuple(ProyectoRepetido.class, "DOCENTES_PROYECTO_REPETIDO"));
+                        tuple(ProyectoRepetido.class, "DOCENTES_PROYECTO_REPETIDO"),
+                        tuple(
+                                ec.mdd.docentes.dominio.UnidadNoValida.class,
+                                "DOCENTES_UNIDAD_NO_VALIDA"));
         assertThat(new ErroresDocentes().entradas())
                 .allMatch(entrada -> entrada.definicion().estado() == 409);
     }

@@ -17,6 +17,7 @@ import ec.mdd.docentes.dominio.EstadoDeProyecto;
 import ec.mdd.docentes.dominio.MotivoNoAsignable;
 import ec.mdd.docentes.dominio.Proyecto;
 import ec.mdd.docentes.dominio.TipoDeProyecto;
+import ec.mdd.docentes.dominio.UnidadNoValida;
 import ec.mdd.docentes.puertos.entrada.ProyectoConsultado;
 import ec.mdd.docentes.puertos.entrada.ProyectoNoEncontrado;
 import ec.mdd.docentes.puertos.entrada.ProyectoRepetido;
@@ -185,6 +186,73 @@ class ProyectosServiciosTest {
                 .satisfies(uno -> assertThat(uno.asignabilidad()).isEmpty());
         assertThatThrownBy(() -> consultar.proyecto("NO-EXISTE", null))
                 .isInstanceOf(ProyectoNoEncontrado.class);
+    }
+
+    @Test
+    void dadaLaUnidadDeInvestigacion_cuandoSeListan_entoncesSoloLosDosDeInvestigacion() {
+        List<ProyectoConsultado> deInvestigacion =
+                consultar.listar("2026-I", null, null, Optional.of("G-INV"));
+
+        assertThat(deInvestigacion)
+                .extracting(uno -> uno.proyecto().codigo())
+                .containsExactlyInAnyOrder("INV-2025-01", "INV-2026-02");
+    }
+
+    @Test
+    void dadaLaUnidadDeVinculacion_cuandoSeListan_entoncesLosNueveRestantes() {
+        List<ProyectoConsultado> deVinculacion =
+                consultar.listar("2026-I", null, null, Optional.of("G-VIN"));
+
+        assertThat(deVinculacion).hasSize(9);
+        assertThat(deVinculacion)
+                .noneMatch(uno -> uno.proyecto().tipo() == TipoDeProyecto.INVESTIGACION);
+    }
+
+    @Test
+    void dadaUnidadVacia_cuandoSeListan_entoncesLosOnce() {
+        assertThat(consultar.listar("2026-I", null, null, Optional.empty())).hasSize(11);
+    }
+
+    @Test
+    void dadoUnProyectoDeOtraUnidad_cuandoSePide_entoncesProyectoNoEncontrado() {
+        Proyecto vinculacion =
+                deLaCarga.stream()
+                        .filter(uno -> uno.codigo().equals("VIN-2026-01"))
+                        .findFirst()
+                        .orElseThrow();
+        when(repositorio.buscar("VIN-2026-01")).thenReturn(Optional.of(vinculacion));
+
+        assertThatThrownBy(() -> consultar.proyecto("VIN-2026-01", "2026-I", Optional.of("G-INV")))
+                .isInstanceOf(ProyectoNoEncontrado.class);
+        assertThat(consultar.proyecto("VIN-2026-01", "2026-I", Optional.of("G-VIN")).proyecto())
+                .isEqualTo(vinculacion);
+    }
+
+    @Test
+    void dadaUnaUnidadNoValida_cuandoSeListanOSePideUno_entoncesUnidadNoValida() {
+        assertThatThrownBy(() -> consultar.listar("2026-I", null, null, Optional.of("G-TIC")))
+                .isInstanceOf(UnidadNoValida.class);
+        assertThatThrownBy(
+                        () -> consultar.proyecto("INV-2025-01", "2026-I", Optional.of("NO-EXISTE")))
+                .isInstanceOf(UnidadNoValida.class);
+    }
+
+    @Test
+    void dadaUnaUnidad_cuandoSeListan_entoncesLaAsignabilidadYLosNombresNoCambian() {
+        Map<String, ProyectoConsultado> todos =
+                consultar.listar("2026-II", null, null).stream()
+                        .collect(
+                                java.util.stream.Collectors.toMap(
+                                        uno -> uno.proyecto().codigo(), uno -> uno));
+
+        assertThat(consultar.listar("2026-II", null, null, Optional.of("G-VIN")))
+                .allSatisfy(
+                        uno -> {
+                            ProyectoConsultado mismo = todos.get(uno.proyecto().codigo());
+                            assertThat(uno.asignabilidad()).isEqualTo(mismo.asignabilidad());
+                            assertThat(uno.nombresDeDocentes())
+                                    .isEqualTo(mismo.nombresDeDocentes());
+                        });
     }
 
     private static Proyecto conEstado(Proyecto proyecto, EstadoDeProyecto estado) {

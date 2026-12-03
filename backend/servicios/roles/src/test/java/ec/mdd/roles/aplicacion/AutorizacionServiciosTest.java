@@ -22,6 +22,7 @@ import ec.mdd.roles.puertos.salida.RepositorioAsignacionesDeRol;
 import ec.mdd.roles.puertos.salida.RepositorioCarrerasDeCoordinadores;
 import ec.mdd.roles.puertos.salida.RepositorioDesignaciones;
 import ec.mdd.roles.puertos.salida.RepositorioRoles;
+import ec.mdd.roles.puertos.salida.RepositorioUnidadesDeGestores;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -69,11 +70,14 @@ class AutorizacionServiciosTest {
     private final RepositorioDesignaciones designaciones = mock(RepositorioDesignaciones.class);
     private final RepositorioCarrerasDeCoordinadores carreras =
             mock(RepositorioCarrerasDeCoordinadores.class);
+    private final RepositorioUnidadesDeGestores unidades =
+            mock(RepositorioUnidadesDeGestores.class);
     private final RegistroDeCambios registro = mock(RegistroDeCambios.class);
     private final Clock reloj = Clock.fixed(AHORA, ZoneOffset.UTC);
 
     private final ConsultarAutorizacionServicio consultar =
-            new ConsultarAutorizacionServicio(roles, asignaciones, designaciones, carreras);
+            new ConsultarAutorizacionServicio(
+                    roles, asignaciones, designaciones, carreras, unidades);
     private final AsignarRolesInicialesServicio iniciales =
             new AsignarRolesInicialesServicio(
                     roles, asignaciones, registro, new TransaccionDePrueba(), reloj);
@@ -99,6 +103,23 @@ class AutorizacionServiciosTest {
         when(carreras.de("coordinacion.demo")).thenReturn(Optional.of("DS-01"));
 
         assertThat(consultar.consultar("coordinacion.demo").carrera()).isEqualTo("DS-01");
+    }
+
+    @Test
+    void dadoUnGestorConUnidad_cuandoSeConsulta_entoncesLaTrae() {
+        when(asignaciones.rolesDe("gestion.demo")).thenReturn(List.of("COORDINADOR_CARRERA"));
+        when(roles.todos()).thenReturn(List.of(COORDINADOR));
+        when(unidades.de("gestion.demo")).thenReturn(Optional.of("G-INV"));
+
+        assertThat(consultar.consultar("gestion.demo").unidad()).isEqualTo("G-INV");
+    }
+
+    @Test
+    void dadoUnGestorSinUnidad_cuandoSeConsulta_entoncesVieneVacia() {
+        when(asignaciones.rolesDe("gestion.demo")).thenReturn(List.of("COORDINADOR_CARRERA"));
+        when(roles.todos()).thenReturn(List.of(COORDINADOR));
+
+        assertThat(consultar.consultar("gestion.demo").unidad()).isNull();
     }
 
     @Test

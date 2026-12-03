@@ -9,10 +9,20 @@ import { elegirEscribiendo } from '../../pruebas/elegirEscribiendo';
 import { montarSpa } from '../../pruebas/montarSpa';
 import { cerrarSesion, iniciarSesion } from '../../sesion/almacen';
 import { REFERENCIAS, RESUMENES } from '../docentes/datosDePrueba';
-import { INVESTIGACION, PRACTICAS_FUERA_DE_VIGENCIA } from './datosDePrueba';
+import {
+  INVESTIGACION,
+  PRACTICAS_FUERA_DE_VIGENCIA,
+  VINCULACION_FUERA_DE_VIGENCIA,
+} from './datosDePrueba';
 
 const TALENTO_HUMANO = ['DOCENTES:LECTURA', 'DOCENTES:ESCRITURA'];
 const CONSOLIDACION = ['OFERTA:LECTURA', 'DISTRIBUTIVO:LECTURA'];
+/** El Gestor de investigación o de vinculación: solo «Proyectos», sobre lo propio (D-65). */
+const GESTOR = [
+  'PROYECTOS:LECTURA:PROPIO',
+  'PROYECTOS:ESCRITURA:PROPIO',
+  'PROYECTOS:APROBACION:PROPIO',
+];
 const PROYECTOS = '/api/docentes/proyectos';
 
 function sesionCon(simulada: ApiSimulada, usuario: string, permisos: string[]) {
@@ -56,7 +66,7 @@ describe('Proyectos', () => {
     expect(screen.getByLabelText('Periodo')).toHaveValue('2026-II');
     expect(within(tabla).getByText('Asignable')).toBeInTheDocument();
     expect(
-      within(tabla).getByText('No asignable por su estado y por su vigencia'),
+      within(tabla).getByText('No asignable: por su estado y fuera de vigencia en este periodo'),
     ).toBeInTheDocument();
     expect(within(tabla).getByText('Prácticas preprofesionales')).toBeInTheDocument();
     expect(within(tabla).getByText('2,5')).toBeInTheDocument();
@@ -204,5 +214,147 @@ describe('Proyectos', () => {
     );
     await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
     expect(await within(dialogo).findByText('Proyecto repetido')).toBeInTheDocument();
+  });
+
+  describe('para el Gestor de investigación o de vinculación (F08-H01)', () => {
+    beforeEach(() => {
+      sesionCon(simulada, 'gestion.demo', GESTOR);
+      simulada.responder(
+        'GET',
+        PROYECTOS,
+        json(200, [INVESTIGACION, PRACTICAS_FUERA_DE_VIGENCIA, VINCULACION_FUERA_DE_VIGENCIA]),
+      );
+    });
+
+    it('ve sus proyectos en solo lectura, sin pedir la lista de docentes', async () => {
+      montarSpa('/proyectos');
+
+      const tabla = await screen.findByRole('table', { name: 'Proyectos' });
+      expect(within(tabla).getByText('INV-2025-01')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Registrar proyecto' })).not.toBeInTheDocument();
+      expect(within(tabla).queryByRole('button', { name: /^Corregir/ })).not.toBeInTheDocument();
+      expect(
+        simulada.peticiones.some(
+          (peticion) => new URL(peticion.url).pathname === '/api/docentes/docentes',
+        ),
+      ).toBe(false);
+    });
+
+    it('despliega el detalle del proyecto con la resolución, las carreras y los participantes', async () => {
+      const usuario = userEvent.setup();
+      montarSpa('/proyectos');
+
+      const tabla = await screen.findByRole('table', { name: 'Proyectos' });
+      const boton = within(tabla).getByRole('button', {
+        name: 'Ver participantes de INV-2025-01',
+      });
+      expect(boton).toHaveAttribute('aria-expanded', 'false');
+      await usuario.click(boton);
+
+      expect(boton).toHaveAttribute('aria-expanded', 'true');
+      const detalle = await screen.findByRole('table', {
+        name: 'Participantes de INV-2025-01',
+      });
+      expect(within(detalle).getByText('0109990028')).toBeInTheDocument();
+      expect(within(detalle).getByText('CABRERA VAZQUEZ ANA GABRIELA')).toBeInTheDocument();
+      expect(within(detalle).getByText('Investigador')).toBeInTheDocument();
+      expect(screen.getByText(/RES-OCS-PRUEBA-2025-040 del 2025-03-20/)).toBeInTheDocument();
+      expect(screen.getByText(/DESARROLLO DE SOFTWARE/)).toBeInTheDocument();
+      expect(screen.getByText('Suman 24 h de las 24 h aprobadas.')).toBeInTheDocument();
+    });
+
+    it('sin unidad indicada muestra el aviso del catálogo y ninguna tabla', async () => {
+      simulada.responder(
+        'GET',
+        PROYECTOS,
+        json(403, {
+          titulo: 'Falta tu unidad',
+          descripcion:
+            'Todavía no tienes una unidad indicada. Pide al Administrador del sistema que la indique en «Roles de usuarios».',
+          codigo: 'COMUN_UNIDAD_SIN_INDICAR',
+        }),
+      );
+      montarSpa('/proyectos');
+
+      const aviso = await screen.findByRole('alert');
+      expect(aviso).toHaveTextContent('Falta tu unidad');
+      expect(aviso).toHaveTextContent('Roles de usuarios');
+      expect(screen.queryByRole('table', { name: 'Proyectos' })).not.toBeInTheDocument();
+    });
+
+    it('con una unidad no válida muestra el aviso del catálogo y ninguna tabla', async () => {
+      simulada.responder(
+        'GET',
+        PROYECTOS,
+        json(409, {
+          titulo: 'Tu unidad no es válida',
+          descripcion:
+            'Tu unidad no está activa o no es de investigación ni de vinculación. Pide al Administrador del sistema que indique otra en «Roles de usuarios».',
+          codigo: 'DOCENTES_UNIDAD_NO_VALIDA',
+        }),
+      );
+      montarSpa('/proyectos');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Tu unidad no es válida');
+      expect(screen.queryByRole('table', { name: 'Proyectos' })).not.toBeInTheDocument();
+    });
+
+    it('si fallan las referencias, lo dice y no lista proyectos a medias', async () => {
+      simulada.responder(
+        'GET',
+        '/api/docentes/referencias',
+        json(503, {
+          titulo: 'Servicio no disponible',
+          descripcion: 'El servicio no responde. Intenta de nuevo en unos minutos.',
+          codigo: 'COMUN_SERVICIO_NO_DISPONIBLE',
+        }),
+      );
+      montarSpa('/proyectos');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Servicio no disponible');
+      expect(screen.queryByRole('table', { name: 'Proyectos' })).not.toBeInTheDocument();
+    });
+
+    it('sin periodos registrados lo dice y no lista proyectos', async () => {
+      simulada.responder(
+        'GET',
+        '/api/docentes/referencias',
+        json(200, { ...REFERENCIAS, periodos: [] }),
+      );
+      montarSpa('/proyectos');
+
+      expect(await screen.findByText('Todavía no hay periodos registrados.')).toBeInTheDocument();
+      expect(screen.queryByRole('table', { name: 'Proyectos' })).not.toBeInTheDocument();
+    });
+
+    it('dice «fuera de vigencia» y filtra los asignables y los no asignables', async () => {
+      const usuario = userEvent.setup();
+      montarSpa('/proyectos');
+
+      const tabla = await screen.findByRole('table', { name: 'Proyectos' });
+      expect(
+        within(tabla).getByText('No asignable: fuera de vigencia en este periodo'),
+      ).toBeInTheDocument();
+      expect(within(tabla).getAllByRole('row')).toHaveLength(4);
+
+      await usuario.selectOptions(screen.getByLabelText('Mostrar'), 'NO_ASIGNABLES');
+      expect(within(tabla).queryByText('INV-2025-01')).not.toBeInTheDocument();
+      expect(within(tabla).getByText('VIN-2026-02')).toBeInTheDocument();
+      expect(within(tabla).getByText('PPP-2026-DS')).toBeInTheDocument();
+
+      await usuario.selectOptions(screen.getByLabelText('Mostrar'), 'ASIGNABLES');
+      expect(within(tabla).getByText('INV-2025-01')).toBeInTheDocument();
+      expect(within(tabla).queryByText('VIN-2026-02')).not.toBeInTheDocument();
+      expect(screen.getByText('1 proyecto de 3')).toBeInTheDocument();
+    });
+
+    it('sin periodo elegido, el filtro está desactivado', async () => {
+      const usuario = userEvent.setup();
+      montarSpa('/proyectos');
+
+      await screen.findByRole('table', { name: 'Proyectos' });
+      await usuario.selectOptions(screen.getByLabelText('Periodo'), '');
+      expect(screen.getByLabelText('Mostrar')).toBeDisabled();
+    });
   });
 });

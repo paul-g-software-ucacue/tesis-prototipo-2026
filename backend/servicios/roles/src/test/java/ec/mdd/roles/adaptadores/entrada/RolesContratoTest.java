@@ -22,13 +22,16 @@ import ec.mdd.roles.dominio.SinAdministrador;
 import ec.mdd.roles.dominio.TipoDePermiso;
 import ec.mdd.roles.puertos.entrada.AsignarCarrera;
 import ec.mdd.roles.puertos.entrada.AsignarRoles;
+import ec.mdd.roles.puertos.entrada.AsignarUnidad;
 import ec.mdd.roles.puertos.entrada.CarreraSinRol;
 import ec.mdd.roles.puertos.entrada.DatosDeRol;
 import ec.mdd.roles.puertos.entrada.GestionarRoles;
 import ec.mdd.roles.puertos.entrada.RolConUsuarios;
 import ec.mdd.roles.puertos.entrada.RolDesconocido;
 import ec.mdd.roles.puertos.entrada.RolNoEncontrado;
+import ec.mdd.roles.puertos.entrada.UnidadSinRol;
 import ec.mdd.roles.puertos.entrada.UsuarioSinCarrera;
+import ec.mdd.roles.puertos.entrada.UsuarioSinUnidad;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
@@ -83,7 +86,9 @@ class RolesContratoTest {
                     "docente.demo",
                     List.of("DOCENTE"),
                     "coordinacion.demo",
-                    List.of("COORDINADOR_CARRERA"));
+                    List.of("COORDINADOR_CARRERA"),
+                    "gestion.demo",
+                    List.of("GESTOR_UNIDAD"));
 
     private final ValidadorDeContrato contrato = ValidadorDeContrato.para("roles");
 
@@ -251,7 +256,9 @@ class RolesContratoTest {
                 .isEqualTo(
                         "[{\"usuario\":\"coordinacion.demo\","
                                 + "\"roles\":[\"COORDINADOR_CARRERA\"],\"carrera\":\"DS-01\"},"
-                                + "{\"usuario\":\"docente.demo\",\"roles\":[\"DOCENTE\"]}]");
+                                + "{\"usuario\":\"docente.demo\",\"roles\":[\"DOCENTE\"]},"
+                                + "{\"usuario\":\"gestion.demo\","
+                                + "\"roles\":[\"GESTOR_UNIDAD\"],\"unidad\":\"G-INV\"}]");
         assertThat(asignado.getResponse().getContentAsString())
                 .isEqualTo(
                         "{\"usuario\":\"docente.demo\","
@@ -324,6 +331,64 @@ class RolesContratoTest {
 
         assertThat(lista.getResponse().getContentAsString()).doesNotContain("\"carrera\":null");
         contrato.validar(lista);
+    }
+
+    @Test
+    void dadoUnGestor_cuandoSeIndicaSuUnidad_entonces200ConLaUnidad() throws Exception {
+        MvcResult resultado = pedir(unidad("gestion.demo", "G-INV"));
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(200);
+        assertThat(resultado.getResponse().getContentAsString())
+                .isEqualTo(
+                        "{\"usuario\":\"gestion.demo\","
+                                + "\"roles\":[\"GESTOR_UNIDAD\"],\"unidad\":\"G-INV\"}");
+        contrato.validar(resultado);
+    }
+
+    @Test
+    void dadoQuienNoEsGestor_cuandoSeIndicaSuUnidad_entonces409DelCatalogo() throws Exception {
+        MvcResult resultado = pedir(unidad("docente.demo", "G-INV"));
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(409);
+        assertThat(resultado.getResponse().getContentAsString())
+                .contains("\"codigo\":\"ROLES_UNIDAD_SIN_ROL\"");
+        contrato.validar(resultado);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"g-inv", "G INV", "G-INV.1", "UNIDAD-DEMASIADO-LARGA", ""})
+    void dadoUnCodigoInvalido_cuandoSeIndicaLaUnidad_entonces400(String codigo) throws Exception {
+        assertThat(pedir(unidad("gestion.demo", codigo)).getResponse().getStatus()).isEqualTo(400);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"G-INV", "G_INV", "ABCDEFGHIJ_123456789"})
+    void dadoUnCodigoValido_cuandoSeIndicaLaUnidad_entonces200(String codigo) throws Exception {
+        assertThat(pedir(unidad("gestion.demo", codigo)).getResponse().getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void dadoUnGestorConUnidad_cuandoSeQuita_entonces200() throws Exception {
+        MvcResult resultado = pedir(delete("/api/roles/usuarios/gestion.demo/unidad"));
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(200);
+        contrato.validar(resultado);
+    }
+
+    @Test
+    void dadoQuienNoTieneUnidad_cuandoSeQuita_entonces404DelCatalogo() throws Exception {
+        MvcResult resultado = pedir(delete("/api/roles/usuarios/docente.demo/unidad"));
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(404);
+        assertThat(resultado.getResponse().getContentAsString())
+                .contains("\"codigo\":\"ROLES_USUARIO_SIN_UNIDAD\"");
+        contrato.validar(resultado);
+    }
+
+    private static MockHttpServletRequestBuilder unidad(String usuario, String unidad) {
+        return put("/api/roles/usuarios/" + usuario + "/unidad")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"unidad\":\"" + unidad + "\"}");
     }
 
     private static MockHttpServletRequestBuilder carrera(String usuario, String carrera) {
@@ -476,6 +541,31 @@ class RolesContratoTest {
                 public void quitar(String usuario, String quien) {
                     if ("docente.demo".equals(usuario)) {
                         throw new UsuarioSinCarrera();
+                    }
+                }
+            };
+        }
+
+        @Bean
+        AsignarUnidad asignarUnidad() {
+            return new AsignarUnidad() {
+
+                @Override
+                public Map<String, String> unidades() {
+                    return Map.of("gestion.demo", "G-INV");
+                }
+
+                @Override
+                public void indicar(String usuario, String unidad, String quien) {
+                    if ("docente.demo".equals(usuario)) {
+                        throw new UnidadSinRol();
+                    }
+                }
+
+                @Override
+                public void quitar(String usuario, String quien) {
+                    if ("docente.demo".equals(usuario)) {
+                        throw new UsuarioSinUnidad();
                     }
                 }
             };

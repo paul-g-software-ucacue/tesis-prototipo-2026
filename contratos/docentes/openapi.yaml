@@ -13,8 +13,11 @@
 # docente activo a tiempo completo (POL 5.4), un solo coordinador vigente por carrera (RN-12) y avisa
 # del cuarto nivel que falta (RN-20); los 16 cargos de gestor son los de D-73. Un proyecto es
 # asignable en un periodo si está aprobado o en ejecución y su vigencia se cruza con el periodo
-# (RN-25). Los mismos permisos de escritura; para leer, los mismos tres: «Proyectos y horas de
-# participantes: lectura» no basta, porque su «solo lo propio» todavía no se puede aplicar (D-64).
+# (RN-25). Los mismos permisos de escritura; para leer, los mismos tres. Desde F08-H01 también
+# «Proyectos y horas de participantes: lectura»: quien solo la tiene sobre lo propio, el Gestor de
+# investigación o de vinculación, ve solo los proyectos de su unidad, que sale del tipo (G07
+# investigación; G06 los demás). Sin unidad, 403 COMUN_UNIDAD_SIN_INDICAR; con una unidad que no
+# existe, está inactiva o es de otra gestión, 409 DOCENTES_UNIDAD_NO_VALIDA (D-64, D-124).
 # Desde F06-H01: la formación del docente para Generación, por una ruta interna, sin datos de
 # contacto ni de contrato (ADR-023, principio IX). Desde F06-H02: los docentes activos con esa
 # formación y sus horas contratadas, para la sugerencia (RF-25).
@@ -364,7 +367,10 @@ paths:
       tags: [Docentes]
       operationId: consultarReferenciasDeDocentes
       summary: 'Devuelve lo que se elige al registrar un docente, un cargo o un proyecto: las carreras, las asignaturas, los campos amplios, las unidades y los periodos de Académico.'
-      x-mdd-permiso: [DOCENTES:LECTURA, DISTRIBUTIVO:LECTURA, CATALOGOS:LECTURA]
+      description: >-
+        Desde F08-H01 la lee también quien tiene «Proyectos y horas de participantes: lectura»: son
+        catálogos, sin datos personales (D-124).
+      x-mdd-permiso: [DOCENTES:LECTURA, DISTRIBUTIVO:LECTURA, CATALOGOS:LECTURA, PROYECTOS:LECTURA]
       responses:
         '200':
           description: El resultado.
@@ -518,7 +524,10 @@ paths:
       description: >-
         Un proyecto es asignable en un periodo si está aprobado o en ejecución y su vigencia se cruza
         con las fechas del periodo (RF-18, RN-25); si no, dice por qué. Ordenados por código.
-      x-mdd-permiso: [DOCENTES:LECTURA, CATALOGOS:LECTURA, DISTRIBUTIVO:LECTURA]
+        Quien solo tiene «lo propio» recibe los de su unidad; sin unidad, 403
+        COMUN_UNIDAD_SIN_INDICAR; con una unidad no válida, 409 DOCENTES_UNIDAD_NO_VALIDA (F08-H01,
+        D-124).
+      x-mdd-permiso: [DOCENTES:LECTURA, CATALOGOS:LECTURA, DISTRIBUTIVO:LECTURA, PROYECTOS:LECTURA]
       parameters:
         - $ref: '#/components/parameters/PeriodoOpcional'
         - name: tipo
@@ -548,6 +557,8 @@ paths:
           $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
         '403':
           $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '409':
+          $ref: '#/components/responses/UnidadNoValida'
         '500':
           $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
         '503':
@@ -597,7 +608,11 @@ paths:
       tags: [Proyectos]
       operationId: consultarProyecto
       summary: Devuelve un proyecto con los nombres de su director, sus participantes y sus carreras.
-      x-mdd-permiso: [DOCENTES:LECTURA, CATALOGOS:LECTURA, DISTRIBUTIVO:LECTURA]
+      description: >-
+        Quien solo tiene «lo propio» recibe 404 con un proyecto de otra unidad, como si no existiera;
+        sin unidad, 403 COMUN_UNIDAD_SIN_INDICAR; con una unidad no válida, 409
+        DOCENTES_UNIDAD_NO_VALIDA (F08-H01, D-124).
+      x-mdd-permiso: [DOCENTES:LECTURA, CATALOGOS:LECTURA, DISTRIBUTIVO:LECTURA, PROYECTOS:LECTURA]
       parameters:
         - $ref: '#/components/parameters/PeriodoOpcional'
       responses:
@@ -615,6 +630,8 @@ paths:
           $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
         '404':
           $ref: '#/components/responses/ProyectoNoEncontrado'
+        '409':
+          $ref: '#/components/responses/UnidadNoValida'
         '500':
           $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
         '503':
@@ -688,6 +705,14 @@ components:
         Un cargo repetido, un segundo coordinador vigente o un docente que no está activo a tiempo
         completo: DOCENTES_CARGO_REPETIDO, DOCENTES_COORDINADOR_VIGENTE o
         DOCENTES_DOCENTE_NO_HABILITADO (errores.md).
+      content:
+        application/json:
+          schema:
+            $ref: '../comun/errores.yaml#/components/schemas/Error'
+    UnidadNoValida:
+      description: >-
+        La unidad de quien solo tiene «lo propio» no existe, está inactiva o no es de la gestión de
+        investigación (G07) ni de la de vinculación (G06): DOCENTES_UNIDAD_NO_VALIDA (errores.md).
       content:
         application/json:
           schema:

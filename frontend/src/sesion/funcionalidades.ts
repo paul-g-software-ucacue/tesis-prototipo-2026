@@ -121,13 +121,23 @@ export const ESCRITURA_DEL_PANEL: readonly { funcionalidad: string; tipo: TipoDe
 /**
  * Quién lee los docentes con su ficha académica: quien lee los docentes, el distributivo o los
  * catálogos (D-70, F03-H04). Lo comparten la ruta y la entrada del menú. También leen así los
- * cargos y los proyectos (F03-H05): «Proyectos y horas de participantes: lectura» no basta, porque
- * su «solo lo propio» todavía no se puede aplicar (D-64).
+ * cargos (F03-H05). Los proyectos suman «Proyectos y horas de participantes: lectura»: ver
+ * {@link LECTURA_DE_LOS_PROYECTOS}.
  */
 export const LECTURA_DE_LOS_DOCENTES: readonly { funcionalidad: string; tipo: TipoDePermiso }[] = [
   { funcionalidad: 'DOCENTES', tipo: 'LECTURA' },
   { funcionalidad: 'DISTRIBUTIVO', tipo: 'LECTURA' },
   { funcionalidad: 'CATALOGOS', tipo: 'LECTURA' },
+];
+
+/**
+ * Quién lee los proyectos: quien lee los docentes, más «Proyectos y horas de participantes:
+ * lectura», la del Gestor de investigación o de vinculación, que el servidor limita a los de su
+ * unidad (F08-H01, D-124). Lo comparten la ruta y la entrada del menú.
+ */
+export const LECTURA_DE_LOS_PROYECTOS: readonly { funcionalidad: string; tipo: TipoDePermiso }[] = [
+  ...LECTURA_DE_LOS_DOCENTES,
+  { funcionalidad: 'PROYECTOS', tipo: 'LECTURA' },
 ];
 
 /**

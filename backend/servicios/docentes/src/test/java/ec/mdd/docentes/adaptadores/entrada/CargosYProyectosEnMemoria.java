@@ -72,6 +72,11 @@ final class CargosYProyectosEnMemoria {
                 proyectos, docentes, CargasDePrueba::referencias, docentes, docentes, RELOJ);
     }
 
+    /** Guarda los proyectos tal cual, sin el registro de cambios: los de la carga 09 de prueba. */
+    void cargar(List<Proyecto> deLaCarga) {
+        deLaCarga.forEach(proyecto -> proyectos.porCodigo.put(proyecto.codigo(), proyecto));
+    }
+
     /** Los proyectos guardados, por código. */
     List<Proyecto> proyectos() {
         return proyectos.todos();

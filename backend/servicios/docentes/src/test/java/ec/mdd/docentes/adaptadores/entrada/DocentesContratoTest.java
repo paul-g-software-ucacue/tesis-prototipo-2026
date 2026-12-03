@@ -397,6 +397,20 @@ class DocentesContratoTest {
         contrato.validar(referencias);
     }
 
+    @Test
+    void dadoQuienSoloLeeProyectos_cuandoPideLasReferencias_entonces200() throws Exception {
+        // El Gestor de investigación o de vinculación elige el periodo con ellas (F08-H01, D-124).
+        MvcResult referencias =
+                pedir(
+                        get("/api/docentes/referencias"),
+                        jwt().jwt(token -> token.subject("gestion.demo"))
+                                .authorities(
+                                        new SimpleGrantedAuthority("PERMISO_PROYECTOS:LECTURA")));
+
+        assertThat(referencias.getResponse().getStatus()).isEqualTo(200);
+        contrato.validar(referencias);
+    }
+
     static MockHttpServletRequestBuilder json(
             MockHttpServletRequestBuilder peticion, String cuerpo) {
         return peticion.contentType(MediaType.APPLICATION_JSON).content(cuerpo);

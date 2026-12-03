@@ -14,6 +14,7 @@ import ec.mdd.docentes.puertos.entrada.MantenerProyectos;
 import ec.mdd.docentes.puertos.salida.CambioRegistrado;
 import ec.mdd.plataforma.errores.ErroresAutoConfiguracion;
 import ec.mdd.plataforma.pruebas.ValidadorDeContrato;
+import ec.mdd.plataforma.seguridad.AutoridadesDelToken;
 import ec.mdd.plataforma.seguridad.SeguridadProcesoAutoConfiguracion;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -226,6 +227,168 @@ class ProyectosContratoTest {
         assertThat(consultado.getResponse().getStatus()).isEqualTo(404);
         assertThat(corregido.getResponse().getStatus()).isEqualTo(404);
         contrato.validar(consultado);
+    }
+
+    @Test
+    void dadoUnGestorDeInvestigacion_cuandoListaLosProyectos_entoncesSoloLosDeSuUnidad()
+            throws Exception {
+        datos.cargar(CargasDePrueba.proyectos());
+
+        MvcResult resultado = pedir(get("/api/docentes/proyectos?periodo=2026-I"), gestor("G-INV"));
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(200);
+        assertThat(JsonPath.<List<String>>read(cuerpo(resultado), "$[*].codigo"))
+                .containsExactly("INV-2025-01", "INV-2026-02");
+        assertThat(JsonPath.<List<String>>read(cuerpo(resultado), "$[0].participantes[*].nombre"))
+                .hasSize(2)
+                .allMatch(nombre -> !nombre.isBlank());
+        contrato.validar(resultado);
+    }
+
+    @Test
+    void dadoUnGestorDeVinculacion_cuandoListaLosProyectos_entoncesLosNueveRestantes()
+            throws Exception {
+        datos.cargar(CargasDePrueba.proyectos());
+
+        MvcResult resultado = pedir(get("/api/docentes/proyectos"), gestor("G-VIN"));
+
+        assertThat(JsonPath.<List<String>>read(cuerpo(resultado), "$[*].codigo"))
+                .hasSize(9)
+                .noneMatch(codigo -> codigo.startsWith("INV-"));
+    }
+
+    @Test
+    void dadoUnProyectoDeOtraUnidad_cuandoElGestorLoPide_entonces404ComoSiNoExistiera()
+            throws Exception {
+        datos.cargar(CargasDePrueba.proyectos());
+
+        MvcResult ajeno = pedir(get("/api/docentes/proyectos/VIN-2026-01"), gestor("G-INV"));
+        MvcResult inexistente = pedir(get("/api/docentes/proyectos/NO-EXISTE"), gestor("G-INV"));
+
+        assertThat(ajeno.getResponse().getStatus()).isEqualTo(404);
+        assertThat(cuerpo(ajeno)).isEqualTo(cuerpo(inexistente));
+        contrato.validar(ajeno);
+        assertThat(
+                        pedir(get("/api/docentes/proyectos/INV-2026-02"), gestor("G-INV"))
+                                .getResponse()
+                                .getStatus())
+                .isEqualTo(200);
+    }
+
+    @Test
+    void dadoUnGestorSinUnidad_cuandoListaOPideUnProyecto_entonces403SinDatos() throws Exception {
+        datos.cargar(CargasDePrueba.proyectos());
+
+        MvcResult lista = pedir(get("/api/docentes/proyectos"), gestor(null));
+        MvcResult uno = pedir(get("/api/docentes/proyectos/INV-2025-01"), gestor(null));
+
+        assertThat(lista.getResponse().getStatus()).isEqualTo(403);
+        assertThat(JsonPath.<String>read(cuerpo(lista), "$.codigo"))
+                .isEqualTo("COMUN_UNIDAD_SIN_INDICAR");
+        assertThat(cuerpo(lista)).doesNotContain("INV-2025-01");
+        assertThat(uno.getResponse().getStatus()).isEqualTo(403);
+        contrato.validar(lista);
+    }
+
+    @Test
+    void dadoUnGestorConUnaUnidadNoValida_cuandoLista_entonces409() throws Exception {
+        datos.cargar(CargasDePrueba.proyectos());
+
+        MvcResult resultado = pedir(get("/api/docentes/proyectos"), gestor("G-TIC"));
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(409);
+        assertThat(JsonPath.<String>read(cuerpo(resultado), "$.codigo"))
+                .isEqualTo("DOCENTES_UNIDAD_NO_VALIDA");
+        contrato.validar(resultado);
+    }
+
+    @Test
+    void dadoUnGestor_cuandoRegistraOCorrigeUnProyecto_entonces403() throws Exception {
+        datos.cargar(CargasDePrueba.proyectos());
+
+        MvcResult registrado = pedir(json(post("/api/docentes/proyectos"), NUEVO), gestor("G-INV"));
+        MvcResult corregido =
+                pedir(
+                        json(put("/api/docentes/proyectos/INV-2025-01"), "{" + DATOS + "}"),
+                        gestor("G-INV"));
+
+        assertThat(registrado.getResponse().getStatus()).isEqualTo(403);
+        assertThat(corregido.getResponse().getStatus()).isEqualTo(403);
+    }
+
+    @Test
+    void dadosQuienesLeenTodo_cuandoListan_entoncesVenLosOnce() throws Exception {
+        datos.cargar(CargasDePrueba.proyectos());
+
+        // El Responsable de consolidación, con «Proyectos: lectura» sobre todo (D-65).
+        MvcResult responsable =
+                pedir(
+                        get("/api/docentes/proyectos"),
+                        conPermisos(null, "PROYECTOS:LECTURA", "DISTRIBUTIVO:LECTURA"));
+        // Un Gestor que además es Coordinador de carrera: vale el alcance más amplio (RF-03).
+        MvcResult gestorYCoordinador =
+                pedir(
+                        get("/api/docentes/proyectos"),
+                        conPermisos(
+                                "G-INV",
+                                "PROYECTOS:LECTURA:PROPIO",
+                                "DOCENTES:LECTURA",
+                                "DISTRIBUTIVO:LECTURA:PROPIO"));
+
+        assertThat(JsonPath.<List<String>>read(cuerpo(responsable), "$[*].codigo")).hasSize(11);
+        assertThat(JsonPath.<List<String>>read(cuerpo(gestorYCoordinador), "$[*].codigo"))
+                .hasSize(11);
+    }
+
+    @Test
+    void dadoElMismoPeriodo_cuandoElGestorYElVicerrectorListan_entoncesLaAsignabilidadCoincide()
+            throws Exception {
+        datos.cargar(CargasDePrueba.proyectos());
+
+        MvcResult delGestor =
+                pedir(get("/api/docentes/proyectos?periodo=2026-II"), gestor("G-VIN"));
+        MvcResult deTodos = pedir(get("/api/docentes/proyectos?periodo=2026-II"), lectura());
+
+        List<Map<String, Object>> suyos = JsonPath.read(cuerpo(delGestor), "$");
+        assertThat(
+                        JsonPath.<List<String>>read(
+                                cuerpo(delGestor), "$[?(@.asignable == false)].codigo"))
+                .hasSize(7)
+                .allMatch(codigo -> codigo.startsWith("PPP-"));
+        assertThat(
+                        JsonPath.<List<List<String>>>read(
+                                cuerpo(delGestor), "$[?(@.asignable == false)].motivos"))
+                .allMatch(motivos -> motivos.equals(List.of("VIGENCIA")));
+        assertThat(
+                        JsonPath.<List<String>>read(
+                                cuerpo(delGestor), "$[?(@.asignable == true)].codigo"))
+                .containsExactlyInAnyOrder("VIN-2026-01", "VIN-2026-02");
+        for (Map<String, Object> uno : suyos) {
+            assertThat(
+                            JsonPath.<List<Boolean>>read(
+                                    cuerpo(deTodos),
+                                    "$[?(@.codigo == '" + uno.get("codigo") + "')].asignable"))
+                    .containsExactly((Boolean) uno.get("asignable"));
+        }
+    }
+
+    /**
+     * El Gestor de investigación o de vinculación, con el token real: «Proyectos» propio (D-65).
+     */
+    static JwtRequestPostProcessor gestor(String unidad) {
+        return conPermisos(unidad, "PROYECTOS:LECTURA:PROPIO", "PROYECTOS:ESCRITURA:PROPIO");
+    }
+
+    static JwtRequestPostProcessor conPermisos(String unidad, String... permisos) {
+        return jwt().jwt(
+                        token -> {
+                            token.subject("gestion.demo");
+                            token.claim("permisos", List.of(permisos));
+                            if (unidad != null) {
+                                token.claim("unidad", unidad);
+                            }
+                        })
+                .authorities(new AutoridadesDelToken());
     }
 
     private MvcResult registrar(String cuerpo) throws Exception {

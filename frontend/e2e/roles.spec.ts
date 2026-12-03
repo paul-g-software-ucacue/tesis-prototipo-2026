@@ -40,14 +40,42 @@ const CARRERA = {
   estado: 'VIGENTE',
 };
 
+/** Las unidades de las gestiones de investigación y vinculación, y una que el Gestor no puede tener. */
+const UNIDADES = [
+  {
+    codigo: 'G-VIN',
+    tipo: 'GESTION',
+    nombre: 'Gestión de Vinculación con la Sociedad',
+    gestionAutorizada: 'G06',
+    activa: true,
+  },
+  {
+    codigo: 'G-INV',
+    tipo: 'GESTION',
+    nombre: 'Gestión de Investigación',
+    gestionAutorizada: 'G07',
+    activa: true,
+  },
+  {
+    codigo: 'G-TIC',
+    tipo: 'GESTION',
+    nombre: 'Unidad de TIC',
+    gestionAutorizada: 'G20',
+    activa: true,
+  },
+];
+
 async function simularRoles(pagina: Page) {
   const roles: Record<string, unknown>[] = [ADMINISTRADOR, DOCENTE];
   const asignaciones: Record<string, string[]> = {
     'admin.demo': ['ADMINISTRADOR'],
     'docente.demo': ['DOCENTE'],
     'coordinacion.demo': ['COORDINADOR_CARRERA'],
+    'gestion.demo': ['GESTOR_UNIDAD'],
   };
   const carreras: Record<string, string> = {};
+  const unidades: Record<string, string> = {};
+  await pagina.route('**/api/academico/unidades', (ruta) => ruta.fulfill({ json: UNIDADES }));
   await pagina.route('**/api/academico/carreras', (ruta) => ruta.fulfill({ json: [CARRERA] }));
   await pagina.route('**/api/roles/funcionalidades', (ruta) =>
     ruta.fulfill({ json: FUNCIONALIDADES }),
@@ -72,6 +100,7 @@ async function simularRoles(pagina: Page) {
         usuario,
         roles: suyos,
         ...(carreras[usuario] ? { carrera: carreras[usuario] } : {}),
+        ...(unidades[usuario] ? { unidad: unidades[usuario] } : {}),
       })),
     }),
   );
@@ -80,6 +109,12 @@ async function simularRoles(pagina: Page) {
     const { carrera } = ruta.request().postDataJSON() as { carrera: string };
     carreras[usuario] = carrera;
     await ruta.fulfill({ json: { usuario, roles: asignaciones[usuario], carrera } });
+  });
+  await pagina.route('**/api/roles/usuarios/*/unidad', async (ruta) => {
+    const usuario = decodeURIComponent(ruta.request().url().split('/').at(-2) ?? '');
+    const { unidad } = ruta.request().postDataJSON() as { unidad: string };
+    unidades[usuario] = unidad;
+    await ruta.fulfill({ json: { usuario, roles: asignaciones[usuario], unidad } });
   });
   await pagina.route('**/api/roles/usuarios/*', async (ruta) => {
     const usuario = decodeURIComponent(ruta.request().url().split('/').at(-1) ?? '');
@@ -93,6 +128,11 @@ async function simularRoles(pagina: Page) {
         { usuario: 'admin.demo', nombre: 'Administración del sistema (demo)', activo: true },
         { usuario: 'docente.demo', nombre: 'Docente (demo)', activo: true },
         { usuario: 'coordinacion.demo', nombre: 'Coordinación de carrera (demo)', activo: true },
+        {
+          usuario: 'gestion.demo',
+          nombre: 'Gestión de investigación y vinculación (demo)',
+          activo: true,
+        },
       ],
     }),
   );
@@ -248,6 +288,34 @@ test.describe('accesibilidad de la pantalla «Roles»', () => {
     await expect(dialogo).toBeHidden();
     await expect(tabla.getByRole('row', { name: /coordinacion\.demo/ })).toContainText(
       CARRERA.nombre,
+    );
+  });
+
+  test('indicar la unidad de un gestor', async ({ page }) => {
+    await simularApi(page, { sesion: SESION_ADMINISTRADOR });
+    await simularRoles(page);
+    await page.goto('/iniciar-sesion');
+    await ingresar(page, 'admin.demo');
+    await page.getByRole('link', { name: 'Roles' }).click();
+    await page.getByRole('tab', { name: 'Usuarios' }).click();
+    const tabla = page.getByRole('table', { name: 'Usuarios y sus roles' });
+    await expect(tabla.getByRole('row', { name: /gestion\.demo/ })).toContainText('Sin unidad');
+
+    await page.getByRole('button', { name: 'Indicar unidad de gestion.demo' }).click();
+    const dialogo = page.getByRole('dialog', { name: 'Unidad de gestion.demo' });
+    await expect(dialogo).toBeVisible();
+    await expect(page.locator('.MuiDialog-container')).toHaveCSS('opacity', '1');
+    await expect(dialogo.getByRole('option', { name: 'Unidad de TIC' })).toHaveCount(0);
+    await sinFallas(page);
+
+    // Con el teclado: elegir la unidad y guardar.
+    await dialogo.getByLabel('Unidad').selectOption('G-INV');
+    await dialogo.getByRole('button', { name: 'Guardar' }).focus();
+    await page.keyboard.press('Enter');
+
+    await expect(dialogo).toBeHidden();
+    await expect(tabla.getByRole('row', { name: /gestion\.demo/ })).toContainText(
+      'Gestión de Investigación',
     );
   });
 });

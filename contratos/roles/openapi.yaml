@@ -5,7 +5,8 @@
 # Desde F05-H03: el Responsable de consolidación de cada periodo (D-13, ADR-003), que designa el
 # Vicerrector académico con «Distributivo del periodo: escritura» (D-69), y el receptor de los
 # eventos de Académico con los periodos y su estado (ADR-018). Desde F06-H05: la carrera del
-# coordinador, que indica quien tiene «Usuarios y roles: escritura» (D-64, D-76).
+# coordinador, que indica quien tiene «Usuarios y roles: escritura» (D-64, D-76). Desde F08-H01:
+# la unidad del Gestor de investigación o de vinculación, igual que la carrera (D-64, D-124).
 openapi: 3.0.3
 info:
   title: MDD · Roles
@@ -223,7 +224,8 @@ paths:
       summary: Reemplaza los roles de un usuario; una lista vacía le quita todos.
       description: >-
         El cambio vale desde la próxima renovación de la sesión del usuario (D-62). Un rol que no
-        existe responde 400 con el detalle del campo roles.
+        existe responde 400 con el detalle del campo roles. Al quitar el rol Coordinador de carrera
+        se quita su carrera, y al quitar el rol Gestor de unidad, su unidad (D-124).
       x-mdd-permiso: USUARIOS_ROLES:ESCRITURA
       requestBody:
         required: true
@@ -306,6 +308,70 @@ paths:
           $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
         '404':
           description: El usuario no tiene carrera (ROLES_USUARIO_SIN_CARRERA).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
+        '503':
+          $ref: '../comun/errores.yaml#/components/responses/ServicioNoDisponible'
+  /api/roles/usuarios/{usuario}/unidad:
+    parameters:
+      - $ref: '#/components/parameters/Usuario'
+    put:
+      tags: [RolesDeUsuarios]
+      operationId: indicarUnidad
+      summary: Indica la unidad de un Gestor de investigación o de vinculación; reemplaza la que tenga.
+      description: >-
+        Vale desde la próxima renovación de la sesión del usuario (D-62). Solo se revisa el formato
+        del código; la pantalla ofrece las unidades activas de las gestiones G06 y G07 (D-124). Si
+        es la misma, no se registra nada (D-94). Sin el rol, responde 409 (ROLES_UNIDAD_SIN_ROL).
+      x-mdd-permiso: USUARIOS_ROLES:ESCRITURA
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnidadDelGestor'
+      responses:
+        '200':
+          description: Unidad indicada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RolesDeUsuario'
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '409':
+          $ref: '#/components/responses/Conflicto'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
+        '503':
+          $ref: '../comun/errores.yaml#/components/responses/ServicioNoDisponible'
+    delete:
+      tags: [RolesDeUsuarios]
+      operationId: quitarUnidad
+      summary: Quita la unidad de un usuario.
+      description: Vale desde la próxima renovación de la sesión del usuario (D-62).
+      x-mdd-permiso: USUARIOS_ROLES:ESCRITURA
+      responses:
+        '200':
+          description: Unidad quitada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RolesDeUsuario'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '404':
+          description: El usuario no tiene unidad (ROLES_USUARIO_SIN_UNIDAD).
           content:
             application/json:
               schema:
@@ -699,8 +765,21 @@ components:
       properties:
         carrera:
           $ref: '#/components/schemas/CodigoDeCarrera'
+    CodigoDeUnidad:
+      description: El código de la unidad orgánica, con la regla de Académico.
+      type: string
+      pattern: '^[A-Z0-9_-]{1,20}$'
+      example: G-INV
+    UnidadDelGestor:
+      type: object
+      required: [unidad]
+      properties:
+        unidad:
+          $ref: '#/components/schemas/CodigoDeUnidad'
     RolesDeUsuario:
-      description: Las asignaciones de rol de un usuario y, si es coordinador, su carrera.
+      description: >-
+        Las asignaciones de rol de un usuario y, si es coordinador, su carrera; si es gestor, su
+        unidad.
       type: object
       required: [usuario, roles]
       properties:
@@ -715,6 +794,8 @@ components:
           example: [AUDITOR_DE_CARGAS, DOCENTE]
         carrera:
           $ref: '#/components/schemas/CodigoDeCarrera'
+        unidad:
+          $ref: '#/components/schemas/CodigoDeUnidad'
     Firmantes:
       type: object
       required: [rolesConUsuario, responsableDesignado]
@@ -752,6 +833,8 @@ components:
           example: [COORDINADOR_CARRERA, DOCENTE]
         carrera:
           $ref: '#/components/schemas/CodigoDeCarrera'
+        unidad:
+          $ref: '#/components/schemas/CodigoDeUnidad'
         permisos:
           type: array
           description: >-

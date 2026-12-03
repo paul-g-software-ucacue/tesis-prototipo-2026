@@ -65,6 +65,11 @@ class DocentesControlador implements DocentesApi {
     private static final String LECTURA =
             "hasAnyAuthority('PERMISO_DOCENTES:LECTURA', 'PERMISO_DISTRIBUTIVO:LECTURA',"
                     + " 'PERMISO_CATALOGOS:LECTURA')";
+    // Las referencias son catálogos, sin datos personales: también las lee el Gestor de
+    // investigación o de vinculación, que elige el periodo con ellas (F08-H01, D-124).
+    private static final String LECTURA_DE_REFERENCIAS =
+            "hasAnyAuthority('PERMISO_DOCENTES:LECTURA', 'PERMISO_DISTRIBUTIVO:LECTURA',"
+                    + " 'PERMISO_CATALOGOS:LECTURA', 'PERMISO_PROYECTOS:LECTURA')";
     private static final String ESCRITURA =
             "hasAnyAuthority('PERMISO_DOCENTES:ESCRITURA', 'PERMISO_CATALOGOS:ESCRITURA',"
                     + " 'PERMISO_DISTRIBUTIVO:ESCRITURA')";
@@ -154,7 +159,7 @@ class DocentesControlador implements DocentesApi {
     }
 
     @Override
-    @PreAuthorize(LECTURA)
+    @PreAuthorize(LECTURA_DE_REFERENCIAS)
     public ResponseEntity<ReferenciasDeDocentes> consultarReferenciasDeDocentes() {
         Referencias referencias = consultar.referencias();
         return ResponseEntity.ok(

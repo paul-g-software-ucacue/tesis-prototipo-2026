@@ -35,9 +35,11 @@ class CambioDeRolesTest {
         assertThat(Accion.ASIGNAR_ROL.clase()).isEqualTo(Clase.CAMBIA);
         assertThat(Accion.QUITAR_ROL.clase()).isEqualTo(Clase.CAMBIA);
         assertThat(Accion.INDICAR_CARRERA.clase()).isEqualTo(Clase.CREA_O_CAMBIA);
+        assertThat(Accion.INDICAR_UNIDAD.clase()).isEqualTo(Clase.CREA_O_CAMBIA);
         assertThat(Accion.DESIGNAR_RESPONSABLE.clase()).isEqualTo(Clase.CREA_O_CAMBIA);
         assertThat(Accion.BORRAR_ROL.clase()).isEqualTo(Clase.QUITA);
         assertThat(Accion.QUITAR_CARRERA.clase()).isEqualTo(Clase.QUITA);
+        assertThat(Accion.QUITAR_UNIDAD.clase()).isEqualTo(Clase.QUITA);
     }
 
     @Test
@@ -74,7 +76,7 @@ class CambioDeRolesTest {
     @ParameterizedTest
     @EnumSource(
             value = Accion.class,
-            names = {"BORRAR_ROL", "QUITAR_CARRERA"})
+            names = {"BORRAR_ROL", "QUITAR_CARRERA", "QUITAR_UNIDAD"})
     void unaAccionQueQuita_cuandoTraeNuevoOLeFaltaElAnterior_entoncesSeRechaza(Accion accion) {
         assertThatThrownBy(() -> cambio(accion, ANTES, DESPUES))
                 .isInstanceOf(IllegalArgumentException.class);
@@ -85,7 +87,7 @@ class CambioDeRolesTest {
     @ParameterizedTest
     @EnumSource(
             value = Accion.class,
-            names = {"INDICAR_CARRERA", "DESIGNAR_RESPONSABLE"})
+            names = {"INDICAR_CARRERA", "INDICAR_UNIDAD", "DESIGNAR_RESPONSABLE"})
     void unaAccionQueCreaOCambia_cuandoTraeNuevo_entoncesValeConOSinAnterior(Accion accion) {
         assertThat(cambio(accion, Map.of(), DESPUES).anterior()).isEmpty();
         assertThat(cambio(accion, ANTES, DESPUES).anterior()).isEqualTo(ANTES);

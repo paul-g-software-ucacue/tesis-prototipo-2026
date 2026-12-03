@@ -30,9 +30,13 @@ export interface Busqueda {
   estado: EstadoLaboral | '';
 }
 
-/** Los docentes que cumplen los criterios, por apellidos y nombres. */
-export function useDocentes({ texto, carrera, estado }: Busqueda) {
+/**
+ * Los docentes que cumplen los criterios, por apellidos y nombres. Con {@code habilitada} en falso
+ * no consulta: así no los pide quien no los necesita, como el Gestor en «Proyectos» (F08-H01).
+ */
+export function useDocentes({ texto, carrera, estado }: Busqueda, habilitada = true) {
   return useQuery({
+    enabled: habilitada,
     queryKey: [...CLAVE_DOCENTES, 'busqueda', texto.trim(), carrera, estado],
     queryFn: () =>
       llamar(

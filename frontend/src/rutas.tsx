@@ -36,6 +36,7 @@ import {
   LECTURA_DE_LA_ESTRUCTURA,
   LECTURA_DE_LA_OFERTA,
   LECTURA_DE_LOS_DOCENTES,
+  LECTURA_DE_LOS_PROYECTOS,
   FIRMA_DEL_DISTRIBUTIVO,
   RESOLUCION_DEL_OCS,
   LECTURA_DEL_FLUJO,
@@ -167,7 +168,7 @@ export const rutasDeLaSpa: RouteObject[] = [
       {
         path: 'proyectos',
         element: (
-          <RutaConPermiso cualquieraDe={LECTURA_DE_LOS_DOCENTES}>
+          <RutaConPermiso cualquieraDe={LECTURA_DE_LOS_PROYECTOS}>
             <Proyectos />
           </RutaConPermiso>
         ),

@@ -8,7 +8,7 @@ Este archivo es la **fuente única** de las decisiones que se toman durante el d
 - **ADR-NNN:** una decisión de arquitectura que afecta a más de una feature (constitución, sección 6, paso 4). Se registra **antes** de implementarla.
 - Los números no se reutilizan. Una decisión que reemplaza a otra la cita en «Modifica a» y la otra cambia su estado.
 - Cada entrada dice quién decidió, de dónde salió, qué cambia y qué documentos hay que poner al día.
-- **Siguiente número libre:** D-96 · ADR-025.
+- **Siguiente número libre:** D-125 · ADR-025.
 
 ## Índice
 
@@ -122,6 +122,7 @@ Este archivo es la **fuente única** de las decisiones que se toman durante el d
 | D-121 | 2026-11-28 | Tomcat sube a 11.0.29 y CVE-2026-133325 espera con una excepción de Grype hasta que se publique la 11.0.30 | Aceptada | D-54, D-118 |
 | D-122 | 2026-12-01 | «Mi distributivo»: Reporting resuelve la identificación de la cuenta del docente en Usuarios y muestra su reporte individual de la versión publicada vigente; la publicación y la reforma llevan al docente a esa pantalla; `docente.demo` recibe la identificación de una docente ficticia con carga | Aceptada | RF-41, RF-45, RF-51, C-06, D-16, D-102, D-111, D-113, D-115 |
 | D-123 | 2026-12-01 | El acuse de recibo: Reporting lo guarda en una tabla propia, uno por docente, periodo y versión, sin cambios ni borrado y con su entrada en la bitácora en la misma transacción; el seguimiento de la versión vigente con el permiso nuevo «Acuses: lectura» para el Vicerrector, Talento Humano y el Administrador | Aceptada | RF-44, RF-51, C-06, D-16, D-63, D-113, D-115, D-117, D-120, D-122 |
+| D-124 | 2026-12-02 | La unidad del Gestor de investigación o de vinculación: Roles la guarda y el token la lleva; la unidad de un proyecto sale de su tipo (G07 investigación; G06 los demás); Docentes filtra los proyectos con «Proyectos: lectura» de alcance propio | Aceptada | D-16, D-62, D-64, D-73, D-76 |
 | ADR-020 | 2026-10-17 | Sesión por inactividad sin estado: token corto que la SPA renueva mientras hay actividad | Aceptada | ADR-014 (claims `nombre` e `inicio`, operación de renovación) |
 
 ---
@@ -2889,3 +2890,38 @@ La raíz del BCE se sacó de la cadena que trae el certificado de firma del auto
 - El Rector, el OCS y la Secretaría no ven el seguimiento.
 
 **Documentos que hay que poner al día.** El glosario (`sdd/modelo_dominio.md` y su `.docx`), con «Seguimiento de los acuses» y «Acuses».
+
+## D-124. La unidad del Gestor de investigación o de vinculación: Roles la guarda y el token la lleva; la unidad de un proyecto sale de su tipo (G07 investigación; G06 los demás); Docentes filtra los proyectos con «Proyectos: lectura» de alcance propio
+
+- **Estado:** Aceptada · **Fecha:** 2026-12-02 · **Decidido por:** autor de la tesis (aprobada al empezar la implementación de F08-H01)
+- **Origen:** F08-H01 (#261); aclaraciones del 2026-12-02 de `specs/064-proyectos-unidad/spec.md` y su plan (`research.md` §1 a §10)
+- **Relacionadas:** RF-03, RF-18, D-16, D-62, D-64, D-65, D-70, D-73, D-76, D-94; principios I, III, V, VII, IX y XIV
+
+**Decisión.**
+- **La unidad del Gestor:** el Administrador la indica en «Roles de usuarios». Roles la guarda en `unidad_de_gestor` (V11), una por usuario con el rol `GESTOR_UNIDAD`, con `indicarUnidad` y `quitarUnidad`; quitar el rol la borra. Cada cambio queda en `registro_cambio` (`INDICAR_UNIDAD`, `QUITAR_UNIDAD`) y en la bitácora; si no cambia nada, no hay entrada (D-94). No se deduce del cargo del docente de la cuenta.
+- **La validación, como D-76:** Roles revisa el formato del código (`^[A-Z0-9_-]{1,20}$`), pero no consulta a Académico. La pantalla ofrece solo las unidades activas de G06 y G07. El filtro falla cerrado: una unidad que no existe, está inactiva o es de otra gestión no da acceso (`DOCENTES_UNIDAD_NO_VALIDA`, 409).
+- **El token:** `consultarAutorizacion` suma `unidad`; `EmisorJwt` la pone en el reclamo `unidad`, y `AutoridadesDelToken`, en la autoridad `UNIDAD_<código>`. Vale desde la próxima renovación (D-62).
+- **El alcance:** `AlcanceDeUnidad` (`:plataforma:errores-nucleo`) mira los cuatro permisos que leen proyectos (`DOCENTES`, `CATALOGOS`, `DISTRIBUTIVO` y `PROYECTOS` de lectura). Con alguno sobre todo, todos los proyectos; con todos solo sobre lo propio, los de su unidad; sin unidad, `COMUN_UNIDAD_SIN_INDICAR` (403).
+- **La unidad de un proyecto:** sale de su tipo: `INVESTIGACION` es de la gestión G07; `VINCULACION`, `PRACTICAS_PREPROFESIONALES` y `SERVICIO_COMUNITARIO`, de la G06. El proyecto no tiene un campo de unidad y la carga 9 no cambia. Un proyecto de otra unidad responde 404.
+- **Lo que lee el Gestor:** `listarProyectos`, `consultarProyecto` y `consultarReferenciasDeDocentes` suman `PROYECTOS:LECTURA` (las referencias son catálogos, sin datos personales). Registrar y corregir no cambian: el Gestor recibe 403.
+- **Errores nuevos:** `COMUN_UNIDAD_SIN_INDICAR` (403), `DOCENTES_UNIDAD_NO_VALIDA` (409), `ROLES_UNIDAD_SIN_ROL` (409) y `ROLES_USUARIO_SIN_UNIDAD` (404).
+- **El glosario:** entra «Unidad del gestor», y «Proyecto aprobado» dice de qué unidad es.
+- **La demo:** `poblar_demo.sh` le indica `G-INV` a `gestion.demo`.
+
+**Por qué.**
+- D-16 da al Gestor «su unidad y sus proyectos», y D-64 pide no mostrar más que lo propio; sin la unidad, el Gestor no veía proyectos desde F03-H05.
+- Es el mismo camino que la carrera del coordinador (F06-H05, D-76): el alcance es de Roles y cada servicio filtra sin llamar a Roles en cada pedido.
+- La carga 9 no trae unidad, y en un IST la unidad de vinculación organiza también las prácticas y el servicio comunitario (aclaración del 2026-12-02).
+
+**Alternativas.**
+- Deducir la unidad del cargo vigente (G06 o G07) del docente de la cuenta (D-122).
+- Un campo «unidad» en el proyecto, que cambia la carga 9 y F03-H05.
+- Validar la unidad contra Académico desde `identidad` (descartado en D-76).
+- Generalizar `AlcanceDeCarrera` o la tabla de la carrera.
+
+**Consecuencias.**
+- `identidad` y `datos` se despliegan de la misma versión; Roles migra al arrancar.
+- Un Gestor sin unidad no ve proyectos hasta que el Administrador se la indique y su sesión se renueve.
+- F08-H02 reutiliza `AlcanceDeUnidad` en Generación.
+
+**Documentos que hay que poner al día.** El glosario (`sdd/modelo_dominio.md` y su `.docx`), con «Unidad del gestor» y «Proyecto aprobado».

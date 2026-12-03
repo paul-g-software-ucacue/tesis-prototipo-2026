@@ -125,7 +125,8 @@ class AutorizacionContratoTest {
                         "{\"usuario\":\"docente.coordinador.demo\","
                                 + "\"roles\":[\"COORDINADOR_CARRERA\",\"DOCENTE\"],"
                                 + "\"permisos\":[\"DOCENTES:LECTURA\","
-                                + "\"MI_DISTRIBUTIVO:LECTURA:PROPIO\"],\"carrera\":\"DS-01\"}");
+                                + "\"MI_DISTRIBUTIVO:LECTURA:PROPIO\"],\"carrera\":\"DS-01\","
+                                + "\"unidad\":\"G-INV\"}");
         contrato.validar(resultado);
     }
 
@@ -172,7 +173,8 @@ class AutorizacionContratoTest {
                             usuario,
                             List.of("COORDINADOR_CARRERA", "DOCENTE"),
                             List.of("DOCENTES:LECTURA", "MI_DISTRIBUTIVO:LECTURA:PROPIO"),
-                            "DS-01");
+                            "DS-01",
+                            "G-INV");
         }
     }
 }

@@ -121,4 +121,40 @@ class ReferenciasTest {
                 .extracting("campo")
                 .isEqualTo("periodo");
     }
+
+    @Test
+    void dadaUnaUnidadDeInvestigacionOVinculacion_cuandoSePideSuGestion_entoncesLaDevuelve() {
+        Referencias referencias = CargasDePrueba.referencias();
+
+        assertThat(referencias.gestionDeUnidad("G-INV")).isEqualTo("G07");
+        assertThat(referencias.gestionDeUnidad("G-VIN")).isEqualTo("G06");
+    }
+
+    @Test
+    void dadaUnaUnidadQueNoExisteODeOtraGestion_cuandoSePideSuGestion_entoncesUnidadNoValida() {
+        Referencias referencias = CargasDePrueba.referencias();
+
+        assertThatThrownBy(() -> referencias.gestionDeUnidad("NO-EXISTE"))
+                .isInstanceOf(UnidadNoValida.class);
+        assertThatThrownBy(() -> referencias.gestionDeUnidad("G-TIC"))
+                .isInstanceOf(UnidadNoValida.class);
+        assertThatThrownBy(() -> referencias.gestionDeUnidad("CC-DS"))
+                .isInstanceOf(UnidadNoValida.class);
+    }
+
+    @Test
+    void dadaUnaUnidadDeInvestigacionInactiva_cuandoSePideSuGestion_entoncesUnidadNoValida() {
+        Referencias inactiva =
+                new Referencias(
+                        Map.of(),
+                        Map.of(),
+                        Map.of(),
+                        Map.of(
+                                "G-INV",
+                                new Referencias.Unidad("Investigación", "GESTION", "G07", false)),
+                        Map.of());
+
+        assertThatThrownBy(() -> inactiva.gestionDeUnidad("G-INV"))
+                .isInstanceOf(UnidadNoValida.class);
+    }
 }
