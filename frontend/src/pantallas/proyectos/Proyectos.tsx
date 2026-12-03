@@ -210,7 +210,9 @@ export function Proyectos() {
                           aria-controls={`detalle-${proyecto.codigo}`}
                           onClick={() => alternar(proyecto.codigo)}
                         >
-                          {desplegados.has(proyecto.codigo) ? 'Ocultar' : 'Ver participantes'}
+                          {/* El texto no cambia: el estado lo dice aria-expanded, y el nombre
+                            accesible tiene que contener el texto visible (WCAG 2.5.3). */}
+                          Ver participantes
                         </Button>
                       </TableCell>
                       {escritura && (
