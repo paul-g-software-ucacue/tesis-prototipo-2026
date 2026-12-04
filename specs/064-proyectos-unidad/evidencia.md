@@ -57,4 +57,22 @@ OK     12. Quitar el rol borra la unidad
 | SC-008 | Cumplido: axe-core sin fallas en «Roles de usuarios» con el diálogo de la unidad y en «Proyectos» con el detalle desplegado y con el aviso |
 | SC-001 | Pendiente: lo mide el autor en la demo (T032) |
 | D-124 y el glosario (T001, T002) | Escritos con la aprobación del autor del 2026-12-02. El `.md` y el `.docx` del glosario tienen «Unidad del gestor» y «Proyecto aprobado» ampliado; los originales quedan como `*.antes-F08-H01`. El `.docx` no tenía «Carrera del coordinador», así que «Unidad del gestor» va después de «Gestor de investigación o de vinculación» |
-| El equipo de demostración | Pendiente: después de fusionar. Roles migra (V11); `admin.demo` indica `G-INV` a `gestion.demo`, y `gestion.demo` ve los 2 proyectos de investigación |
+| El equipo de demostración | Desplegado y verificado en solo lectura (sección siguiente). Falta la comprobación del autor: con `admin.demo`, indicar `G-INV` a `gestion.demo` |
+
+## El equipo de demostración
+
+Verificado el 2026-12-02 en solo lectura, después de fusionar el #299 (`d5fec09`).
+
+| Comprobación | Resultado |
+|---|---|
+| El despliegue | `mdd-actualizar` desplegó `d5fec09` a las 22:12 (03:12 UTC): «Sano en 67 s» en GitHub Deployments (`demostracion`). Los ocho contenedores, en `*-d5fec09b5ef7` y sanos |
+| La migración | Roles aplicó V11 («unidad del gestor») con éxito. `roles.unidad_de_gestor` existe y está vacía; `gestion.demo` tiene el rol `GESTOR_UNIDAD` |
+| Las rutas públicas | Por Caddy y sin token, `GET /api/docentes/proyectos`, `GET /api/docentes/proyectos/INV-2025-01`, `GET /api/docentes/referencias` y `PUT /api/roles/usuarios/gestion.demo/unidad` responden 401 `SEGURIDAD_NO_AUTENTICADO`: llegan al gateway. `/interno/roles/autorizaciones/…` responde 401 sin cuerpo del catálogo: no se expone desde fuera |
+| `gestion.demo` en la demo | **Sin unidad todavía:** la demo ya estaba poblada, así que el paso 4 nuevo de `poblar_demo.sh` no se corrió. Hasta que `admin.demo` le indique `G-INV`, `gestion.demo` ve el aviso «Falta tu unidad» en «Proyectos» |
+| SC-001 y la comprobación del autor | **Pendientes:** exigen una sesión de la demo, cuyas claves están solo en el equipo. Con `admin.demo`, en «Roles de usuarios», indicar `G-INV` a `gestion.demo`; al volver a entrar, `gestion.demo` ve los 2 proyectos de investigación con sus participantes, y el autor mide cuánto tarda en encontrarlos. Lo demás lo cubren `probar_proyectos_unidad.sh` y `probar_cargos_proyectos.sh` en la CI (`perfil-consolidado`), en verde en el #299 |
+
+**Antes de fusionar** hubo que resolver tres cosas:
+- **El check «5 · imágenes»:** fallaba por CVE-2026-140044 (alta, con arreglo) en busybox de la imagen del frontend. Se resolvió en el #300. También desbloqueó la publicación, detenida desde la fusión del #298 (F21-H02).
+- **El paso 7 de `probar_cargos_proyectos.sh`:** esperaba el 403 común de cuando el Gestor no veía proyectos. Se puso al día con `COMUN_UNIDAD_SIN_INDICAR`.
+- **La regla de cambios sin atribuir de `main`:** bloqueaba la fusión por un commit de merge sin `Co-Authored-By`. Se rehízo con la atribución.
+

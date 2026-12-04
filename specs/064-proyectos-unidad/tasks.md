@@ -274,7 +274,7 @@ description: "Tareas de F08-H01: ver los proyectos aprobados de mi unidad"
   - los criterios de terminado de la constitución (§6).
 
   Hacer commit y push, abrir un PR en borrador con `Refs #261`, y marcarlo listo cuando sus comprobaciones pasen.
-- [ ] T032 Fusionar solo con la aprobación del autor.
+- [X] T032 Fusionar solo con la aprobación del autor.
   - Verificar el despliegue en el equipo de demostración, con evidencia: el entorno `demostracion` de GitHub y los 8 contenedores sanos con la versión nueva.
   - Después, la comprobación del autor con `admin.demo` y `gestion.demo`, y el PR de evidencia con `Closes #261`.
   - El autor mide cuánto tarda en encontrar los proyectos asignables de su unidad (SC-001). Si no lo mide, la evidencia lo dice.
