@@ -67,4 +67,23 @@ OK     10. gestion.demo avanza a EN_CONSOLIDACION; confirmar y quitar, 409; lo c
 | SC-008 | Cumplido: axe-core sin fallas en «Proyectos» con el detalle y las acciones, y en el diálogo, vacío y con las horas marcadas en rojo |
 | SC-001 | Pendiente: lo mide el autor en la demo (T030) |
 | D-125 y el glosario (T001, T002) | Escritos con la aprobación del autor. El `.md` y el `.docx` del glosario tienen «Planificación de la unidad»; los originales quedan como `*.antes-F08-H02` |
-| El equipo de demostración | Pendiente: después de fusionar. Validación OCS trae `BORRADOR_UNIDADES` activa en la plantilla por defecto. Un distributivo usa las etapas de la última configuración cargada antes de crearse; si no había ninguna, usa las de la plantilla por defecto, que se lee al usarla (`EtapasAlCrearse`). Por eso un distributivo de la demo sin configuración cargada que siga en `BORRADOR_CARRERA` también pasará por la etapa de unidades al enviar el último parcial |
+| El equipo de demostración | Desplegado y verificado en solo lectura (sección siguiente). **Corrección:** el PR #302 decía que un distributivo de la demo sin configuración cargada pasaría por la etapa de unidades. No es así: el proceso de aprobación guarda una copia de sus etapas al crearse (`validacionocs.proceso_aprobacion.etapas`), así que solo los distributivos creados después del despliegue traen `BORRADOR_UNIDADES` activa |
+
+## El equipo de demostración
+
+Verificado el 2026-12-03 en solo lectura, después de fusionar el #302 (`7c97af7`).
+
+| Comprobación | Resultado |
+|---|---|
+| El despliegue | `mdd-actualizar` desplegó `7c97af7` a las 21:25 (02:25 UTC): «Sano en 55 s» en GitHub Deployments (`demostracion`). Los ocho contenedores, en `*-7c97af72c2d7` y sanos |
+| La migración | Generación aplicó V12 («planificacion de unidad») con éxito. `generacion.planificacion_unidad` existe y está vacía |
+| Las rutas públicas | Por Caddy y sin token, `GET …/unidades/G-INV/planificacion`, `PUT …/unidades/G-INV/docentes/{docente}/actividades/{actividad}` y su `DELETE` responden 401 `SEGURIDAD_NO_AUTENTICADO`: llegan al gateway. `/interno/docentes/…/proyectos-y-cargos` responde 401 sin cuerpo del catálogo: no se expone desde fuera |
+| 2026-I en la demo | **Ya está en `EN_CONSOLIDACION`, y su proceso tiene `BORRADOR_UNIDADES` con `activa: false`.** Se creó el 2026-11-07, antes de D-125, y conserva sus etapas. En 2026-I el Gestor ve en «Proyectos» el aviso de que el distributivo está en otra etapa, sin la acción de confirmar |
+| `gestion.demo` en la demo | **Sin unidad todavía:** `roles.unidad_de_gestor` está vacía. Falta lo que quedó pendiente de F08-H01: con `admin.demo`, indicar `G-INV` en «Roles de usuarios» |
+| SC-001 y la comprobación del autor | **Pendientes.** Exigen una sesión de la demo, cuyas claves están solo en el equipo, y un distributivo creado después del despliegue. Hay dos caminos:<br>• abrir otro periodo y crear su distributivo;<br>• o, si se quiere usar 2026-I, volver a crearlo desde cero, porque una reforma vuelve a `EN_CONSOLIDACION` sin pasar por la etapa de unidades (D-113).<br>Después: indicar `G-INV` a `gestion.demo`; enviar todos los parciales; con `gestion.demo`, en «Proyectos», confirmar las horas de `INV-2026-02` y medir el tiempo y las acciones. Lo demás lo cubren `probar_horas_unidad.sh` y los siete scripts que envían todos los parciales en la CI (`perfil-consolidado`), en verde en el #302 |
+
+**Antes de fusionar** hubo que resolver tres cosas:
+- **Un incidente de GitHub Actions:** los eventos del PR llegaron tarde y en desorden. La corrida que quedó válida trató el PR como borrador y omitió `test-integracion`, `perfil-consolidado`, los SBOM y `sca`. Se relanzaron las corridas canceladas, que sí lo trataron como listo, y todo pasó.
+- **El check «5 · imágenes»:** falló dos veces porque Maven Central respondió 429 («Too Many Requests») al bajar `spotless-lib`. Pasó al relanzarlo unos minutos después.
+- **Las pruebas de integración de Validación OCS y dos scripts:** se pusieron al día con la etapa nueva (secciones anteriores).
+
