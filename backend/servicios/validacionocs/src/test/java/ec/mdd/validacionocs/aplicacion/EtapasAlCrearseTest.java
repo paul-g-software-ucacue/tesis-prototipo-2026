@@ -61,9 +61,10 @@ class EtapasAlCrearseTest {
 
         assertThat(plazos.de(TipoDeEtapa.BORRADOR_CARRERA)).hasValue(15);
         assertThat(plazos.de(TipoDeEtapa.EN_CONSOLIDACION)).hasValue(5);
-        assertThat(plazos.de(TipoDeEtapa.BORRADOR_UNIDADES)).isEmpty();
+        // F08-H02, D-125: activa por defecto, con su plazo.
+        assertThat(plazos.de(TipoDeEtapa.BORRADOR_UNIDADES)).hasValue(10);
         assertThat(plazos.de(TipoDeEtapa.PUBLICADO)).isEmpty();
-        assertThat(plazos.sumaHastaAprobado()).isEqualTo(43);
+        assertThat(plazos.sumaHastaAprobado()).isEqualTo(53);
     }
 
     @Test

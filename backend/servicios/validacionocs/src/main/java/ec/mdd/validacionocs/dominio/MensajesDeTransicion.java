@@ -17,14 +17,15 @@ public final class MensajesDeTransicion {
 
     /**
      * La ruta de la SPA donde se ve el distributivo en cada etapa de llegada, que el rol de la
-     * etapa por defecto puede abrir. El Gestor de unidad no tiene una pantalla del distributivo: va
-     * al inicio. PUBLICADO va al inicio, salvo las coordinaciones, que van a la oferta, y los
-     * docentes, que van a «Mi distributivo» (F18-H01, D-111, F21-H01, D-122; ver {@link #de}).
+     * etapa por defecto puede abrir. El Gestor de unidad va a «Proyectos», donde confirma las horas
+     * de su unidad (F08-H02, D-125). PUBLICADO va al inicio, salvo las coordinaciones, que van a la
+     * oferta, y los docentes, que van a «Mi distributivo» (F18-H01, D-111, F21-H01, D-122; ver
+     * {@link #de}).
      */
     private static final Map<TipoDeEtapa, String> ENLACES =
             Map.of(
                     TipoDeEtapa.BORRADOR_CARRERA, "/oferta",
-                    TipoDeEtapa.BORRADOR_UNIDADES, "/",
+                    TipoDeEtapa.BORRADOR_UNIDADES, "/proyectos",
                     TipoDeEtapa.EN_CONSOLIDACION, "/consolidado",
                     TipoDeEtapa.EN_REVISION_VRA, "/consolidado",
                     TipoDeEtapa.REMITIDO_ZONAL, "/consolidado",

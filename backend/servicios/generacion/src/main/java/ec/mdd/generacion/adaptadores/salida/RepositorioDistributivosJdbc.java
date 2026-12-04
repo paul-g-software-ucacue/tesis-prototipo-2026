@@ -6,6 +6,7 @@ import ec.mdd.generacion.dominio.EstadoDeVersion;
 import ec.mdd.generacion.dominio.EstadoDelParcial;
 import ec.mdd.generacion.dominio.Justificacion;
 import ec.mdd.generacion.dominio.ParcialCarrera;
+import ec.mdd.generacion.dominio.PlanificacionDeUnidad;
 import ec.mdd.generacion.dominio.Propuesta;
 import ec.mdd.generacion.dominio.TipoDeJustificacion;
 import ec.mdd.generacion.dominio.VersionDistributivo;
@@ -45,21 +46,34 @@ public final class RepositorioDistributivosJdbc implements RepositorioDistributi
                     + " propuesta_en, propuesta_por FROM generacion.propuesta"
                     + " WHERE version_id = :version ORDER BY asignatura, paralelo";
 
+    private static final String PLANIFICACIONES =
+            "SELECT unidad FROM generacion.planificacion_unidad WHERE version_id = :version"
+                    + " ORDER BY unidad";
+
+    private static final String AGREGAR_PLANIFICACION =
+            "INSERT INTO generacion.planificacion_unidad (version_id, unidad)"
+                    + " VALUES (:version, :unidad) ON CONFLICT (version_id, unidad) DO NOTHING";
+
+    private static final String QUITAR_ACTIVIDAD_DE_UNIDAD =
+            "DELETE FROM generacion.actividad_no_lectiva WHERE version_id = :version"
+                    + " AND unidad = :unidad AND docente = :docente"
+                    + " AND actividad = :actividad AND coalesce(proyecto, '') = :proyecto";
+
     private static final String ACTIVIDADES =
-            "SELECT carrera, docente, nombre_docente, actividad, nombre_actividad, componente,"
+            "SELECT carrera, unidad, docente, nombre_docente, actividad, nombre_actividad, componente,"
                     + " proyecto, nombre_proyecto, horas, asignada_en, asignada_por"
                     + " FROM generacion.actividad_no_lectiva WHERE version_id = :version"
-                    + " ORDER BY carrera, nombre_docente, actividad";
+                    + " ORDER BY carrera NULLS LAST, unidad, nombre_docente, actividad";
 
     private static final String GUARDAR_ACTIVIDAD =
-            "INSERT INTO generacion.actividad_no_lectiva (id, version_id, carrera, docente,"
-                    + " nombre_docente, actividad, nombre_actividad, componente, proyecto,"
+            "INSERT INTO generacion.actividad_no_lectiva (id, version_id, carrera, unidad,"
+                    + " docente, nombre_docente, actividad, nombre_actividad, componente, proyecto,"
                     + " nombre_proyecto, horas, asignada_en, asignada_por)"
-                    + " VALUES (:id, :version, :carrera, :docente, :nombreDocente, :actividad,"
-                    + " :nombreActividad, :componente, :proyecto, :nombreProyecto, :horas,"
-                    + " :momento, :quien)"
-                    + " ON CONFLICT (version_id, carrera, docente, actividad,"
-                    + " coalesce(proyecto, '')) DO UPDATE SET"
+                    + " VALUES (:id, :version, :carrera, :unidad, :docente, :nombreDocente,"
+                    + " :actividad, :nombreActividad, :componente, :proyecto, :nombreProyecto,"
+                    + " :horas, :momento, :quien)"
+                    + " ON CONFLICT (version_id, coalesce(carrera, ''), coalesce(unidad, ''),"
+                    + " docente, actividad, coalesce(proyecto, '')) DO UPDATE SET"
                     + " nombre_docente = EXCLUDED.nombre_docente,"
                     + " nombre_actividad = EXCLUDED.nombre_actividad,"
                     + " componente = EXCLUDED.componente,"
@@ -158,18 +172,27 @@ public final class RepositorioDistributivosJdbc implements RepositorioDistributi
                         .param("version", cabecera.id())
                         .query((fila, numero) -> actividad(fila))
                         .list();
+        List<PlanificacionDeUnidad> planificaciones =
+                jdbc.sql(PLANIFICACIONES)
+                        .param("version", cabecera.id())
+                        .query(
+                                (fila, numero) ->
+                                        new PlanificacionDeUnidad(fila.getString("unidad")))
+                        .list();
         return new VersionDistributivo(
                 cabecera.id(),
                 cabecera.numero(),
                 cabecera.estado(),
                 parciales,
                 propuestas,
-                actividades);
+                actividades,
+                planificaciones);
     }
 
     private static ActividadNoLectiva actividad(ResultSet fila) throws SQLException {
         return new ActividadNoLectiva(
                 fila.getString("carrera"),
+                fila.getString("unidad"),
                 fila.getString("docente"),
                 fila.getString("nombre_docente"),
                 fila.getString("actividad"),
@@ -259,6 +282,7 @@ public final class RepositorioDistributivosJdbc implements RepositorioDistributi
                 .param("id", UUID.randomUUID())
                 .param("version", version)
                 .param("carrera", actividad.carrera())
+                .param("unidad", actividad.unidad())
                 .param("docente", actividad.docente())
                 .param("nombreDocente", actividad.nombreDocente())
                 .param("actividad", actividad.actividad())
@@ -278,6 +302,27 @@ public final class RepositorioDistributivosJdbc implements RepositorioDistributi
         return jdbc.sql(QUITAR_ACTIVIDAD)
                         .param("version", version)
                         .param("carrera", carrera)
+                        .param("docente", docente)
+                        .param("actividad", actividad)
+                        .param("proyecto", proyecto == null ? "" : proyecto)
+                        .update()
+                > 0;
+    }
+
+    @Override
+    public void agregarPlanificacion(UUID version, PlanificacionDeUnidad planificacion) {
+        jdbc.sql(AGREGAR_PLANIFICACION)
+                .param("version", version)
+                .param("unidad", planificacion.unidad())
+                .update();
+    }
+
+    @Override
+    public boolean quitarActividadDeUnidad(
+            UUID version, String unidad, String docente, String actividad, String proyecto) {
+        return jdbc.sql(QUITAR_ACTIVIDAD_DE_UNIDAD)
+                        .param("version", version)
+                        .param("unidad", unidad)
                         .param("docente", docente)
                         .param("actividad", actividad)
                         .param("proyecto", proyecto == null ? "" : proyecto)
@@ -376,6 +421,10 @@ public final class RepositorioDistributivosJdbc implements RepositorioDistributi
                     "INSERT INTO generacion.parcial_carrera (version_id, carrera, estado)"
                             + " SELECT :nueva, carrera, estado FROM generacion.parcial_carrera"
                             + " WHERE version_id = :anulada",
+                    // F08-H02, D-125: las planificaciones de unidad, antes que sus actividades.
+                    "INSERT INTO generacion.planificacion_unidad (version_id, unidad)"
+                            + " SELECT :nueva, unidad FROM generacion.planificacion_unidad"
+                            + " WHERE version_id = :anulada",
                     "INSERT INTO generacion.propuesta (version_id, asignatura, paralelo, carrera,"
                             + " docente, nombre_docente, justificacion, texto, propuesta_en,"
                             + " propuesta_por) SELECT :nueva, asignatura, paralelo, carrera,"
@@ -383,9 +432,10 @@ public final class RepositorioDistributivosJdbc implements RepositorioDistributi
                             + " propuesta_por FROM generacion.propuesta WHERE version_id ="
                             + " :anulada",
                     "INSERT INTO generacion.actividad_no_lectiva (id, version_id, carrera,"
-                            + " docente, nombre_docente, actividad, nombre_actividad, componente,"
-                            + " proyecto, nombre_proyecto, horas, asignada_en, asignada_por)"
-                            + " SELECT gen_random_uuid(), :nueva, carrera, docente,"
+                            + " unidad, docente, nombre_docente, actividad, nombre_actividad,"
+                            + " componente, proyecto, nombre_proyecto, horas, asignada_en,"
+                            + " asignada_por) SELECT gen_random_uuid(), :nueva, carrera, unidad,"
+                            + " docente,"
                             + " nombre_docente, actividad, nombre_actividad, componente, proyecto,"
                             + " nombre_proyecto, horas, asignada_en, asignada_por FROM"
                             + " generacion.actividad_no_lectiva WHERE version_id = :anulada",

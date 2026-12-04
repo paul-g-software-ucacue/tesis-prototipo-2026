@@ -25,7 +25,9 @@ import org.springframework.web.util.UriComponentsBuilder;
  * F20-H01, F20-H02): {@code /interno/generacion/periodos/{periodo}/versiones/{numero}/cargas}. Un
  * 404 es un resultado vacío.
  *
- * <p>La unidad de una actividad es su proyecto, si lo tiene, o la carrera que la registró.
+ * <p>La unidad de una actividad es su proyecto, si lo tiene, o la carrera que la registró. Desde
+ * F08-H02 (D-125) una actividad la puede registrar una unidad de investigación o de vinculación:
+ * entonces su código ocupa el lugar de la carrera, también en SIGA.
  */
 public final class ContenidoDesdeGeneracion implements ContenidoDeLaVersion {
 
@@ -187,9 +189,9 @@ public final class ContenidoDesdeGeneracion implements ContenidoDeLaVersion {
                                                 una.nombre(),
                                                 una.nombreProyecto() != null
                                                         ? una.nombreProyecto()
-                                                        : una.carrera(),
+                                                        : una.duena(),
                                                 una.horas(),
-                                                una.carrera(),
+                                                una.duena(),
                                                 una.proyecto()))
                         .toList(),
                 horas(carga.horas()));
@@ -231,15 +233,22 @@ public final class ContenidoDesdeGeneracion implements ContenidoDeLaVersion {
             String nombreCarrera,
             BigDecimal horas) {}
 
-    /** Una actividad no lectiva. */
+    /** Una actividad no lectiva: la registró una carrera o una unidad (D-125). */
     record Actividad(
             String codigo,
             String nombre,
             String componente,
             String carrera,
+            String unidad,
             String proyecto,
             String nombreProyecto,
-            BigDecimal horas) {}
+            BigDecimal horas) {
+
+        /** El código de quien la registró. */
+        String duena() {
+            return carrera != null ? carrera : unidad;
+        }
+    }
 
     /** Las horas por componente. */
     record Horas(

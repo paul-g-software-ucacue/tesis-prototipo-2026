@@ -116,6 +116,9 @@ public final class AsignarActividadServicio implements AsignarActividad {
                                     .bloquearVigente(periodo)
                                     .orElseThrow(SinDistributivo::new);
                     actual.exigirEditable(carrera);
+                    // F08-H02, D-125: el tope común de las horas aprobadas del participante,
+                    // con lo que confirmó la unidad.
+                    proyecto.ifPresent(uno -> actual.exigirTopeDelProyecto(uno, actividad));
                     reglas.exigir(actual, actual.conActividad(actividad));
                     if (actual.parcialDe(carrera).isEmpty()) {
                         distributivos.agregarParcial(actual.id(), ParcialCarrera.nuevo(carrera));

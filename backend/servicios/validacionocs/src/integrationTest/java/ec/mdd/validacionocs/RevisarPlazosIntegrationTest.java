@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import ec.mdd.plataforma.eventos.EventoEntreProcesos;
 import ec.mdd.validacionocs.adaptadores.salida.LectorYaml;
-import ec.mdd.validacionocs.adaptadores.salida.PlantillaEnRecursos;
 import ec.mdd.validacionocs.adaptadores.salida.PublicadorDeNotificaciones;
 import ec.mdd.validacionocs.adaptadores.salida.RepositorioConfiguracionJdbc;
 import ec.mdd.validacionocs.adaptadores.salida.RepositorioPlazosJdbc;
@@ -170,7 +169,7 @@ class RevisarPlazosIntegrationTest {
                 new EtapasAlCrearse(
                         new RepositorioConfiguracionJdbc(jdbc),
                         new LectorYaml(),
-                        new PlantillaEnRecursos()),
+                        new PlantillaSinUnidades()),
                 datos(),
                 new RepositorioPlazosJdbc(jdbc),
                 new PublicadorDeNotificaciones(eventos::add, Map::of, Clock.systemUTC()),
@@ -201,7 +200,7 @@ class RevisarPlazosIntegrationTest {
                 new EtapasAlCrearse(
                         new RepositorioConfiguracionJdbc(jdbc),
                         new LectorYaml(),
-                        new PlantillaEnRecursos());
+                        new PlantillaSinUnidades());
         ProcesoAprobacion proceso =
                 ProcesoAprobacion.nuevo(
                         periodo, etapas.de(periodo, CREADO), CREADO, List.of("DS", "TDS"));

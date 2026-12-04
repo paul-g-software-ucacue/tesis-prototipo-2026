@@ -3,7 +3,6 @@ package ec.mdd.validacionocs;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import ec.mdd.validacionocs.adaptadores.salida.LectorYaml;
-import ec.mdd.validacionocs.adaptadores.salida.PlantillaEnRecursos;
 import ec.mdd.validacionocs.adaptadores.salida.RepositorioConfiguracionJdbc;
 import ec.mdd.validacionocs.adaptadores.salida.RepositorioProcesoJdbc;
 import ec.mdd.validacionocs.adaptadores.salida.TransaccionSpring;
@@ -88,7 +87,7 @@ class EnvioARevisionIntegrationTest {
                         new EtapasAlCrearse(
                                 new RepositorioConfiguracionJdbc(jdbc),
                                 new LectorYaml(),
-                                new PlantillaEnRecursos()),
+                                new PlantillaSinUnidades()),
                         datos(),
                         REGISTRADOS::add,
                         new TransaccionSpring(

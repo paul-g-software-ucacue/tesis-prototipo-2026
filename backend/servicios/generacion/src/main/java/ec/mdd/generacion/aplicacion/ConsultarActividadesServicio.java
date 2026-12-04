@@ -3,8 +3,10 @@ package ec.mdd.generacion.aplicacion;
 import ec.mdd.generacion.dominio.ActividadNoLectiva;
 import ec.mdd.generacion.dominio.AsignaturaParalelo;
 import ec.mdd.generacion.dominio.CargaHoraria;
+import ec.mdd.generacion.dominio.PlanificacionDeUnidad;
 import ec.mdd.generacion.dominio.VersionDistributivo;
 import ec.mdd.generacion.puertos.entrada.ActividadesDeCarrera;
+import ec.mdd.generacion.puertos.entrada.ActividadesDeUnidad;
 import ec.mdd.generacion.puertos.entrada.ActividadesDelDocente;
 import ec.mdd.generacion.puertos.entrada.ActividadesDelPeriodo;
 import ec.mdd.generacion.puertos.entrada.ConsultarActividades;
@@ -14,6 +16,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.TreeSet;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
@@ -45,17 +48,46 @@ public final class ConsultarActividadesServicio implements ConsultarActividades 
                 carreras::add,
                 () -> version.parciales().forEach(uno -> carreras.add(uno.carrera())));
         List<AsignaturaParalelo> oferta = datos.ofertaDelPeriodo(periodo).orElse(List.of());
+        // Las planificaciones de unidad (D-125, FR-014), para quien lee todo el distributivo.
+        List<ActividadesDeUnidad> unidades =
+                carrera.isPresent()
+                        ? List.of()
+                        : version.planificaciones().stream()
+                                .map(PlanificacionDeUnidad::unidad)
+                                .sorted()
+                                .map(
+                                        una ->
+                                                new ActividadesDeUnidad(
+                                                        una,
+                                                        docentes(
+                                                                actividad ->
+                                                                        una.equals(
+                                                                                actividad.unidad()),
+                                                                version,
+                                                                oferta)))
+                                .toList();
         return new ActividadesDelPeriodo(
                 true,
                 carreras.stream()
-                        .map(una -> new ActividadesDeCarrera(una, docentes(una, version, oferta)))
-                        .toList());
+                        .map(
+                                una ->
+                                        new ActividadesDeCarrera(
+                                                una,
+                                                docentes(
+                                                        actividad ->
+                                                                una.equals(actividad.carrera()),
+                                                        version,
+                                                        oferta)))
+                        .toList(),
+                unidades);
     }
 
     private static List<ActividadesDelDocente> docentes(
-            String carrera, VersionDistributivo version, List<AsignaturaParalelo> oferta) {
+            Predicate<ActividadNoLectiva> deQuien,
+            VersionDistributivo version,
+            List<AsignaturaParalelo> oferta) {
         return version.actividades().stream()
-                .filter(una -> una.carrera().equals(carrera))
+                .filter(deQuien)
                 .collect(Collectors.groupingBy(ActividadNoLectiva::docente))
                 .entrySet()
                 .stream()

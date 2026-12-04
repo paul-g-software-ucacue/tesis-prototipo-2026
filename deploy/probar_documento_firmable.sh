@@ -896,8 +896,8 @@ ciclo_de_la_version_2() {
         || { echo "       devolver: $estado" >&2; return 1; }
     como_coordinador_de "$carrera" || return 1
     enviar_parcial "$carrera"
-    [[ $estado == 200 && $(jq -r '.etapa' <<<"$cuerpo") == EN_CONSOLIDACION ]] \
-        || { echo "       reenviar: $estado" >&2; return 1; }
+    [[ $estado == 200 ]] || { echo "       reenviar: $estado" >&2; return 1; }
+    avanzar_la_unidad || return 1
     iniciar "$RESPONSABLE"
     consolidar
     [[ $estado == 200 ]] || { echo "       consolidar: $estado" >&2; return 1; }
@@ -980,11 +980,14 @@ bandejas() {
 esperadas() {
     local una_carrera
     {
-        # Cada carrera por su nombre en Académico.
+        # Cada carrera por su nombre en Académico, al rol de la etapa que sigue: desde F08-H02
+        # (D-125), la planificación de la unidad, del Gestor; gestion.demo la cierra y avisa al
+        # Responsable.
         for una_carrera in "${orden[@]}"; do
-            echo "$RESPONSABLE|La carrera $(consultar_base "select nombre from academico.carrera
+            echo "gestion.demo|La carrera $(consultar_base "select nombre from academico.carrera
                 where codigo = '$una_carrera'") envió su parcial"
         done
+        echo "gestion.demo|El distributivo llegó a «Planificación de investigación y vinculación»"
         echo "$RESPONSABLE|El distributivo llegó a «Consolidación»"
         echo "$VICERRECTOR|$REVISION"
         echo "$RESPONSABLE|El distributivo llegó a «En firma»"
@@ -1148,6 +1151,17 @@ enviar_parcial() {  # enviar_parcial <carrera>, con el token de $token
     pedir POST "$GATEWAY/api/validacionocs/periodos/$PERIODO/parciales/$1/envio" "Bearer $token"
 }
 
+# F08-H02, D-125: el último parcial deja BORRADOR_UNIDADES; gestion.demo la avanza a EN_CONSOLIDACION.
+# Usa el cuerpo de la última respuesta, la del envío del último parcial.
+avanzar_la_unidad() {
+    [[ $(jq -r '.etapa' <<<"$cuerpo") == BORRADOR_UNIDADES ]] \
+        || { echo "       el último parcial no dejó BORRADOR_UNIDADES" >&2; return 1; }
+    iniciar gestion.demo
+    pedir POST "$GATEWAY/api/validacionocs/periodos/$PERIODO/avance" "Bearer $token"
+    [[ $estado == 200 && $(jq -r '.etapa' <<<"$cuerpo") == EN_CONSOLIDACION ]] \
+        || { echo "       gestion.demo avanza: $estado" >&2; return 1; }
+}
+
 
 
 proponer() {  # proponer <asignatura> <paralelo> <docente> [texto], con el token de $token
@@ -1225,7 +1239,7 @@ en_consolidacion() {
         enviar_parcial "$una_carrera"
         [[ $estado == 200 ]] || return 1
     done
-    [[ $(jq -r '.etapa' <<<"$cuerpo") == EN_CONSOLIDACION ]] || return 1
+    avanzar_la_unidad || return 1
     iniciar "$RESPONSABLE"
     consolidar
     [[ $estado == 200 && $(jq -r '.enRevision' <<<"$cuerpo") == false ]] || return 1

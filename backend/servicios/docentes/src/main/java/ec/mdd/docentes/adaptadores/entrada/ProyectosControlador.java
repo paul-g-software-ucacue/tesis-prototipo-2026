@@ -211,7 +211,12 @@ class ProyectosControlador implements ProyectosApi {
                                                                                                 .docente())))
                                         .toList(),
                                 proyecto.horasAprobadas())
-                        .nombreDelDirector(consultado.nombresDeDocentes().get(proyecto.director()));
+                        .nombreDelDirector(consultado.nombresDeDocentes().get(proyecto.director()))
+                        // F08-H02, D-125: la unidad, para pedir su planificación.
+                        .unidad(
+                                referencias
+                                        .unidadDeLaGestion(proyecto.tipo().gestion())
+                                        .orElse(null));
         consultado
                 .asignabilidad()
                 .ifPresent(

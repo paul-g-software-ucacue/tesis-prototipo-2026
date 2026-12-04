@@ -329,7 +329,7 @@ class CargarConfiguracionServicioTest {
                                 hoy.plusDays(60),
                                 OptionalInt.of(30))
                         .orElseThrow();
-        assertThat(esperada.diasDeMargen()).hasValue(-13);
+        assertThat(esperada.diasDeMargen()).hasValue(-23);
         verify(repositorio).guardar(PERIODO, PLANTILLA, QUIEN, AHORA, Optional.of(esperada));
         ArgumentCaptor<CambioDeFlujo> cambio = ArgumentCaptor.forClass(CambioDeFlujo.class);
         verify(registro).registrar(cambio.capture());

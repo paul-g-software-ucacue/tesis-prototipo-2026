@@ -141,6 +141,14 @@ export const LECTURA_DE_LOS_PROYECTOS: readonly { funcionalidad: string; tipo: T
 ];
 
 /**
+ * Quién confirma las horas de los participantes en la planificación de su unidad: el Gestor de
+ * investigación o de vinculación (F08-H02, D-125).
+ */
+export const CONFIRMACION_DE_HORAS: readonly { funcionalidad: string; tipo: TipoDePermiso }[] = [
+  { funcionalidad: 'PROYECTOS', tipo: 'ESCRITURA' },
+];
+
+/**
  * Quién mantiene los docentes, sus cargos y los proyectos: Talento Humano, el Administrador o el
  * Vicerrector (D-70, F03-H04, F03-H05).
  */

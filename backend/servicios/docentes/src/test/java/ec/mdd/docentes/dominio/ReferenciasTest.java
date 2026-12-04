@@ -157,4 +157,26 @@ class ReferenciasTest {
         assertThatThrownBy(() -> inactiva.gestionDeUnidad("G-INV"))
                 .isInstanceOf(UnidadNoValida.class);
     }
+
+    @Test
+    void dadaUnaGestion_cuandoSePideSuUnidad_entoncesEsLaActivaYUnica() {
+        // F08-H02, D-125.
+        Referencias referencias = CargasDePrueba.referencias();
+
+        assertThat(referencias.unidadDeLaGestion("G07")).contains("G-INV");
+        assertThat(referencias.unidadDeLaGestion("G06")).contains("G-VIN");
+        assertThat(referencias.unidadDeLaGestion("G99")).isEmpty();
+        Referencias dos =
+                new Referencias(
+                        Map.of(),
+                        Map.of(),
+                        Map.of(),
+                        Map.of(
+                                "A", new Referencias.Unidad("A", "GESTION", "G07", true),
+                                "B", new Referencias.Unidad("B", "GESTION", "G07", true),
+                                "C", new Referencias.Unidad("C", "GESTION", "G06", false)),
+                        Map.of());
+        assertThat(dos.unidadDeLaGestion("G07")).isEmpty();
+        assertThat(dos.unidadDeLaGestion("G06")).isEmpty();
+    }
 }

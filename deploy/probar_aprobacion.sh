@@ -330,6 +330,17 @@ enviar_parcial() {  # enviar_parcial <carrera>, con el token de $token
     pedir POST "$GATEWAY/api/validacionocs/periodos/$PERIODO/parciales/$1/envio" "Bearer $token"
 }
 
+# F08-H02, D-125: el último parcial deja BORRADOR_UNIDADES; gestion.demo la avanza a EN_CONSOLIDACION.
+# Usa el cuerpo de la última respuesta, la del envío del último parcial.
+avanzar_la_unidad() {
+    [[ $(jq -r '.etapa' <<<"$cuerpo") == BORRADOR_UNIDADES ]] \
+        || { echo "       el último parcial no dejó BORRADOR_UNIDADES" >&2; return 1; }
+    iniciar gestion.demo
+    pedir POST "$GATEWAY/api/validacionocs/periodos/$PERIODO/avance" "Bearer $token"
+    [[ $estado == 200 && $(jq -r '.etapa' <<<"$cuerpo") == EN_CONSOLIDACION ]] \
+        || { echo "       gestion.demo avanza: $estado" >&2; return 1; }
+}
+
 
 
 proponer() {  # proponer <asignatura> <paralelo> <docente> [texto], con el token de $token
@@ -407,7 +418,7 @@ en_consolidacion() {
         enviar_parcial "$una_carrera"
         [[ $estado == 200 ]] || return 1
     done
-    [[ $(jq -r '.etapa' <<<"$cuerpo") == EN_CONSOLIDACION ]] || return 1
+    avanzar_la_unidad || return 1
     iniciar "$RESPONSABLE"
     consolidar
     [[ $estado == 200 && $(jq -r '.enRevision' <<<"$cuerpo") == false ]] || return 1

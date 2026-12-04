@@ -23,9 +23,11 @@ etapas:
     rol: COORDINADOR_CARRERA
     plazo_dias: 15
     admite_devolucion: false
-  # Desactivada: las unidades no tienen parcial propio.
+  # F08-H02, D-125: activa. Los Gestores confirman las horas de los participantes de los
+  # proyectos de su unidad en su planificación; al cerrar, la consolidación ve todo junto.
+  # Desactivarla quita la etapa: del último parcial se pasa a la consolidación.
   BORRADOR_UNIDADES:
-    activa: false
+    activa: true
     nombre: Planificación de investigación y vinculación
     rol: GESTOR_UNIDAD
     plazo_dias: 10

@@ -111,6 +111,22 @@ class ActividadesContratoTest {
         contrato.validar(resultado);
     }
 
+    @Test
+    void dadasMasHorasQueLasAprobadas_cuandoAsigna_entonces409ConLasAprobadas() throws Exception {
+        // F08-H02, D-125: el tope común, también para el Coordinador.
+        MvcResult resultado =
+                asignar(
+                        "TOPE-PROYECTO",
+                        "TDS",
+                        "141-a",
+                        "{\"horas\":3,\"proyecto\":\"INV-2025-01\"}",
+                        "TDS",
+                        ESCRIBE);
+
+        assertError(resultado, 409, "GENERACION_HORAS_DEL_PROYECTO_EXCEDIDAS");
+        assertThat(resultado.getResponse().getContentAsString()).contains("10 h.", "8 h.");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"{}", "{\"horas\":0}", "{\"horas\":-1}", "{\"horas\":40.01}"})
     void dadasHorasFueraDeRango_cuandoAsigna_entonces400(String cuerpo) throws Exception {
@@ -310,7 +326,9 @@ class ActividadesContratoTest {
                 .startsWith("{\"creado\":true,\"carreras\":[{\"carrera\":\"AGRO\"")
                 .contains(
                         "\"totales\":{\"clase\":8,\"otrasDocencia\":4.25,\"investigacion\":0,"
-                                + "\"vinculacion\":0,\"gestion\":0}");
+                                + "\"vinculacion\":0,\"gestion\":0}",
+                        // F08-H02, D-125, FR-014: las de la unidad, con su código.
+                        "\"unidades\":[{\"unidad\":\"G-INV\"");
         contrato.validar(resultado);
     }
 
@@ -319,7 +337,7 @@ class ActividadesContratoTest {
         MvcResult resultado = actividades("SIN-CREAR", null, "DISTRIBUTIVO:LECTURA");
 
         assertThat(resultado.getResponse().getContentAsString())
-                .isEqualTo("{\"creado\":false,\"carreras\":[]}");
+                .isEqualTo("{\"creado\":false,\"carreras\":[],\"unidades\":[]}");
         contrato.validar(resultado);
     }
 
@@ -414,6 +432,9 @@ class ActividadesContratoTest {
                 case "PROYECTO" -> throw new ProyectoNoValido();
                 case "CARGO" -> throw new CargoNoVigente();
                 case "EXCEDIDAS" -> throw new HorasExcedidas(new BigDecimal("2.5"));
+                case "TOPE-PROYECTO" ->
+                        throw new ec.mdd.generacion.dominio.HorasDelProyectoExcedidas(
+                                new BigDecimal("10"), new BigDecimal("8"));
                 case "MALAS-HORAS" -> throw new HorasNoValidas();
                 case "SIN-ACTIVIDAD" -> throw new ActividadNoEncontrada();
                 case "FALLA" -> throw new ProcesoConError("motivo-interno");
@@ -526,8 +547,40 @@ class ActividadesContratoTest {
                                                         BigDecimal.ZERO,
                                                         BigDecimal.ZERO))));
                 ActividadesDeCarrera agro = new ActividadesDeCarrera("AGRO", List.of());
+                if (carrera.isPresent()) {
+                    return new ActividadesDelPeriodo(true, List.of(tds));
+                }
+                // F08-H02, D-125: las de la unidad, aparte de las carreras.
+                ActividadNoLectiva deLaUnidad =
+                        ActividadNoLectiva.deUnidad(
+                                "G-INV",
+                                "0109990010",
+                                "PEREZ LUIS",
+                                "141-a",
+                                "Investigar",
+                                Componente.INVESTIGACION,
+                                "INV-2025-01",
+                                "Monitoreo",
+                                new BigDecimal("2"),
+                                Instant.parse("2026-12-03T15:00:00Z"),
+                                "gestion.demo");
                 return new ActividadesDelPeriodo(
-                        true, carrera.isPresent() ? List.of(tds) : List.of(agro, tds));
+                        true,
+                        List.of(agro, tds),
+                        List.of(
+                                new ec.mdd.generacion.puertos.entrada.ActividadesDeUnidad(
+                                        "G-INV",
+                                        List.of(
+                                                new ActividadesDelDocente(
+                                                        "0109990010",
+                                                        "PEREZ LUIS",
+                                                        List.of(deLaUnidad),
+                                                        new CargaHoraria(
+                                                                new BigDecimal("8"),
+                                                                new BigDecimal("6.25"),
+                                                                BigDecimal.ZERO,
+                                                                new BigDecimal("2"),
+                                                                BigDecimal.ZERO))))));
             };
         }
     }

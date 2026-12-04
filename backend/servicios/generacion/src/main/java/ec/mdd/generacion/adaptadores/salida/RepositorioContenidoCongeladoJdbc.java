@@ -218,7 +218,13 @@ public final class RepositorioContenidoCongeladoJdbc implements RepositorioConte
             fila.put("codigo", una.codigo());
             fila.put("nombre", una.nombre());
             fila.put("componente", una.componente().name());
-            fila.put("carrera", una.carrera());
+            // Una de las dos (D-125): lo congelado antes solo tiene carrera.
+            if (una.carrera() != null) {
+                fila.put("carrera", una.carrera());
+            }
+            if (una.unidad() != null) {
+                fila.put("unidad", una.unidad());
+            }
             if (una.proyecto() != null) {
                 fila.put("proyecto", una.proyecto());
             }
@@ -258,7 +264,8 @@ public final class RepositorioContenidoCongeladoJdbc implements RepositorioConte
                             una.get("codigo").asString(),
                             una.get("nombre").asString(),
                             Componente.valueOf(una.get("componente").asString()),
-                            una.get("carrera").asString(),
+                            texto(una, "carrera"),
+                            texto(una, "unidad"),
                             texto(una, "proyecto"),
                             texto(una, "nombreProyecto"),
                             new BigDecimal(una.get("horas").asString())));

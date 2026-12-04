@@ -11,7 +11,7 @@ import { tieneAlguno, type PermisoRequerido } from '../sesion/permisos';
 // La tabla de contracts/eventos.md, igual que MensajesDeTransicion.ENLACES en Validación OCS.
 const ENLACES: Record<string, string> = {
   BORRADOR_CARRERA: '/oferta',
-  BORRADOR_UNIDADES: '/',
+  BORRADOR_UNIDADES: '/proyectos',
   EN_CONSOLIDACION: '/consolidado',
   EN_REVISION_VRA: '/consolidado',
   CONGELADO_EN_FIRMA: '/firmas-pendientes',

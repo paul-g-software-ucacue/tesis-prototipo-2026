@@ -84,6 +84,57 @@ class ContenidoCongeladoTest {
                 .isEqualTo("AGRO");
     }
 
+    @Test
+    void dadaUnaConfirmacionDeUnidad_cuandoSeCalcula_entoncesQuedaConSuUnidadYSumaEnLaCarga() {
+        // F08-H02, D-125, FR-012.
+        ActividadNoLectiva confirmada =
+                ActividadNoLectiva.deUnidad(
+                        "G-INV",
+                        ANA,
+                        "PEREZ ANA",
+                        "141-a",
+                        "Investigar",
+                        Componente.INVESTIGACION,
+                        "INV-2026-02",
+                        "Eficiencia energética",
+                        new BigDecimal("2"),
+                        Instant.parse("2026-12-03T15:00:00Z"),
+                        "gestion.demo");
+        VersionDistributivo conUnidad =
+                new VersionDistributivo(
+                        VERSION.id(),
+                        1,
+                        EstadoDeVersion.CONGELADA,
+                        VERSION.parciales(),
+                        VERSION.propuestas(),
+                        java.util.stream.Stream.concat(
+                                        VERSION.actividades().stream(),
+                                        java.util.stream.Stream.of(confirmada))
+                                .toList(),
+                        List.of(new PlanificacionDeUnidad("G-INV")));
+
+        ContenidoCongelado contenido =
+                ContenidoCongelado.de(
+                        "2026-I",
+                        conUnidad,
+                        List.of(BD_A, SOC_B),
+                        Map.of("TDS", "Software", "AGRO", "Agronomía"),
+                        Map.of(ANA, activo(ANA)));
+
+        CargaCongelada ana = contenido.cargas().get(1);
+        assertThat(ana.actividades())
+                .filteredOn(una -> "G-INV".equals(una.unidad()))
+                .singleElement()
+                .satisfies(
+                        una -> {
+                            assertThat(una.carrera()).isNull();
+                            assertThat(una.proyecto()).isEqualTo("INV-2026-02");
+                        });
+        assertThat(ana.horas().investigacion()).isEqualByComparingTo("5");
+        assertThat(contenido.hash())
+                .isEqualTo(ContenidoDelParcial.hashDeLaVersion("2026-I", conUnidad));
+    }
+
     private static DocenteActivo activo(String docente) {
         return new DocenteActivo(
                 TipoDeIdentificacion.PASAPORTE,

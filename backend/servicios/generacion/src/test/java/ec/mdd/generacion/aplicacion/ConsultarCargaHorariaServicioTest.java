@@ -152,6 +152,42 @@ class ConsultarCargaHorariaServicioTest {
                 .isInstanceOf(PeriodoSinAbrir.class);
     }
 
+    @Test
+    void dadaUnaConfirmacionDeLaUnidad_cuandoSeConsulta_entoncesSumaEnLosTotales() {
+        // F08-H02, D-125, FR-012: lo confirmado por la unidad es carga del docente.
+        when(distributivos.vigenteDe(PERIODO))
+                .thenReturn(
+                        Optional.of(
+                                new VersionDistributivo(
+                                        UUID.randomUUID(),
+                                        1,
+                                        EstadoDeVersion.EDITABLE,
+                                        List.of(ParcialCarrera.nuevo("TDS")),
+                                        List.of(propuesta()),
+                                        List.of(
+                                                actividad(),
+                                                ActividadNoLectiva.deUnidad(
+                                                        "G-INV",
+                                                        DOCENTE,
+                                                        "PEREZ LUIS",
+                                                        "141-a",
+                                                        "Investigar",
+                                                        Componente.INVESTIGACION,
+                                                        "INV-2026-02",
+                                                        "Eficiencia energética",
+                                                        new BigDecimal("3"),
+                                                        Instant.parse("2026-12-03T15:00:00Z"),
+                                                        "gestion.demo")),
+                                        List.of(
+                                                new ec.mdd.generacion.dominio.PlanificacionDeUnidad(
+                                                        "G-INV")))));
+
+        CargaDelDocente carga = servicio.carga(PERIODO, DOCENTE);
+
+        assertThat(carga.carga().investigacion()).isEqualByComparingTo("3");
+        assertThat(carga.carga().asignadas()).isEqualByComparingTo("15");
+    }
+
     private void con(ParcialCarrera[] parciales) {
         when(distributivos.vigenteDe(PERIODO))
                 .thenReturn(

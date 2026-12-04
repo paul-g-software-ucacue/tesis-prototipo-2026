@@ -1,6 +1,7 @@
 package ec.mdd.generacion.adaptadores.entrada;
 
 import ec.mdd.generacion.dominio.CargoNoVigente;
+import ec.mdd.generacion.dominio.HorasDelProyectoExcedidas;
 import ec.mdd.generacion.dominio.InformeDemasiadoGrande;
 import ec.mdd.generacion.dominio.InformeNoEsPdf;
 import ec.mdd.generacion.dominio.ParcialNoEditable;
@@ -14,6 +15,7 @@ import ec.mdd.generacion.puertos.entrada.DistributivoNoEncontrado;
 import ec.mdd.generacion.puertos.entrada.DistributivoRepetido;
 import ec.mdd.generacion.puertos.entrada.DocenteNoActivo;
 import ec.mdd.generacion.puertos.entrada.DocenteNoEncontrado;
+import ec.mdd.generacion.puertos.entrada.FueraDeLaEtapaDeUnidades;
 import ec.mdd.generacion.puertos.entrada.HorasExcedidas;
 import ec.mdd.generacion.puertos.entrada.InconsistenciaNoEncontrada;
 import ec.mdd.generacion.puertos.entrada.InconsistenciaNoJustificable;
@@ -182,6 +184,31 @@ class ErroresGeneracion implements CatalogoDeErrores {
                                                 "Le quedan "
                                                         + formato(error.horasQueQuedan())
                                                         + " h de clase."))),
+                // F08-H02, D-125: las horas de una unidad, solo en su etapa y hasta las aprobadas.
+                EntradaCatalogo.conDetalles(
+                        FueraDeLaEtapaDeUnidades.class,
+                        new DefinicionDeCodigo(
+                                "GENERACION_FUERA_DE_LA_ETAPA_DE_UNIDADES",
+                                409,
+                                "Fuera de la planificación de la unidad",
+                                "Las horas de los proyectos se confirman solo en la planificación"
+                                        + " de investigación y vinculación. El distributivo está en"
+                                        + " otra etapa."),
+                        error -> List.of(new DetalleRespuesta("etapa", error.etapa()))),
+                EntradaCatalogo.conDetalles(
+                        HorasDelProyectoExcedidas.class,
+                        new DefinicionDeCodigo(
+                                "GENERACION_HORAS_DEL_PROYECTO_EXCEDIDAS",
+                                409,
+                                "Más horas que las aprobadas",
+                                "Esas horas pasan las aprobadas para el participante en el"
+                                        + " proyecto. Revisa las aprobadas y las ya asignadas."),
+                        error ->
+                                List.of(
+                                        new DetalleRespuesta(
+                                                "aprobadas", formato(error.aprobadas()) + " h."),
+                                        new DetalleRespuesta(
+                                                "asignadas", formato(error.asignadas()) + " h."))),
                 EntradaCatalogo.de(
                         SinConsolidar.class,
                         "GENERACION_SIN_CONSOLIDAR",

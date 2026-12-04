@@ -50,4 +50,29 @@ class EtapaDelConsolidadoServicioTest {
 
         assertThat(servicio.admiteCambios(PERIODO, CREADO)).isTrue();
     }
+
+    @ParameterizedTest
+    @EnumSource(TipoDeEtapa.class)
+    void dadoElProcesoEnCadaEtapa_cuandoSePideLaEtapa_entoncesEsLaSuya(TipoDeEtapa etapa) {
+        // F08-H02 (D-125): Generación confirma horas de una unidad solo en BORRADOR_UNIDADES.
+        when(procesos.estadoCompartido(PERIODO))
+                .thenReturn(Optional.of(new EstadoCompartido(etapa, CREADO)));
+
+        assertThat(servicio.etapa(PERIODO, CREADO)).isEqualTo(etapa.name());
+    }
+
+    @Test
+    void
+            dadoUnPeriodoSinProcesoODeOtroDistributivo_cuandoSePideLaEtapa_entoncesEsLaDeLasCarreras() {
+        when(procesos.estadoCompartido(PERIODO)).thenReturn(Optional.empty());
+        assertThat(servicio.etapa(PERIODO, CREADO)).isEqualTo("BORRADOR_CARRERA");
+
+        when(procesos.estadoCompartido(PERIODO))
+                .thenReturn(
+                        Optional.of(
+                                new EstadoCompartido(
+                                        TipoDeEtapa.BORRADOR_UNIDADES,
+                                        Instant.parse("2026-10-01T15:00:00Z"))));
+        assertThat(servicio.etapa(PERIODO, CREADO)).isEqualTo("BORRADOR_CARRERA");
+    }
 }

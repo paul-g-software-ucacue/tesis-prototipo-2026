@@ -5,6 +5,8 @@
 // Desde F08-H01 la ve también el Gestor de investigación o de vinculación, en solo lectura y con
 // solo los proyectos de su unidad, que filtra el servidor (D-124). Cada fila despliega su detalle,
 // con los participantes y sus horas, y la lista se filtra por asignables o no asignables.
+// Desde F08-H02 (D-125), el Gestor confirma, corrige y quita en el detalle las horas de los
+// participantes, en la planificación de su unidad, mientras el distributivo está en ella.
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
@@ -22,18 +24,22 @@ import { AvisoDeError } from '../../errores/AvisoDeError';
 import { traducirError } from '../../errores/traducir';
 import { useTitulo } from '../../navegacion/useTitulo';
 import { EstadoDelFlujoDelPeriodo } from '../comun/EstadoDelFlujo';
-import { ESCRITURA_DE_LOS_DOCENTES } from '../../sesion/funcionalidades';
+import { CONFIRMACION_DE_HORAS, ESCRITURA_DE_LOS_DOCENTES } from '../../sesion/funcionalidades';
 import { tieneAlguno } from '../../sesion/permisos';
 import { useSesionActual } from '../../sesion/useSesionActual';
 import { SELECCION } from '../comun/formulario';
 import { useDocentes, useReferenciasDeDocentes } from '../docentes/consultas';
 import {
+  CLAVE_PLANIFICACIONES,
   CLAVE_PROYECTOS,
+  quitarHoras,
+  usePlanificacionDeUnidad,
   useProyectos,
   type PeriodoDeReferencia,
   type Proyecto,
 } from './consultas';
-import { DetalleDelProyecto } from './DetalleDelProyecto';
+import { DetalleDelProyecto, type AccionesDeConfirmacion } from './DetalleDelProyecto';
+import { DialogoDeConfirmacion, type Corregida } from './DialogoDeConfirmacion';
 import { DialogoProyecto } from './DialogoProyecto';
 import {
   NOMBRE_DEL_ESTADO_DEL_PROYECTO,
@@ -46,6 +52,38 @@ import {
 /** Lo que está abierto: el diálogo de registrar o el de un proyecto. */
 type Abierto = { que: 'registrar' } | { que: 'corregir'; proyecto: Proyecto } | null;
 
+/** La confirmación que se está escribiendo (F08-H02). */
+interface EnConfirmacion {
+  proyecto: Proyecto;
+  docente: string;
+  nombre: string;
+  quedan: number;
+  corregida?: Corregida;
+}
+
+/** El detalle con la planificación de la unidad del proyecto, para quien confirma (D-125). */
+function DetalleConPlanificacion({
+  proyecto,
+  periodo,
+  acciones,
+}: {
+  proyecto: Proyecto;
+  periodo: string;
+  acciones: AccionesDeConfirmacion;
+}) {
+  const planificacion = usePlanificacionDeUnidad(periodo, proyecto.unidad);
+  return (
+    <>
+      {planificacion.error && <AvisoDeError mensaje={traducirError(planificacion.error)} />}
+      <DetalleDelProyecto
+        proyecto={proyecto}
+        planificacion={planificacion.data}
+        acciones={acciones}
+      />
+    </>
+  );
+}
+
 /** Qué proyectos se muestran según su condición en el periodo (FR-010). */
 type Filtro = 'TODOS' | 'ASIGNABLES' | 'NO_ASIGNABLES';
 
@@ -57,6 +95,10 @@ function pasa(proyecto: Proyecto, filtro: Filtro) {
     return proyecto.asignable === false;
   }
   return true;
+}
+
+function proyectoUnidad(en: EnConfirmacion) {
+  return en.proyecto.unidad ?? '';
 }
 
 /** El periodo que empieza más tarde: el que se elige al abrir la pantalla. */
@@ -80,6 +122,10 @@ export function Proyectos() {
   useTitulo('Proyectos');
   const sesion = useSesionActual();
   const escritura = tieneAlguno(sesion.data?.permisos, ESCRITURA_DE_LOS_DOCENTES);
+  const confirma = tieneAlguno(sesion.data?.permisos, CONFIRMACION_DE_HORAS);
+  const [enConfirmacion, setEnConfirmacion] = useState<EnConfirmacion | null>(null);
+  const [anuncio, setAnuncio] = useState('');
+  const [falloAlQuitar, setFalloAlQuitar] = useState<unknown>(null);
   const consultas = useQueryClient();
   const referencias = useReferenciasDeDocentes();
   // La lista de docentes solo la usa el diálogo de registrar y corregir (F08-H01).
@@ -111,12 +157,67 @@ export function Proyectos() {
     setAbierto(null);
   };
 
+  const acciones = (proyecto: Proyecto): AccionesDeConfirmacion => ({
+    confirmar: (participante, quedan) =>
+      setEnConfirmacion({
+        proyecto,
+        docente: participante.docente,
+        nombre: participante.nombre ?? participante.docente,
+        quedan,
+      }),
+    corregir: (participante, confirmacion, quedan) =>
+      setEnConfirmacion({
+        proyecto,
+        docente: participante.docente,
+        nombre: participante.nombre ?? participante.docente,
+        quedan,
+        corregida: {
+          actividad: confirmacion.actividad,
+          nombreActividad: confirmacion.nombreActividad,
+          horas: confirmacion.horas,
+        },
+      }),
+    quitar: (participante, confirmacion) => {
+      setAnuncio('');
+      setFalloAlQuitar(null);
+      void (async () => {
+        try {
+          await quitarHoras(
+            {
+              periodo,
+              unidad: proyecto.unidad ?? '',
+              docente: participante.docente,
+              actividad: confirmacion.actividad,
+            },
+            proyecto.codigo,
+          );
+          await consultas.invalidateQueries({ queryKey: CLAVE_PLANIFICACIONES });
+          setAnuncio(`Horas quitadas a ${participante.nombre ?? participante.docente}.`);
+        } catch (fallo) {
+          setFalloAlQuitar(fallo);
+        }
+      })();
+    },
+  });
+
+  const confirmadas = async () => {
+    const nombre = enConfirmacion?.nombre ?? '';
+    await consultas.invalidateQueries({ queryKey: CLAVE_PLANIFICACIONES });
+    setEnConfirmacion(null);
+    setAnuncio(`Horas guardadas para ${nombre}.`);
+  };
+
   return (
     <>
       <Typography component="h1" variant="h4" gutterBottom>
         Proyectos
       </Typography>
       {lista.error && <AvisoDeError mensaje={traducirError(lista.error)} />}
+      {falloAlQuitar !== null && <AvisoDeError mensaje={traducirError(falloAlQuitar)} />}
+      {/* El resultado de confirmar o quitar, anunciado (F08-H02). */}
+      <Typography component="p" role="status" sx={{ minHeight: anuncio ? undefined : 0 }}>
+        {anuncio}
+      </Typography>
       {referencias.error && <AvisoDeError mensaje={traducirError(referencias.error)} />}
       {!escritura && sesion.data && (
         <Alert severity="info" role="status" sx={{ my: 1 }}>
@@ -230,7 +331,15 @@ export function Proyectos() {
                     {desplegados.has(proyecto.codigo) && (
                       <TableRow id={`detalle-${proyecto.codigo}`}>
                         <TableCell colSpan={columnas}>
-                          <DetalleDelProyecto proyecto={proyecto} />
+                          {confirma && periodo && proyecto.unidad ? (
+                            <DetalleConPlanificacion
+                              proyecto={proyecto}
+                              periodo={periodo}
+                              acciones={acciones(proyecto)}
+                            />
+                          ) : (
+                            <DetalleDelProyecto proyecto={proyecto} />
+                          )}
                         </TableCell>
                       </TableRow>
                     )}
@@ -240,6 +349,19 @@ export function Proyectos() {
             </Table>
           </TableContainer>
         </>
+      )}
+      {enConfirmacion && proyectoUnidad(enConfirmacion) && (
+        <DialogoDeConfirmacion
+          periodo={periodo}
+          unidad={proyectoUnidad(enConfirmacion)}
+          proyecto={enConfirmacion.proyecto}
+          docente={enConfirmacion.docente}
+          nombre={enConfirmacion.nombre}
+          quedan={enConfirmacion.quedan}
+          corregida={enConfirmacion.corregida}
+          alCerrar={() => setEnConfirmacion(null)}
+          alGuardar={confirmadas}
+        />
       )}
       {abierto && (
         <DialogoProyecto

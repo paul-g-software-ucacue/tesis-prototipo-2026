@@ -76,7 +76,7 @@ public final class HorasDelPeriodo {
 
     private static void sumarActividad(
             Map<String, HorasDelDocente> horas, ActividadNoLectiva actividad, String carrera) {
-        sumar(horas, actividad.docente(), actividad.horas(), !actividad.carrera().equals(carrera));
+        sumar(horas, actividad.docente(), actividad.horas(), !carrera.equals(actividad.carrera()));
     }
 
     private static void sumar(

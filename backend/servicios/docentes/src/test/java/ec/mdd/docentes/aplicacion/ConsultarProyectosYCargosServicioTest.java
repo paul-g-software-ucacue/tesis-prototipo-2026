@@ -25,6 +25,7 @@ import ec.mdd.docentes.puertos.entrada.ConsultarProyectos;
 import ec.mdd.docentes.puertos.entrada.DocenteNoEncontrado;
 import ec.mdd.docentes.puertos.entrada.ProyectoConsultado;
 import ec.mdd.docentes.puertos.entrada.ProyectosYCargos;
+import ec.mdd.docentes.puertos.salida.ReferenciasAcademicas;
 import ec.mdd.docentes.puertos.salida.RepositorioDocentes;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -44,8 +45,9 @@ class ConsultarProyectosYCargosServicioTest {
     private final RepositorioDocentes docentes = mock(RepositorioDocentes.class);
     private final ConsultarProyectos proyectos = mock(ConsultarProyectos.class);
     private final ConsultarCargos cargos = mock(ConsultarCargos.class);
+    private final ReferenciasAcademicas referencias = mock(ReferenciasAcademicas.class);
     private final ConsultarProyectosYCargosServicio servicio =
-            new ConsultarProyectosYCargosServicio(docentes, proyectos, cargos);
+            new ConsultarProyectosYCargosServicio(docentes, proyectos, cargos, referencias);
 
     @Test
     void dadoUnDocente_cuandoSeConsulta_entoncesTraeSoloLosProyectosAsignablesDondeParticipa() {
@@ -60,6 +62,18 @@ class ConsultarProyectosYCargosServicioTest {
         ProyectosYCargos delDocente = servicio.delDocente(CEDULA, PERIODO);
 
         assertThat(delDocente.proyectos()).extracting(Proyecto::codigo).containsExactly("INV-1");
+    }
+
+    @Test
+    void dadoUnProyectoDeInvestigacion_cuandoSeConsulta_entoncesTraeLaUnidadDeSuGestion() {
+        // F08-H02, D-125: la unidad del proyecto es la activa de la gestión de su tipo (D-124).
+        conElDocente();
+        when(referencias.referencias())
+                .thenReturn(ec.mdd.docentes.dominio.CargasDePrueba.referencias());
+        when(proyectos.listar(PERIODO, null, null))
+                .thenReturn(List.of(proyecto("INV-1", CEDULA, true)));
+
+        assertThat(servicio.delDocente(CEDULA, PERIODO).unidades()).containsEntry("INV-1", "G-INV");
     }
 
     @Test
@@ -106,6 +120,8 @@ class ConsultarProyectosYCargosServicioTest {
 
     private void conElDocente() {
         when(docentes.buscar(CEDULA)).thenReturn(Optional.of(DocentesDePrueba.docente()));
+        when(referencias.referencias())
+                .thenReturn(ec.mdd.docentes.dominio.CargasDePrueba.referencias());
     }
 
     private static ProyectoConsultado proyecto(String codigo, String docente, boolean asignable) {

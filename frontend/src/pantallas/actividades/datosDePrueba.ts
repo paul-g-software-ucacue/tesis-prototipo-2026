@@ -8,6 +8,7 @@ export const CARRERA = '550613A01-P-0301';
 
 export const ACTIVIDADES: ActividadesDelPeriodo = {
   creado: true,
+  unidades: [],
   carreras: [
     {
       carrera: CARRERA,
@@ -54,9 +55,14 @@ export const CARGA: CargaHoraria = {
 export const SIN_ACTIVIDADES: ActividadesDelPeriodo = {
   creado: true,
   carreras: [{ carrera: CARRERA, docentes: [] }],
+  unidades: [],
 };
 
-export const SIN_DISTRIBUTIVO: ActividadesDelPeriodo = { creado: false, carreras: [] };
+export const SIN_DISTRIBUTIVO: ActividadesDelPeriodo = {
+  creado: false,
+  carreras: [],
+  unidades: [],
+};
 
 export const POSIBLES: ActividadesPosibles = {
   docente: '0109990010',

@@ -302,6 +302,17 @@ enviar_parcial() {  # enviar_parcial <carrera>, con el token de $token
     pedir POST "$GATEWAY/api/validacionocs/periodos/$PERIODO/parciales/$1/envio" "Bearer $token"
 }
 
+# F08-H02, D-125: el último parcial deja BORRADOR_UNIDADES; gestion.demo la avanza a EN_CONSOLIDACION.
+# Usa el cuerpo de la última respuesta, la del envío del último parcial.
+avanzar_la_unidad() {
+    [[ $(jq -r '.etapa' <<<"$cuerpo") == BORRADOR_UNIDADES ]] \
+        || { echo "       el último parcial no dejó BORRADOR_UNIDADES" >&2; return 1; }
+    iniciar gestion.demo
+    pedir POST "$GATEWAY/api/validacionocs/periodos/$PERIODO/avance" "Bearer $token"
+    [[ $estado == 200 && $(jq -r '.etapa' <<<"$cuerpo") == EN_CONSOLIDACION ]] \
+        || { echo "       gestion.demo avanza: $estado" >&2; return 1; }
+}
+
 # devolver <cuerpo json>, con el token de $token.
 devolver() {
     pedir POST "$DEVOLUCION" "Bearer $token" "$1"
@@ -345,6 +356,7 @@ preparado() {
         enviar_parcial "$una_carrera"
         [[ $estado == 200 ]] || { echo "       $una_carrera: $estado" >&2; return 1; }
     done
+    avanzar_la_unidad || return 1
     iniciar "$RESPONSABLE"
     pedir GET "$FLUJO" "Bearer $token"
     [[ $estado == 200 && $(jq -r '.etapa' <<<"$cuerpo") == EN_CONSOLIDACION ]] || return 1
@@ -431,14 +443,16 @@ corregir() {
     es_codigo 409 GENERACION_PARCIAL_NO_EDITABLE || { echo "       proponer en la no devuelta: $estado" >&2; return 1; }
 }
 
-# --- 8. Reenvían las dos: BORRADOR_CARRERA tras la primera, EN_CONSOLIDACION tras la segunda ---
+# --- 8. Reenvían las dos: BORRADOR_CARRERA tras la primera; tras la segunda, BORRADOR_UNIDADES,
+# que gestion.demo avanza a EN_CONSOLIDACION (F08-H02, D-125) ---
 reenviar() {
     como_coordinador_de "$devuelta" || return 1
     enviar_parcial "$devuelta"
     [[ $estado == 200 && $(jq -r '.etapa' <<<"$cuerpo") == BORRADOR_CARRERA ]] || return 1
     como_coordinador_de "$segunda" || return 1
     enviar_parcial "$segunda"
-    [[ $estado == 200 && $(jq -r '.etapa' <<<"$cuerpo") == EN_CONSOLIDACION ]] || return 1
+    [[ $estado == 200 ]] || return 1
+    avanzar_la_unidad || return 1
     [[ $(estados_de_parciales) != *DEVUELTO* ]] || return 1
     esperar 15 hay_entradas 1 "servicio = 'validacionocs' and accion = 'ETAPA_AVANZADA'
         and nuevo ->> 'estado' = 'EN_CONSOLIDACION' and momento >= (select max(momento)

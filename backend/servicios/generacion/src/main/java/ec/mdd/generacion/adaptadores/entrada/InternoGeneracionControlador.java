@@ -148,8 +148,9 @@ class InternoGeneracionControlador implements InternoApi {
                                                         una.nombre(),
                                                         Componente.fromValue(
                                                                 una.componente().name()),
-                                                        una.carrera(),
                                                         una.horas())
+                                                .carrera(una.carrera())
+                                                .unidad(una.unidad())
                                                 .proyecto(una.proyecto())
                                                 .nombreProyecto(una.nombreProyecto()))
                         .toList(),

@@ -26,6 +26,9 @@ import java.util.TreeMap;
  */
 public final class ContenidoDelParcial {
 
+    /** El prefijo de la planificación de una unidad entre los hashes de una versión (D-125). */
+    public static final String CLAVE_DE_UNIDAD = "UNIDAD:";
+
     private static final Comparator<String> NULOS_PRIMERO =
             Comparator.nullsFirst(Comparator.naturalOrder());
 
@@ -57,7 +60,7 @@ public final class ContenidoDelParcial {
                         .toList();
         List<Object> actividades =
                 version.actividades().stream()
-                        .filter(una -> una.carrera().equals(carrera))
+                        .filter(una -> carrera.equals(una.carrera()))
                         .sorted(
                                 Comparator.comparing(ActividadNoLectiva::docente)
                                         .thenComparing(ActividadNoLectiva::actividad)
@@ -74,8 +77,41 @@ public final class ContenidoDelParcial {
     }
 
     /**
-     * El hash de una versión: el de los hashes de cada uno de sus parciales (F20-H01). Es el mismo
-     * que se registra al pasar de etapa, calculado para una versión dada y no solo para la vigente.
+     * El contenido de la planificación de una unidad en una versión (F08-H02, D-125), con la misma
+     * forma canónica que el parcial de una carrera: la unidad en lugar de la carrera y sin
+     * propuestas.
+     *
+     * @param periodo el periodo del distributivo
+     * @param unidad la unidad de la planificación
+     * @param version la versión con sus actividades
+     * @return el contenido, con su forma canónica y su hash
+     */
+    public static ContenidoDelParcial deLaUnidad(
+            String periodo, String unidad, VersionDistributivo version) {
+        Objects.requireNonNull(periodo, "periodo");
+        Objects.requireNonNull(unidad, "unidad");
+        List<Object> actividades =
+                version.actividades().stream()
+                        .filter(una -> unidad.equals(una.unidad()))
+                        .sorted(
+                                Comparator.comparing(ActividadNoLectiva::docente)
+                                        .thenComparing(ActividadNoLectiva::actividad)
+                                        .thenComparing(ActividadNoLectiva::proyecto, NULOS_PRIMERO))
+                        .<Object>map(ContenidoDelParcial::actividad)
+                        .toList();
+        Map<String, Object> contenido = new TreeMap<>();
+        contenido.put("periodo", periodo);
+        contenido.put("unidad", unidad);
+        contenido.put("version", version.numero());
+        contenido.put("actividades", actividades);
+        return new ContenidoDelParcial(json(contenido));
+    }
+
+    /**
+     * El hash de una versión: el de los hashes de cada uno de sus parciales (F20-H01) y, si las
+     * tiene, de sus planificaciones de unidad con la clave {@code UNIDAD:<código>} (D-125). Es el
+     * mismo que se registra al pasar de etapa, calculado para una versión dada y no solo para la
+     * vigente.
      *
      * @param periodo el periodo del distributivo
      * @param version la versión con sus parciales, propuestas y actividades
@@ -89,6 +125,13 @@ public final class ContenidoDelParcial {
                                 hashes.put(
                                         parcial.carrera(),
                                         de(periodo, parcial.carrera(), version).hash()));
+        // D-125: solo si existen, para que las versiones sin planificaciones conserven su hash.
+        version.planificaciones()
+                .forEach(
+                        una ->
+                                hashes.put(
+                                        CLAVE_DE_UNIDAD + una.unidad(),
+                                        deLaUnidad(periodo, una.unidad(), version).hash()));
         return hashDelDistributivo(periodo, version.numero(), hashes);
     }
 

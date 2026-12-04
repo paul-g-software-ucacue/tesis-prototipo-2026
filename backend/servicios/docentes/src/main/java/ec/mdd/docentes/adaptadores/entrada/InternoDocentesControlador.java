@@ -107,7 +107,14 @@ class InternoDocentesControlador implements InternoApi {
             return ResponseEntity.ok(
                     new ProyectosYCargosDelDocente(
                             delDocente.proyectos().stream()
-                                    .map(InternoDocentesControlador::respuesta)
+                                    .map(
+                                            uno ->
+                                                    respuesta(
+                                                            uno,
+                                                            identificacion,
+                                                            delDocente
+                                                                    .unidades()
+                                                                    .get(uno.codigo())))
                                     .toList(),
                             delDocente.cargos().stream()
                                     .map(cargo -> TipoDeCargo.fromValue(cargo.name()))
@@ -117,11 +124,19 @@ class InternoDocentesControlador implements InternoApi {
         }
     }
 
-    private static ProyectoDelDocente respuesta(Proyecto proyecto) {
+    // F08-H02, D-125: las horas del docente como participante y la unidad del proyecto.
+    private static ProyectoDelDocente respuesta(
+            Proyecto proyecto, String identificacion, String unidad) {
         return new ProyectoDelDocente(
-                proyecto.codigo(),
-                proyecto.nombre(),
-                TipoDeProyecto.fromValue(proyecto.tipo().name()));
+                        proyecto.codigo(),
+                        proyecto.nombre(),
+                        TipoDeProyecto.fromValue(proyecto.tipo().name()),
+                        proyecto.participantes().stream()
+                                .filter(uno -> uno.docente().equals(identificacion))
+                                .map(ec.mdd.docentes.dominio.Participante::horas)
+                                .findFirst()
+                                .orElseThrow())
+                .unidad(unidad);
     }
 
     private static DocenteActivo respuesta(Docente docente) {

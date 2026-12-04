@@ -10,6 +10,7 @@ import ec.mdd.generacion.dominio.Componente;
 import ec.mdd.generacion.dominio.EstadoDelParcial;
 import ec.mdd.generacion.dominio.Justificacion;
 import ec.mdd.generacion.dominio.ParcialCarrera;
+import ec.mdd.generacion.dominio.PlanificacionDeUnidad;
 import ec.mdd.generacion.dominio.Propuesta;
 import ec.mdd.generacion.dominio.TipoDeJustificacion;
 import ec.mdd.generacion.dominio.VersionDistributivo;
@@ -325,6 +326,107 @@ class RepositorioDistributivosIntegrationTest {
                                 .query(Long.class)
                                 .single())
                 .isEqualTo(1L);
+    }
+
+    @Test
+    void dadaUnaPlanificacionDeUnidad_cuandoSeGuardaUnaConfirmacion_entoncesSeLeeConSuUnidad() {
+        // F08-H02, D-125: la planificación y la actividad cuyo dueño es la unidad.
+        String periodo = periodo();
+        VersionDistributivo version = crear(periodo, "TDS");
+        repositorio.agregarPlanificacion(version.id(), new PlanificacionDeUnidad("G-INV"));
+        repositorio.agregarPlanificacion(version.id(), new PlanificacionDeUnidad("G-INV"));
+
+        repositorio.guardarActividad(version.id(), deUnidad("4"));
+        repositorio.guardarActividad(version.id(), deUnidad("6"));
+
+        VersionDistributivo leida = repositorio.vigenteDe(periodo).orElseThrow();
+        assertThat(leida.planificaciones()).containsExactly(new PlanificacionDeUnidad("G-INV"));
+        assertThat(leida.actividades())
+                .singleElement()
+                .satisfies(
+                        una -> {
+                            assertThat(una.unidad()).isEqualTo("G-INV");
+                            assertThat(una.carrera()).isNull();
+                            assertThat(una.horas()).isEqualByComparingTo("6");
+                        });
+    }
+
+    @Test
+    void dadaLaMismaLlaveEnUnaCarreraYEnUnaUnidad_cuandoSeGuardan_entoncesConviven() {
+        String periodo = periodo();
+        VersionDistributivo version = crear(periodo, "TDS");
+        repositorio.agregarPlanificacion(version.id(), new PlanificacionDeUnidad("G-INV"));
+
+        repositorio.guardarActividad(version.id(), actividad("141-a", "INV-2025-01", "4"));
+        repositorio.guardarActividad(version.id(), deUnidad("3"));
+
+        assertThat(repositorio.vigenteDe(periodo).orElseThrow().actividades()).hasSize(2);
+        assertThat(
+                        repositorio.quitarActividadDeUnidad(
+                                version.id(), "G-INV", DOCENTE, "141-a", "INV-2025-01"))
+                .isTrue();
+        assertThat(repositorio.vigenteDe(periodo).orElseThrow().actividades())
+                .singleElement()
+                .satisfies(una -> assertThat(una.carrera()).isEqualTo("TDS"));
+    }
+
+    @Test
+    void
+            dadaUnaActividadSinDuenoODeUnidadSinPlanificacion_cuandoSeInserta_entoncesLaBaseLaRechaza() {
+        String periodo = periodo();
+        VersionDistributivo version = crear(periodo, "TDS");
+
+        assertThatThrownBy(() -> repositorio.guardarActividad(version.id(), deUnidad("3")))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(
+                        () ->
+                                jdbc.sql(
+                                                "INSERT INTO generacion.actividad_no_lectiva (id,"
+                                                        + " version_id, docente, nombre_docente,"
+                                                        + " actividad, nombre_actividad, componente,"
+                                                        + " horas, asignada_en, asignada_por)"
+                                                        + " VALUES (gen_random_uuid(), :version,"
+                                                        + " 'X', 'X', '140-b', 'X', 'GESTION', 1,"
+                                                        + " now(), 'x')")
+                                        .param("version", version.id())
+                                        .update())
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void dadaUnaPlanificacion_cuandoSeCreaLaVersionNueva_entoncesSeCopiaConSusActividades() {
+        String periodo = periodo();
+        VersionDistributivo version = crear(periodo, "TDS");
+        repositorio.agregarPlanificacion(version.id(), new PlanificacionDeUnidad("G-INV"));
+        repositorio.guardarActividad(version.id(), deUnidad("3"));
+
+        repositorio.crearVersionNueva(
+                version.id(),
+                ec.mdd.generacion.puertos.entrada.MotivoDeVersion.RECHAZO_EN_FIRMA,
+                QUIEN,
+                MOMENTO);
+
+        VersionDistributivo nueva = repositorio.vigenteDe(periodo).orElseThrow();
+        assertThat(nueva.numero()).isEqualTo(2);
+        assertThat(nueva.planificaciones()).containsExactly(new PlanificacionDeUnidad("G-INV"));
+        assertThat(nueva.actividades())
+                .singleElement()
+                .satisfies(una -> assertThat(una.unidad()).isEqualTo("G-INV"));
+    }
+
+    private static ActividadNoLectiva deUnidad(String horas) {
+        return ActividadNoLectiva.deUnidad(
+                "G-INV",
+                DOCENTE,
+                "PEREZ LUIS",
+                "141-a",
+                "Una actividad",
+                Componente.INVESTIGACION,
+                "INV-2025-01",
+                "Un proyecto",
+                new BigDecimal(horas),
+                MOMENTO,
+                "gestion.demo");
     }
 
     private static ActividadNoLectiva actividad(String codigo, String proyecto, String horas) {

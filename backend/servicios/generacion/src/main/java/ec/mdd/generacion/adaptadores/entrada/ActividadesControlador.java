@@ -6,6 +6,7 @@ import ec.mdd.generacion.adaptadores.entrada.api.ActividadNueva;
 import ec.mdd.generacion.adaptadores.entrada.api.ActividadPosible;
 import ec.mdd.generacion.adaptadores.entrada.api.ActividadesApi;
 import ec.mdd.generacion.adaptadores.entrada.api.ActividadesDeCarrera;
+import ec.mdd.generacion.adaptadores.entrada.api.ActividadesDeUnidad;
 import ec.mdd.generacion.adaptadores.entrada.api.ActividadesDelDocente;
 import ec.mdd.generacion.adaptadores.entrada.api.ActividadesDelPeriodo;
 import ec.mdd.generacion.adaptadores.entrada.api.ActividadesPosibles;
@@ -40,6 +41,8 @@ class ActividadesControlador implements ActividadesApi {
             "hasAnyAuthority('PERMISO_OFERTA:LECTURA', 'PERMISO_DISTRIBUTIVO:LECTURA',"
                     + " 'PERMISO_CATALOGOS:LECTURA')";
     private static final String ESCRIBIR = "hasAuthority('PERMISO_OFERTA:ESCRITURA')";
+    private static final String ESCRIBIR_O_CONFIRMAR =
+            "hasAnyAuthority('PERMISO_OFERTA:ESCRITURA', 'PERMISO_PROYECTOS:ESCRITURA')";
     private static final String OTRA_CARRERA = "El parcial es de otra carrera";
 
     private final AsignarActividad asignar;
@@ -65,11 +68,23 @@ class ActividadesControlador implements ActividadesApi {
                         delPeriodo.creado(),
                         delPeriodo.carreras().stream()
                                 .map(ActividadesControlador::carrera)
+                                .toList(),
+                        delPeriodo.unidades().stream()
+                                .map(
+                                        una ->
+                                                new ActividadesDeUnidad(
+                                                        una.unidad(),
+                                                        una.docentes().stream()
+                                                                .map(
+                                                                        ActividadesControlador
+                                                                                ::docente)
+                                                                .toList()))
                                 .toList()));
     }
 
+    // F08-H02, D-125: el Gestor también pide lo que puede confirmar para un participante.
     @Override
-    @PreAuthorize(ESCRIBIR)
+    @PreAuthorize(ESCRIBIR_O_CONFIRMAR)
     public ResponseEntity<ActividadesPosibles> consultarActividadesPosibles(
             String periodo, String docente) {
         return ResponseEntity.ok(
@@ -174,7 +189,10 @@ class ActividadesControlador implements ActividadesApi {
                                 .map(
                                         proyecto ->
                                                 new ProyectoPosible(
-                                                        proyecto.codigo(), proyecto.nombre()))
+                                                                proyecto.codigo(),
+                                                                proyecto.nombre())
+                                                        .horasAprobadas(proyecto.horasAprobadas())
+                                                        .unidad(proyecto.unidad()))
                                 .toList());
         posible.setMotivo(una.motivo().orElse(null));
         return posible;

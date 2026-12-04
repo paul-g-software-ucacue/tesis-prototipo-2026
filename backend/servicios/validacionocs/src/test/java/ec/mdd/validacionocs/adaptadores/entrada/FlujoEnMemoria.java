@@ -1,7 +1,7 @@
 package ec.mdd.validacionocs.adaptadores.entrada;
 
 import ec.mdd.validacionocs.adaptadores.salida.LectorYaml;
-import ec.mdd.validacionocs.adaptadores.salida.PlantillaEnRecursos;
+import ec.mdd.validacionocs.adaptadores.salida.PlantillaSinUnidades;
 import ec.mdd.validacionocs.aplicacion.EtapasAlCrearse;
 import ec.mdd.validacionocs.aplicacion.FlujoDelDistributivoServicio;
 import ec.mdd.validacionocs.dominio.CargaGuardada;
@@ -223,7 +223,8 @@ final class FlujoEnMemoria {
         return new FlujoDelDistributivoServicio(
                 distributivo(),
                 repositorio(),
-                new EtapasAlCrearse(configuraciones(), new LectorYaml(), new PlantillaEnRecursos()),
+                new EtapasAlCrearse(
+                        configuraciones(), new LectorYaml(), new PlantillaSinUnidades()),
                 datos(),
                 cambio -> {},
                 new Transaccion() {
@@ -364,11 +365,11 @@ final class FlujoEnMemoria {
 
     private RepositorioConfiguracion configuraciones() {
         String conUnidades =
-                new PlantillaEnRecursos()
+                new PlantillaSinUnidades()
                         .texto()
                         .replaceFirst("(BORRADOR_UNIDADES:\\s*\\n\\s*activa:) false", "$1 true");
         String sinDevolverEnConsolidacion =
-                new PlantillaEnRecursos()
+                new PlantillaSinUnidades()
                         .texto()
                         .replaceFirst(
                                 "(EN_CONSOLIDACION:(?:\\s*\\n\\s*\\w+:.*){4}\\s*\\n\\s*admite_devolucion:)"

@@ -51,7 +51,7 @@ F16-H01 (#67). Viaja en el sobre común `EventoEntreProcesos` (`contratos/comun/
 | Etapa de llegada | Enlace |
 |---|---|
 | BORRADOR_CARRERA | `/oferta` |
-| BORRADOR_UNIDADES | `/` (el Gestor de unidad no tiene una pantalla del distributivo) |
+| BORRADOR_UNIDADES | `/proyectos`, donde el Gestor confirma las horas de su unidad (F08-H02, D-125; antes, `/`) |
 | EN_CONSOLIDACION, EN_REVISION_VRA, REMITIDO_ZONAL | `/consolidado` |
 | CONGELADO_EN_FIRMA | `/firmas-pendientes` |
 | EN_OCS, APROBADO | `/resolucion-ocs` |
