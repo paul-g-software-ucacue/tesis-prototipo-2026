@@ -102,7 +102,8 @@ class AprobacionIntegrationTest {
                                         new DataSourceTransactionManager(dataSource))),
                         Clock.fixed(AHORA, ZoneOffset.UTC),
                         aviso -> {},
-                        (sinUso, nuevas) -> {});
+                        (sinUso, nuevas) -> {},
+                        envio -> {});
     }
 
     @AfterAll

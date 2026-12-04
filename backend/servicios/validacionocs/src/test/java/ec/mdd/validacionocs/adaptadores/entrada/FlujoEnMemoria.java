@@ -235,7 +235,8 @@ final class FlujoEnMemoria {
                 },
                 Clock.fixed(AHORA, ZoneOffset.UTC),
                 aviso -> {},
-                (sinUso, nuevas) -> {});
+                (sinUso, nuevas) -> {},
+                envio -> {});
     }
 
     private Distributivo distributivo() {
@@ -359,6 +360,11 @@ final class FlujoEnMemoria {
             @Override
             public void guardar(ProcesoAprobacion proceso, List<Transicion> nuevas) {
                 procesos.put(proceso.periodo(), proceso);
+            }
+
+            @Override
+            public Map<String, RepositorioProceso.UltimoEnvio> ultimosEnvios(String periodo) {
+                return EnviosEnMemoria.ultimos(de(periodo));
             }
         };
     }

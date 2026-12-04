@@ -3,7 +3,9 @@ package ec.mdd.firma.adaptadores.salida;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import ec.mdd.firma.dominio.ContenidoDelDocumento;
 import ec.mdd.firma.dominio.ContenidoDelDocumento.Horas;
+import ec.mdd.firma.dominio.ContenidoDelPdfDelParcial;
 import ec.mdd.firma.dominio.Firmante;
+import ec.mdd.firma.dominio.PdfGenerado;
 import ec.mdd.firma.puertos.salida.GeneradorDePdf;
 import java.awt.color.ColorSpace;
 import java.awt.color.ICC_Profile;
@@ -70,7 +72,7 @@ public final class GeneradorPdfa implements GeneradorDePdf {
                     "EN_ELABORACION", "En elaboración",
                     "DEVUELTO", "Devuelto");
 
-    private static final Map<String, String> COMPONENTES =
+    static final Map<String, String> COMPONENTES =
             Map.of(
                     "CLASE", "Clase",
                     "OTRAS_DOCENCIA", "Otras actividades de docencia",
@@ -78,7 +80,7 @@ public final class GeneradorPdfa implements GeneradorDePdf {
                     "VINCULACION", "Vinculación",
                     "GESTION", "Gestión");
 
-    private static final String ESTILO =
+    static final String ESTILO =
             """
             @page {
               size: A4;
@@ -120,20 +122,38 @@ public final class GeneradorPdfa implements GeneradorDePdf {
 
     @Override
     public byte[] generar(ContenidoDelDocumento contenido) {
-        ByteArrayOutputStream salida = new ByteArrayOutputStream();
         try {
-            PdfRendererBuilder constructor = new PdfRendererBuilder();
-            constructor.useFastMode();
-            constructor.usePdfAConformance(PdfRendererBuilder.PdfAConformance.PDFA_2_B);
-            constructor.useColorProfile(perfilDeColor);
-            constructor.useFont(() -> new ByteArrayInputStream(fuente), FUENTE);
-            constructor.withHtmlContent(xhtml(contenido), null);
-            constructor.toStream(salida);
-            constructor.run();
-            return conCamposDeFirma(salida.toByteArray(), contenido);
+            return conCamposDeFirma(renderizar(xhtml(contenido)), contenido);
         } catch (IOException error) {
             throw new UncheckedIOException("No se pudo generar el PDF/A", error);
         }
+    }
+
+    // F09-H01: el PDF del parcial, con el mismo camino y sin campos de firma (D-19).
+    @Override
+    public PdfGenerado generarParcial(ContenidoDelPdfDelParcial contenido) {
+        try {
+            byte[] pdf = renderizar(XhtmlDelParcial.de(contenido));
+            try (PDDocument documento = Loader.loadPDF(pdf)) {
+                return new PdfGenerado(pdf, documento.getNumberOfPages());
+            }
+        } catch (IOException error) {
+            throw new UncheckedIOException("No se pudo generar el PDF/A del parcial", error);
+        }
+    }
+
+    // El XHTML a PDF/A-2b, con la fuente incrustada y el perfil sRGB.
+    private byte[] renderizar(String xhtml) throws IOException {
+        ByteArrayOutputStream salida = new ByteArrayOutputStream();
+        PdfRendererBuilder constructor = new PdfRendererBuilder();
+        constructor.useFastMode();
+        constructor.usePdfAConformance(PdfRendererBuilder.PdfAConformance.PDFA_2_B);
+        constructor.useColorProfile(perfilDeColor);
+        constructor.useFont(() -> new ByteArrayInputStream(fuente), FUENTE);
+        constructor.withHtmlContent(xhtml, null);
+        constructor.toStream(salida);
+        constructor.run();
+        return salida.toByteArray();
     }
 
     // Un campo de firma vacío por firmante, sobre su recuadro de la última página. Cada widget
@@ -306,13 +326,13 @@ public final class GeneradorPdfa implements GeneradorDePdf {
         html.append("</div>");
     }
 
-    private static void encabezadoDeHoras(StringBuilder html) {
+    static void encabezadoDeHoras(StringBuilder html) {
         html.append("<th class=\"n\">Clase</th><th class=\"n\">Otras docencia</th>")
                 .append("<th class=\"n\">Investigación</th><th class=\"n\">Vinculación</th>")
                 .append("<th class=\"n\">Gestión</th><th class=\"n\">Total</th>");
     }
 
-    private static void celdasDeHoras(StringBuilder html, Horas horas) {
+    static void celdasDeHoras(StringBuilder html, Horas horas) {
         for (BigDecimal valor :
                 new BigDecimal[] {
                     horas.clase(),
@@ -327,7 +347,7 @@ public final class GeneradorPdfa implements GeneradorDePdf {
     }
 
     // Con coma decimal, como en la pantalla, y sin ceros de más.
-    private static String numero(BigDecimal valor) {
+    static String numero(BigDecimal valor) {
         return valor.stripTrailingZeros().toPlainString().replace('.', ',');
     }
 

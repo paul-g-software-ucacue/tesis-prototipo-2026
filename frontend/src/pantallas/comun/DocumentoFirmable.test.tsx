@@ -157,7 +157,7 @@ describe('DocumentoFirmable', () => {
       json(409, {
         titulo: 'El PDF no se pudo generar',
         descripcion:
-          'El documento firmable no se pudo generar. Corrige lo que dice el detalle y vuelve a intentarlo.',
+          'El PDF no se pudo generar. Corrige lo que dice el detalle y vuelve a intentarlo.',
         codigo: 'FIRMA_GENERACION_FALLIDA',
         detalles: [{ campo: 'motivo', descripcion: 'Falta el nombre del Vicerrector académico.' }],
       }),

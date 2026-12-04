@@ -42,6 +42,9 @@ public interface RegistroDeCambios {
         /** Las firmas de un documento anuladas por orden de Aprobación (F12-H04, D-106). */
         public static final String FIRMAS_ANULADAS = "FIRMAS_ANULADAS";
 
+        /** El PDF de un envío del parcial generado (F09-H01, D-126). */
+        public static final String PDF_DEL_PARCIAL_GENERADO = "PDF_DEL_PARCIAL_GENERADO";
+
         /** Exige todo y copia los mapas. */
         public CambioDeFirma {
             Objects.requireNonNull(momento, "momento");

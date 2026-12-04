@@ -1147,6 +1147,22 @@ components:
           format: date-time
         devolucion:
           $ref: '#/components/schemas/DevolucionDelParcial'
+        ultimoEnvio:
+          $ref: '#/components/schemas/UltimoEnvio'
+    UltimoEnvio:
+      description: >-
+        El último envío del parcial, presente si tiene alguno (F09-H01, D-126). Su id es el del
+        PDF del parcial en Firma.
+      type: object
+      additionalProperties: false
+      required: [id, conPdf]
+      properties:
+        id:
+          type: string
+          format: uuid
+        conPdf:
+          description: Falso en los envíos registrados antes de F09-H01, que no tienen PDF.
+          type: boolean
     DevolucionDelParcial:
       description: La última devolución del parcial; presente mientras está devuelto (F12-H05).
       type: object

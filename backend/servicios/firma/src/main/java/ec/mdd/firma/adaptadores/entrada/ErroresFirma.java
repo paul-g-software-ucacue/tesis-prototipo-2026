@@ -7,6 +7,7 @@ import ec.mdd.firma.dominio.ArchivoVacio;
 import ec.mdd.firma.dominio.EtapaNoAdmiteGeneracion;
 import ec.mdd.firma.dominio.GeneracionFallida;
 import ec.mdd.firma.dominio.ObservacionInvalida;
+import ec.mdd.firma.dominio.ParcialCambiado;
 import ec.mdd.firma.dominio.PasoSinNombre;
 import ec.mdd.firma.dominio.ResultadoDeComprobacion;
 import ec.mdd.plataforma.errores.nucleo.CatalogoDeErrores;
@@ -43,16 +44,25 @@ class ErroresFirma implements CatalogoDeErrores {
                                 "FIRMA_GENERACION_FALLIDA",
                                 409,
                                 "El PDF no se pudo generar",
-                                "El documento firmable no se pudo generar. Corrige lo que dice el"
-                                        + " detalle y vuelve a intentarlo."),
+                                "El PDF no se pudo generar. Corrige lo que dice el detalle y vuelve"
+                                        + " a intentarlo."),
                         error -> List.of(new DetalleRespuesta("motivo", error.motivo()))),
+                // F09-H01: «Generar el PDF» de un envío cuyo parcial ya cambió.
+                EntradaCatalogo.de(
+                        ParcialCambiado.class,
+                        "FIRMA_PARCIAL_CAMBIADO",
+                        409,
+                        "El parcial cambió",
+                        "El parcial cambió después de este envío y ya no se puede generar su PDF."
+                                + " Envía el parcial otra vez para tener el PDF de lo que tiene"
+                                + " ahora."),
                 EntradaCatalogo.de(
                         ArchivoNoDisponible.class,
                         "FIRMA_ARCHIVO_NO_DISPONIBLE",
                         500,
                         "Archivo no disponible",
-                        "El archivo del documento firmable no está disponible. Avisa al"
-                                + " administrador con el identificador del incidente."),
+                        "El archivo del PDF no está disponible. Avisa al administrador con el"
+                                + " identificador del incidente."),
                 rechazo(
                         ArchivoFirmadoRechazado.NoEsLaVersionVigente.class,
                         "FIRMA_NO_ES_LA_VERSION_VIGENTE",

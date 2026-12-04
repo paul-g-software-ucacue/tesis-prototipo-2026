@@ -4,6 +4,7 @@ import ec.mdd.firma.adaptadores.salida.AlmacenDeDocumentosEnDisco;
 import ec.mdd.firma.adaptadores.salida.AvisoDeCadenaCompletaSpring;
 import ec.mdd.firma.adaptadores.salida.AvisoDeFirmasAnuladasSpring;
 import ec.mdd.firma.adaptadores.salida.AvisoDeRechazoEnFirmaSpring;
+import ec.mdd.firma.adaptadores.salida.ContenidoDeParcialDesdeGeneracion;
 import ec.mdd.firma.adaptadores.salida.ContenidoDesdeGeneracion;
 import ec.mdd.firma.adaptadores.salida.FirmantesConNombreLocal;
 import ec.mdd.firma.adaptadores.salida.FirmantesDesdeProcesos;
@@ -13,26 +14,31 @@ import ec.mdd.firma.adaptadores.salida.ListaConfianza;
 import ec.mdd.firma.adaptadores.salida.PublicadorDeCambios;
 import ec.mdd.firma.adaptadores.salida.PublicadorDeFirmaPendiente;
 import ec.mdd.firma.adaptadores.salida.RepositorioDocumentosJdbc;
+import ec.mdd.firma.adaptadores.salida.RepositorioPdfsDelParcialJdbc;
 import ec.mdd.firma.adaptadores.salida.TransaccionSpring;
 import ec.mdd.firma.adaptadores.salida.ValidadorPades;
 import ec.mdd.firma.aplicacion.AnularFirmasServicio;
 import ec.mdd.firma.aplicacion.DocumentoFirmableServicio;
 import ec.mdd.firma.aplicacion.FirmasPendientesServicio;
+import ec.mdd.firma.aplicacion.PdfDelParcialServicio;
 import ec.mdd.firma.aplicacion.RechazarEnFirmaServicio;
 import ec.mdd.firma.aplicacion.SubirFirmaServicio;
 import ec.mdd.firma.puertos.salida.AlmacenDeDocumentos;
 import ec.mdd.firma.puertos.salida.AvisoDeCadenaCompleta;
 import ec.mdd.firma.puertos.salida.AvisoDeRechazoEnFirma;
 import ec.mdd.firma.puertos.salida.ContenidoDelDistributivo;
+import ec.mdd.firma.puertos.salida.ContenidoDelParcialParaPdf;
 import ec.mdd.firma.puertos.salida.FirmantesDelPeriodo;
 import ec.mdd.firma.puertos.salida.GeneradorDePdf;
 import ec.mdd.firma.puertos.salida.IdentificacionDeUsuarios;
 import ec.mdd.firma.puertos.salida.NotificacionDeFirmaPendiente;
 import ec.mdd.firma.puertos.salida.RegistroDeCambios;
 import ec.mdd.firma.puertos.salida.RepositorioDocumentos;
+import ec.mdd.firma.puertos.salida.RepositorioPdfsDelParcial;
 import ec.mdd.firma.puertos.salida.Transaccion;
 import ec.mdd.firma.puertos.salida.ValidadorDeFirmas;
 import ec.mdd.generacion.puertos.entrada.ContenidoCongelado;
+import ec.mdd.generacion.puertos.entrada.ContenidoDeParcial;
 import ec.mdd.plataforma.eventos.ConsultasEntreProcesos;
 import java.net.URI;
 import java.nio.file.Path;
@@ -132,6 +138,40 @@ public class ConfiguracionFirma {
                 repositorioDocumentos,
                 contenidoDelDistributivo,
                 firmantesDelPeriodo,
+                generadorDePdf,
+                almacenDeDocumentos,
+                registroDeCambiosFirma,
+                transaccionFirma,
+                Clock.systemUTC());
+    }
+
+    /** Las generaciones y los PDF del parcial (F09-H01, V8). */
+    @Bean
+    public RepositorioPdfsDelParcial repositorioPdfsDelParcial(JdbcClient jdbc) {
+        return new RepositorioPdfsDelParcialJdbc(jdbc);
+    }
+
+    /** El contenido del parcial de una carrera, por la interfaz publicada de Generación. */
+    @Bean
+    public ContenidoDelParcialParaPdf contenidoDelParcialParaPdf(ContenidoDeParcial generacion) {
+        return new ContenidoDeParcialDesdeGeneracion(generacion);
+    }
+
+    /**
+     * El PDF del parcial de cada envío: lo prepara Aprobación al registrar el envío, y la pantalla
+     * lo consulta, lo descarga y lo reintenta (F09-H01, D-126).
+     */
+    @Bean
+    public PdfDelParcialServicio pdfDelParcial(
+            RepositorioPdfsDelParcial repositorioPdfsDelParcial,
+            ContenidoDelParcialParaPdf contenidoDelParcialParaPdf,
+            GeneradorDePdf generadorDePdf,
+            AlmacenDeDocumentos almacenDeDocumentos,
+            RegistroDeCambios registroDeCambiosFirma,
+            Transaccion transaccionFirma) {
+        return new PdfDelParcialServicio(
+                repositorioPdfsDelParcial,
+                contenidoDelParcialParaPdf,
                 generadorDePdf,
                 almacenDeDocumentos,
                 registroDeCambiosFirma,

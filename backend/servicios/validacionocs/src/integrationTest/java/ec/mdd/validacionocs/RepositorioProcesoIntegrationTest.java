@@ -1,6 +1,7 @@
 package ec.mdd.validacionocs;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ec.mdd.validacionocs.adaptadores.salida.RepositorioProcesoJdbc;
 import ec.mdd.validacionocs.dominio.EstadoDeEnvio;
@@ -197,6 +198,48 @@ class RepositorioProcesoIntegrationTest {
                                     AHORA);
                     repositorio.guardar(proceso, nuevas);
                 });
+    }
+
+    // F09-H01, D-126: cada envío con con_pdf, y el último por carrera con su id.
+    @Test
+    void dadosDosEnvios_cuandoSeLeenLosUltimos_entoncesUnoPorCarreraConSuIdYConPdf() {
+        String periodo = periodo();
+        repositorio.crear(nuevo(periodo, "DS", "TDS"), AHORA);
+        assertThat(repositorio.ultimosEnvios(periodo)).isEmpty();
+
+        enviarEnUnaTransaccion(periodo, "DS", "coordinacion.demo");
+        enviarEnUnaTransaccion(periodo, "TDS", "otra.coordinacion");
+
+        java.util.Map<String, ec.mdd.validacionocs.puertos.salida.RepositorioProceso.UltimoEnvio>
+                ultimos = repositorio.ultimosEnvios(periodo);
+        assertThat(ultimos).containsOnlyKeys("DS", "TDS");
+        assertThat(ultimos.get("DS").conPdf()).isTrue();
+        assertThat(ultimos.get("DS").id())
+                .isEqualTo(
+                        jdbc.sql(
+                                        "SELECT id FROM validacionocs.transicion WHERE periodo ="
+                                                + " :periodo AND carrera = 'DS'")
+                                .param("periodo", periodo)
+                                .query(java.util.UUID.class)
+                                .single());
+        // El paso de etapa no lleva PDF; la restricción lo exige.
+        assertThat(
+                        jdbc.sql(
+                                        "SELECT count(*) FROM validacionocs.transicion WHERE"
+                                                + " periodo = :periodo AND con_pdf")
+                                .param("periodo", periodo)
+                                .query(Integer.class)
+                                .single())
+                .isEqualTo(2);
+        assertThatThrownBy(
+                        () ->
+                                jdbc.sql(
+                                                "UPDATE validacionocs.transicion SET con_pdf = true"
+                                                        + " WHERE periodo = :periodo AND tipo ="
+                                                        + " 'PASO_DE_ETAPA'")
+                                        .param("periodo", periodo)
+                                        .update())
+                .isInstanceOf(org.springframework.dao.DataAccessException.class);
     }
 
     @Test

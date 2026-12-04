@@ -93,7 +93,8 @@ class EtapaDelConsolidadoIntegrationTest {
                         new TransaccionSpring(transacciones),
                         Clock.systemUTC(),
                         aviso -> {},
-                        (sinUso, nuevas) -> {});
+                        (sinUso, nuevas) -> {},
+                        envio -> {});
     }
 
     @AfterAll

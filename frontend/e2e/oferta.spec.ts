@@ -615,3 +615,121 @@ test('el coordinador ve por qué le devolvieron el parcial y puede reenviarlo', 
   await expect(estado.getByRole('button', { name: 'Reenviar parcial' })).toBeVisible();
   await sinFallas(page);
 });
+
+// F09-H01 (D-126): el PDF del parcial enviado, en la tarjeta del flujo. Generado, se descarga con
+// el nombre del servidor; los envíos anteriores se abren; fallido, «Generar el PDF» lo genera.
+const ULTIMO_ENVIO = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
+const ENVIO_ANTERIOR = '3f2504e0-4f89-41d3-9a0c-0305e82c3302';
+
+function pdfDelParcial(cambios: object = {}) {
+  return {
+    envio: ULTIMO_ENVIO,
+    carrera: DS.codigo,
+    version: 2,
+    hashParcial: 'e'.repeat(64),
+    enviadoPor: 'coordinacion.demo',
+    enviadoEn: '2026-12-04T15:32:10Z',
+    estado: 'GENERADA',
+    sha256: 'b'.repeat(64),
+    tamano: 2048,
+    paginas: 2,
+    acciones: [],
+    ...cambios,
+  };
+}
+
+async function conElParcialEnviado(pagina: Page, envios: () => object[]) {
+  await pagina.route('**/api/validacionocs/periodos/*/flujo', (ruta) =>
+    ruta.fulfill({
+      json: {
+        periodo: '2026-2',
+        etapa: 'BORRADOR_CARRERA',
+        nombreDeEtapa: 'Propuesta de carrera',
+        version: 2,
+        parciales: [
+          {
+            carrera: DS.codigo,
+            enviado: true,
+            pendienteDeConfirmar: false,
+            enviadoPor: 'coordinacion.demo',
+            enviadoEn: '2026-12-04T15:32:10Z',
+            ultimoEnvio: { id: ULTIMO_ENVIO, conPdf: true },
+          },
+        ],
+        acciones: [],
+        transiciones: [],
+      },
+    }),
+  );
+  await pagina.route('**/api/firma/periodos/*/parciales/pdf', (ruta) =>
+    ruta.fulfill({ json: { periodo: '2026-2', envios: envios() } }),
+  );
+}
+
+test('el coordinador descarga el PDF de su parcial y abre los envíos anteriores', async ({
+  page,
+}) => {
+  await conElParcialEnviado(page, () => [
+    pdfDelParcial(),
+    pdfDelParcial({ envio: ENVIO_ANTERIOR, version: 1, enviadoEn: '2026-12-01T13:05:00Z' }),
+  ]);
+  await page.route(`**/api/firma/periodos/*/parciales/pdf/${ULTIMO_ENVIO}/archivo`, (ruta) =>
+    ruta.fulfill({
+      body: '%PDF-1.7',
+      headers: {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': 'attachment; filename="parcial-2026-2-DS-v2-20261204T153210Z.pdf"',
+      },
+    }),
+  );
+  await abrirOferta(page, [nocturna('A_NOCTURNA')], COORDINADOR);
+
+  const estado = page.getByRole('region', { name: 'Estado del distributivo' });
+  await expect(estado).toContainText(
+    'PDF del parcial: versión 2, enviado el 4 de diciembre de 2026',
+  );
+  await sinFallas(page);
+  const descarga = page.waitForEvent('download');
+  await estado
+    .getByRole('button', { name: /^Descargar el PDF del envío del 4 de diciembre/ })
+    .click();
+  expect((await descarga).suggestedFilename()).toBe('parcial-2026-2-DS-v2-20261204T153210Z.pdf');
+
+  const anteriores = estado.getByRole('button', { name: 'Envíos anteriores (1)' });
+  await anteriores.focus();
+  await page.keyboard.press('Enter');
+  await expect(anteriores).toHaveAttribute('aria-expanded', 'true');
+  await expect(estado).toContainText('Enviado el 1 de diciembre de 2026 a las 08:05 · versión 1');
+  await sinFallas(page);
+});
+
+test('con el PDF fallido, el coordinador lo genera otra vez y es accesible', async ({ page }) => {
+  let generado = false;
+  await conElParcialEnviado(page, () => [
+    generado
+      ? pdfDelParcial()
+      : pdfDelParcial({
+          estado: 'FALLIDA',
+          sha256: undefined,
+          tamano: undefined,
+          paginas: undefined,
+          motivo:
+            'No se pudo generar el PDF. Vuelve a intentarlo; si sigue fallando, revisa el registro del proceso.',
+          acciones: ['GENERAR'],
+        }),
+  ]);
+  await page.route(`**/api/firma/periodos/*/parciales/pdf/${ULTIMO_ENVIO}/generacion`, (ruta) => {
+    generado = true;
+    return ruta.fulfill({ json: pdfDelParcial() });
+  });
+  await abrirOferta(page, [nocturna('A_NOCTURNA')], COORDINADOR);
+
+  const estado = page.getByRole('region', { name: 'Estado del distributivo' });
+  await expect(estado.getByRole('alert')).toContainText('El PDF no se pudo generar');
+  await sinFallas(page);
+  await estado.getByRole('button', { name: 'Generar el PDF' }).click();
+
+  await expect(estado).toContainText('PDF del parcial: versión 2');
+  await expect(estado.getByRole('alert')).toHaveCount(0);
+  await sinFallas(page);
+});

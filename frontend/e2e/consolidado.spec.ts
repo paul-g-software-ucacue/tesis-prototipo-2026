@@ -765,3 +765,72 @@ for (const [estado, diasRestantes, texto] of [
     await sinFallas(page);
   });
 }
+
+// F09-H01 (FR-015, aclaración 5): en la fila de cada carrera de la tarjeta del flujo, la descarga
+// del PDF de su último envío; en otro estado, el estado en texto.
+test('descarga el PDF del parcial de cada carrera desde la tarjeta del flujo y es accesible', async ({
+  page,
+}) => {
+  const ultimos = {
+    TDS: '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
+    DS: '3f2504e0-4f89-41d3-9a0c-0305e82c3302',
+  };
+  await page.route('**/api/validacionocs/periodos/*/flujo', (ruta) =>
+    ruta.fulfill({
+      json: {
+        periodo: '2026-2',
+        etapa: 'EN_CONSOLIDACION',
+        nombreDeEtapa: 'Consolidación',
+        version: 1,
+        parciales: (['TDS', 'DS'] as const).map((carrera) => ({
+          carrera,
+          enviado: true,
+          pendienteDeConfirmar: false,
+          ultimoEnvio: { id: ultimos[carrera], conPdf: true },
+        })),
+        acciones: [],
+        transiciones: [],
+      },
+    }),
+  );
+  const envio = (carrera: 'TDS' | 'DS', estado: string) => ({
+    envio: ultimos[carrera],
+    carrera,
+    version: 1,
+    hashParcial: 'e'.repeat(64),
+    enviadoPor: 'coordinacion.demo',
+    enviadoEn: '2026-12-04T15:32:10Z',
+    estado,
+    ...(estado === 'GENERADA'
+      ? { sha256: 'b'.repeat(64), tamano: 2048, paginas: 2 }
+      : { motivo: 'No se pudo generar el PDF.' }),
+    acciones: [],
+  });
+  await page.route('**/api/firma/periodos/*/parciales/pdf', (ruta) =>
+    ruta.fulfill({
+      json: { periodo: '2026-2', envios: [envio('DS', 'FALLIDA'), envio('TDS', 'GENERADA')] },
+    }),
+  );
+  await page.route(`**/api/firma/periodos/*/parciales/pdf/${ultimos.TDS}/archivo`, (ruta) =>
+    ruta.fulfill({
+      body: '%PDF-1.7',
+      headers: {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': 'attachment; filename="parcial-2026-2-TDS-v1-20261204T153210Z.pdf"',
+      },
+    }),
+  );
+  await abrirConsolidado(page);
+
+  const estado = page.getByRole('region', { name: 'Estado del distributivo' });
+  const boton = estado.getByRole('button', { name: 'Descargar el PDF del parcial de TDS' });
+  await expect(boton).toBeVisible();
+  await expect(estado).toContainText('PDF del parcial: no se pudo generar');
+  await expect(
+    estado.getByRole('button', { name: 'Descargar el PDF del parcial de DS' }),
+  ).toHaveCount(0);
+  await sinFallas(page);
+  const descarga = page.waitForEvent('download');
+  await boton.click();
+  expect((await descarga).suggestedFilename()).toBe('parcial-2026-2-TDS-v1-20261204T153210Z.pdf');
+});

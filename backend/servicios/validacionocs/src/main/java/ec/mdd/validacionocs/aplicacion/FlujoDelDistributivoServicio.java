@@ -24,6 +24,7 @@ import ec.mdd.validacionocs.puertos.entrada.PeriodoCerrado;
 import ec.mdd.validacionocs.puertos.entrada.PeriodoNoEncontrado;
 import ec.mdd.validacionocs.puertos.entrada.SinDistributivo;
 import ec.mdd.validacionocs.puertos.salida.AvisoDeFirma;
+import ec.mdd.validacionocs.puertos.salida.AvisoDeParcialEnviado;
 import ec.mdd.validacionocs.puertos.salida.CambioDeFlujo;
 import ec.mdd.validacionocs.puertos.salida.DatosDelPeriodo;
 import ec.mdd.validacionocs.puertos.salida.Distributivo;
@@ -72,10 +73,11 @@ public final class FlujoDelDistributivoServicio
     private final Clock reloj;
     private final AvisoDeFirma aviso;
     private final NotificacionDeTransiciones notificacion;
+    private final AvisoDeParcialEnviado avisoDeEnvio;
 
     /**
-     * Recibe los puertos, las etapas al crearse, el reloj, el aviso de firma (F13-H02) y la
-     * notificación de cada transición (F16-H01).
+     * Recibe los puertos, las etapas al crearse, el reloj, el aviso de firma (F13-H02), la
+     * notificación de cada transición (F16-H01) y el aviso de cada envío (F09-H01).
      */
     public FlujoDelDistributivoServicio(
             Distributivo distributivo,
@@ -86,7 +88,8 @@ public final class FlujoDelDistributivoServicio
             Transaccion transaccion,
             Clock reloj,
             AvisoDeFirma aviso,
-            NotificacionDeTransiciones notificacion) {
+            NotificacionDeTransiciones notificacion,
+            AvisoDeParcialEnviado avisoDeEnvio) {
         this.distributivo = distributivo;
         this.procesos = procesos;
         this.etapas = etapas;
@@ -96,6 +99,7 @@ public final class FlujoDelDistributivoServicio
         this.reloj = reloj;
         this.aviso = aviso;
         this.notificacion = notificacion;
+        this.avisoDeEnvio = avisoDeEnvio;
     }
 
     @Override
@@ -132,6 +136,7 @@ public final class FlujoDelDistributivoServicio
                                             hashDelDistributivo,
                                             ahora);
                             procesos.guardar(bloqueado, nuevas);
+                            avisarEnvios(periodo, nuevas);
                             notificacion.notificar(bloqueado, nuevas);
                             avisarSiEntraEnFirma(bloqueado, nuevas);
                             nuevas.forEach(
@@ -483,9 +488,36 @@ public final class FlujoDelDistributivoServicio
                 Map.of("estado", transicion.hacia().name()));
     }
 
+    // F09-H01, D-126: cada envío nuevo pide su PDF a Firma con el id de su transición, que se
+    // lee en la misma transacción, ya guardada.
+    private void avisarEnvios(String periodo, List<Transicion> nuevas) {
+        List<Transicion> envios =
+                nuevas.stream()
+                        .filter(una -> una.tipo() == TipoDeTransicion.ENVIO_PARCIAL)
+                        .toList();
+        if (envios.isEmpty()) {
+            return;
+        }
+        Map<String, RepositorioProceso.UltimoEnvio> ultimos = procesos.ultimosEnvios(periodo);
+        for (Transicion envio : envios) {
+            String carrera = envio.carrera().orElseThrow();
+            avisoDeEnvio.avisar(
+                    new AvisoDeParcialEnviado.ParcialEnviado(
+                            ultimos.get(carrera).id(),
+                            periodo,
+                            carrera,
+                            envio.version(),
+                            envio.hash(),
+                            envio.quien(),
+                            envio.momento()));
+        }
+    }
+
     private FlujoDelDistributivo vista(
             ProcesoAprobacion proceso, DistributivoActual actual, Solicitante quien) {
         PlazosDeEtapas plazos = etapas.plazos(proceso.periodo(), proceso.distributivoCreadoEn());
+        Map<String, RepositorioProceso.UltimoEnvio> ultimos =
+                procesos.ultimosEnvios(proceso.periodo());
         List<FlujoDelDistributivo.Parcial> parciales =
                 proceso.parciales().entrySet().stream()
                         .map(
@@ -494,7 +526,8 @@ public final class FlujoDelDistributivoServicio
                                                 proceso,
                                                 actual,
                                                 parcial.getKey(),
-                                                parcial.getValue()))
+                                                parcial.getValue(),
+                                                Optional.ofNullable(ultimos.get(parcial.getKey()))))
                         .toList();
         return new FlujoDelDistributivo(
                 proceso.periodo(),
@@ -628,7 +661,8 @@ public final class FlujoDelDistributivoServicio
             ProcesoAprobacion proceso,
             DistributivoActual actual,
             String carrera,
-            EstadoDeEnvio estado) {
+            EstadoDeEnvio estado,
+            Optional<RepositorioProceso.UltimoEnvio> ultimo) {
         boolean enviado = estado == EstadoDeEnvio.ENVIADO;
         Optional<Transicion> envio = envioDe(proceso, carrera);
         return new FlujoDelDistributivo.Parcial(
@@ -639,7 +673,8 @@ public final class FlujoDelDistributivoServicio
                 envio.map(Transicion::momento),
                 estado == EstadoDeEnvio.DEVUELTO
                         ? devolucionDe(proceso, carrera)
-                        : Optional.empty());
+                        : Optional.empty(),
+                ultimo.map(una -> new FlujoDelDistributivo.UltimoEnvio(una.id(), una.conPdf())));
     }
 
     // La última devolución que incluye la carrera, con su observación (FR-015).

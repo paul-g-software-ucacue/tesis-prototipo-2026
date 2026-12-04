@@ -139,7 +139,7 @@ describe('Pendientes de firma', () => {
       json(500, {
         titulo: 'Archivo no disponible',
         descripcion:
-          'El archivo del documento firmable no está disponible. Avisa al administrador con el identificador del incidente.',
+          'El archivo del PDF no está disponible. Avisa al administrador con el identificador del incidente.',
         codigo: 'FIRMA_ARCHIVO_NO_DISPONIBLE',
       }),
     );

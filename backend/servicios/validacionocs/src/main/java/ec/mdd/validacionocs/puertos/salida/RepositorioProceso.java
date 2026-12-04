@@ -5,7 +5,9 @@ import ec.mdd.validacionocs.dominio.TipoDeEtapa;
 import ec.mdd.validacionocs.dominio.Transicion;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 /** Los procesos de aprobación, uno por periodo (F12-H02, data-model.md). */
 public interface RepositorioProceso {
@@ -75,4 +77,18 @@ public interface RepositorioProceso {
     List<String> conPublicacion();
 
     record EstadoCompartido(TipoDeEtapa estado, Instant distributivoCreadoEn) {}
+
+    /**
+     * El último envío de cada carrera del periodo, con el id de su transición y si tiene PDF
+     * (F09-H01, D-126). Las carreras sin envío no están.
+     */
+    Map<String, UltimoEnvio> ultimosEnvios(String periodo);
+
+    /**
+     * El último envío de un parcial.
+     *
+     * @param id el id de su transición ENVIO_PARCIAL, que es el del PDF en Firma
+     * @param conPdf falso en los envíos registrados antes de F09-H01
+     */
+    record UltimoEnvio(UUID id, boolean conPdf) {}
 }

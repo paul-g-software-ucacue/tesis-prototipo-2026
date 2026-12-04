@@ -5,7 +5,7 @@
 // lo que falta; desde F12-H05, devuelve parciales, y el coordinador ve la observación; desde
 // F13-H01, el Vicerrector aprueba el contenido y todos ven la constancia de la versión congelada;
 // desde F13-H02, en firma, el documento firmable; desde F14-H04, el rechazo en firma con su
-// observación) y
+// observación; desde F09-H01, el PDF del parcial de cada envío) y
 // «Proyectos» (el Gestor de unidad avanza BORRADOR_UNIDADES). El servidor valida el permiso, el rol
 // de la etapa, la carrera y las condiciones.
 import Alert from '@mui/material/Alert';
@@ -25,6 +25,8 @@ import { DialogoDePublicacion } from './DialogoDePublicacion';
 import { DialogoDeReforma } from './DialogoDeReforma';
 import { DocumentoFirmable } from './DocumentoFirmable';
 import { DialogoDeDevolucion } from './DialogoDeDevolucion';
+import { PdfDeLaCarrera, PdfDelParcial } from './PdfDelParcial';
+import { CLAVE_PDFS_DEL_PARCIAL, usePdfsDeLosParciales } from './pdfDelParcial';
 import { HuellaCopiable } from './HuellaCopiable';
 import { ConstanciaDeLaResolucion, RegistroDeLaResolucion } from './ResolucionDelOcs';
 import {
@@ -256,6 +258,8 @@ export function EstadoDelFlujoDelPeriodo({
   faltan?: readonly string[] | undefined;
 }) {
   const flujo = useFlujo(periodo);
+  // F09-H01: el PDF de cada envío, solo de las carreras que el usuario lee.
+  const pdfs = usePdfsDeLosParciales(periodo ?? '', flujo.data?.parciales ?? []);
   const carreras = useCarreras();
   const consultas = useQueryClient();
   const [confirmar, setConfirmar] = useState<Confirmar>(null);
@@ -307,6 +311,7 @@ export function EstadoDelFlujoDelPeriodo({
     try {
       await accion();
       await consultas.invalidateQueries({ queryKey: CLAVE_FLUJO });
+      await consultas.invalidateQueries({ queryKey: CLAVE_PDFS_DEL_PARCIAL });
       alCambiar?.();
     } catch (fallo) {
       setAviso(traducirError(fallo));
@@ -358,6 +363,22 @@ export function EstadoDelFlujoDelPeriodo({
         {parciales.map((parcial) => (
           <Typography component="li" variant="body2" key={parcial.carrera}>
             {estadoDe(parcial, nombreDe(parcial.carrera))}
+            {/* F09-H01: en la fila propia, el PDF completo; en las demás, la descarga. */}
+            {pdfs.data &&
+              (parcial.carrera === carrera ? (
+                <PdfDelParcial
+                  periodo={periodo}
+                  parcial={parcial}
+                  envios={pdfs.data.envios.filter((uno) => uno.carrera === parcial.carrera)}
+                />
+              ) : (
+                <PdfDeLaCarrera
+                  periodo={periodo}
+                  parcial={parcial}
+                  envios={pdfs.data.envios.filter((uno) => uno.carrera === parcial.carrera)}
+                  nombre={nombreDe(parcial.carrera)}
+                />
+              ))}
             {parcial.devolucion && (
               <Box
                 component="span"

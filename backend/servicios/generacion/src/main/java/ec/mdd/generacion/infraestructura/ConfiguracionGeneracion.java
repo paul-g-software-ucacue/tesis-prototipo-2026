@@ -22,6 +22,7 @@ import ec.mdd.generacion.aplicacion.ConsultarParcialesServicio;
 import ec.mdd.generacion.aplicacion.ConsultarPlanificacionDeUnidadServicio;
 import ec.mdd.generacion.aplicacion.ConsultarSugerenciaServicio;
 import ec.mdd.generacion.aplicacion.ContenidoCongeladoServicio;
+import ec.mdd.generacion.aplicacion.ContenidoDeParcialServicio;
 import ec.mdd.generacion.aplicacion.CrearDistributivoServicio;
 import ec.mdd.generacion.aplicacion.EnRevisionServicio;
 import ec.mdd.generacion.aplicacion.GuardarContenidoCongeladoServicio;
@@ -43,6 +44,7 @@ import ec.mdd.generacion.puertos.entrada.ConsultarParciales;
 import ec.mdd.generacion.puertos.entrada.ConsultarPlanificacionDeUnidad;
 import ec.mdd.generacion.puertos.entrada.ConsultarSugerencia;
 import ec.mdd.generacion.puertos.entrada.ContenidoCongelado;
+import ec.mdd.generacion.puertos.entrada.ContenidoDeParcial;
 import ec.mdd.generacion.puertos.entrada.EnRevision;
 import ec.mdd.generacion.puertos.entrada.GestionarInforme;
 import ec.mdd.generacion.puertos.entrada.JustificarInconsistencia;
@@ -124,6 +126,15 @@ public class ConfiguracionGeneracion {
             ParcialesDelDistributivo parciales) {
         return new ContenidoCongeladoServicio(
                 distributivos, consultarConsolidado, datos, nombres, parciales);
+    }
+
+    /** El contenido del parcial de una carrera para su PDF (F09-H01, D-126). */
+    @Bean
+    public ContenidoDeParcial contenidoDeParcial(
+            RepositorioDistributivos distributivos,
+            DatosParaSugerencia datos,
+            DatosParaElDocumento nombres) {
+        return new ContenidoDeParcialServicio(distributivos, datos, nombres);
     }
 
     /** El contenido congelado de cada versión, en su esquema (F20-H01, D-115). */
