@@ -17,6 +17,11 @@
 # MD-07, D-85 a D-87). Lo leen Consolidación y el Vicerrectorado; justifica Consolidación.
 # Desde F10-H02: consolidar y el informe sustentado (RF-32, D-88). Marca sin bloquear; lo leen
 # Consolidación y el Vicerrectorado, y escribe Consolidación.
+# Desde F08-H02: la planificación de la unidad (D-125). El Gestor de investigación o de vinculación
+# confirma, solo en BORRADOR_UNIDADES, las horas de los participantes de los proyectos de su unidad,
+# como actividades no lectivas cuyo dueño es la unidad, con «Proyectos y horas de participantes» de
+# escritura sobre lo propio (D-124). Lo confirmado más lo asignado por las carreras contra un proyecto
+# no pasa las horas aprobadas del participante, también al asignar desde una carrera.
 openapi: 3.0.3
 info:
   title: MDD · generacion
@@ -36,6 +41,8 @@ tags:
     description: El distributivo del periodo, sus parciales y las propuestas (RF-24, RF-56, D-19).
   - name: Actividades
     description: Las actividades no lectivas de cada parcial (RF-26, RN-22, RN-25).
+  - name: PlanificacionDeUnidad
+    description: La planificación de la unidad del Gestor de investigación o de vinculación (F08-H02, D-125).
   - name: CargaHoraria
     description: Los totales de un docente y su proporción (RF-27, RN-05, D-01, D-82).
   - name: Panel
@@ -510,7 +517,7 @@ paths:
       description: >-
         Cada una dice si está disponible y por qué no, con los proyectos que se pueden elegir. La
         regla está en el servidor: la pantalla solo muestra esto (RN-22, RN-25).
-      x-mdd-permiso: OFERTA:ESCRITURA
+      x-mdd-permiso: [OFERTA:ESCRITURA, PROYECTOS:ESCRITURA]
       responses:
         '200':
           description: Las actividades posibles.
@@ -970,7 +977,7 @@ paths:
                 $ref: '../comun/errores.yaml#/components/schemas/Error'
         '409':
           description: >-
-            Periodo cerrado (GENERACION_PERIODO_CERRADO), sin abrir (GENERACION_PERIODO_SIN_ABRIR), sin distributivo (GENERACION_SIN_DISTRIBUTIVO), docente no activo (GENERACION_DOCENTE_NO_ACTIVO), parcial que no admite cambios (GENERACION_PARCIAL_NO_EDITABLE), la versión ya está congelada para la firma (GENERACION_VERSION_CONGELADA), proyecto no válido (GENERACION_PROYECTO_NO_VALIDO) o cargo no vigente (GENERACION_CARGO_NO_VIGENTE) o reglas duras (GENERACION_HORAS_EXCEDIDAS, GENERACION_TOPE_DE_CLASE), con las horas que quedan en detalles.
+            Periodo cerrado (GENERACION_PERIODO_CERRADO), sin abrir (GENERACION_PERIODO_SIN_ABRIR), sin distributivo (GENERACION_SIN_DISTRIBUTIVO), docente no activo (GENERACION_DOCENTE_NO_ACTIVO), parcial que no admite cambios (GENERACION_PARCIAL_NO_EDITABLE), la versión ya está congelada para la firma (GENERACION_VERSION_CONGELADA), proyecto no válido (GENERACION_PROYECTO_NO_VALIDO), cargo no vigente (GENERACION_CARGO_NO_VIGENTE), horas que pasan las aprobadas del participante en el proyecto, sumando las de la unidad (GENERACION_HORAS_DEL_PROYECTO_EXCEDIDAS, D-125) o reglas duras (GENERACION_HORAS_EXCEDIDAS, GENERACION_TOPE_DE_CLASE), con las horas que quedan en detalles.
           content:
             application/json:
               schema:
@@ -1020,6 +1027,186 @@ paths:
             application/json:
               schema:
                 $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
+        '502':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoConError'
+        '503':
+          $ref: '../comun/errores.yaml#/components/responses/ServicioNoDisponible'
+        '504':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoSinRespuesta'
+  /api/generacion/periodos/{periodo}/unidades/{unidad}/planificacion:
+    parameters:
+      - name: periodo
+        in: path
+        required: true
+        description: Código del periodo académico, el que usa Académico.
+        schema:
+          type: string
+          pattern: '^[A-Za-z0-9._-]{1,20}$'
+        example: 2026-I
+      - name: unidad
+        in: path
+        required: true
+        description: Código de la unidad dueña de la planificación (D-124, D-125).
+        schema:
+          type: string
+          pattern: '^[A-Z0-9_-]{1,20}$'
+        example: G-INV
+    get:
+      tags: [PlanificacionDeUnidad]
+      operationId: consultarPlanificacionDeUnidad
+      summary: Devuelve la planificación de la unidad y las horas de las carreras contra un proyecto.
+      description: >-
+        Dice si el distributivo está en BORRADOR_UNIDADES, las confirmaciones de la unidad y, por
+        docente y proyecto, las horas que asignaron las carreras contra un proyecto, sin otros datos
+        del parcial (D-82). Quien solo tiene «lo propio» recibe 403 con otra unidad, y 403
+        COMUN_UNIDAD_SIN_INDICAR sin unidad (D-124). Sin distributivo, creado es falso.
+      x-mdd-permiso: [PROYECTOS:LECTURA, DISTRIBUTIVO:LECTURA]
+      responses:
+        '200':
+          description: La planificación.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanificacionDeUnidad'
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
+        '502':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoConError'
+        '503':
+          $ref: '../comun/errores.yaml#/components/responses/ServicioNoDisponible'
+        '504':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoSinRespuesta'
+  /api/generacion/periodos/{periodo}/unidades/{unidad}/docentes/{docente}/actividades/{actividad}:
+    parameters:
+      - name: periodo
+        in: path
+        required: true
+        description: Código del periodo académico, el que usa Académico.
+        schema:
+          type: string
+          pattern: '^[A-Za-z0-9._-]{1,20}$'
+        example: 2026-I
+      - name: unidad
+        in: path
+        required: true
+        description: Código de la unidad dueña de la planificación (D-124, D-125).
+        schema:
+          type: string
+          pattern: '^[A-Z0-9_-]{1,20}$'
+        example: G-INV
+      - name: docente
+        in: path
+        required: true
+        description: Número de identificación del docente, el que usa Docentes.
+        schema:
+          type: string
+          pattern: '^[0-9A-Z]{1,13}$'
+        example: '0109990234'
+      - name: actividad
+        in: path
+        required: true
+        description: Código de la actividad del catálogo, artículo y literal.
+        schema:
+          type: string
+          pattern: '^14[0-3]-[a-p]$'
+        example: 141-a
+    put:
+      tags: [PlanificacionDeUnidad]
+      operationId: confirmarHorasDeUnidad
+      summary: Confirma las horas de un participante de un proyecto de la unidad; reemplaza las que tenga.
+      description: >-
+        Solo con el distributivo en BORRADOR_UNIDADES (D-125). El proyecto es obligatorio y tiene que
+        ser un proyecto asignable de la unidad en el que el docente participa. Pasa por las mismas
+        reglas duras que una actividad de una carrera, y por el tope de las horas aprobadas del
+        participante, común con las carreras.
+      x-mdd-permiso: PROYECTOS:ESCRITURA
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActividadNueva'
+      responses:
+        '200':
+          description: La confirmación guardada, con el aviso de las horas.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActividadGuardada'
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '404':
+          description: >-
+            La actividad no está en el catálogo (GENERACION_ACTIVIDAD_FUERA_DEL_CATALOGO).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '409':
+          description: >-
+            Fuera de la etapa de unidades (GENERACION_FUERA_DE_LA_ETAPA_DE_UNIDADES), con la etapa en detalles; horas que pasan las aprobadas del participante (GENERACION_HORAS_DEL_PROYECTO_EXCEDIDAS), con las aprobadas y las asignadas en detalles; periodo cerrado (GENERACION_PERIODO_CERRADO), sin abrir (GENERACION_PERIODO_SIN_ABRIR), sin distributivo (GENERACION_SIN_DISTRIBUTIVO), docente no activo (GENERACION_DOCENTE_NO_ACTIVO), la versión ya está congelada para la firma (GENERACION_VERSION_CONGELADA), proyecto no válido o de otra unidad (GENERACION_PROYECTO_NO_VALIDO) o reglas duras (GENERACION_HORAS_EXCEDIDAS, GENERACION_TOPE_DE_CLASE).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
+        '502':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoConError'
+        '503':
+          $ref: '../comun/errores.yaml#/components/responses/ServicioNoDisponible'
+        '504':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoSinRespuesta'
+    delete:
+      tags: [PlanificacionDeUnidad]
+      operationId: quitarHorasDeUnidad
+      summary: Quita la confirmación de horas del participante en la unidad.
+      description: Solo con el distributivo en BORRADOR_UNIDADES (D-125).
+      x-mdd-permiso: PROYECTOS:ESCRITURA
+      parameters:
+        - name: proyecto
+          in: query
+          required: true
+          description: El proyecto de la confirmación.
+          schema:
+            type: string
+            pattern: '^[0-9A-Z-]{1,30}$'
+          example: INV-2026-02
+      responses:
+        '204':
+          description: Confirmación quitada.
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '404':
+          description: >-
+            No tiene esa confirmación (GENERACION_ACTIVIDAD_NO_ENCONTRADA).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '409':
+          description: >-
+            Fuera de la etapa de unidades (GENERACION_FUERA_DE_LA_ETAPA_DE_UNIDADES), periodo cerrado (GENERACION_PERIODO_CERRADO) o la versión ya está congelada para la firma (GENERACION_VERSION_CONGELADA).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
         '500':
           $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
         '502':
@@ -1318,7 +1505,7 @@ components:
     ActividadCongelada:
       type: object
       additionalProperties: false
-      required: [codigo, nombre, componente, carrera, horas]
+      required: [codigo, nombre, componente, horas]
       properties:
         codigo:
           type: string
@@ -1327,7 +1514,10 @@ components:
         componente:
           $ref: '#/components/schemas/Componente'
         carrera:
-          description: La carrera del parcial que la registró.
+          description: La carrera del parcial que la registró; no viene si la registró una unidad.
+          type: string
+        unidad:
+          description: La unidad de la planificación que la registró (D-125); no viene si la registró una carrera.
           type: string
         proyecto:
           type: string
@@ -1727,7 +1917,7 @@ components:
           maxLength: 500
     ActividadesDelPeriodo:
       type: object
-      required: [creado, carreras]
+      required: [creado, carreras, unidades]
       properties:
         creado:
           description: Si el periodo ya tiene distributivo.
@@ -1736,6 +1926,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ActividadesDeCarrera'
+        unidades:
+          description: Las actividades de las planificaciones de las unidades (D-125); vacía sin ellas.
+          type: array
+          items:
+            $ref: '#/components/schemas/ActividadesDeUnidad'
     ActividadesDeCarrera:
       type: object
       required: [carrera, docentes]
@@ -1746,6 +1941,68 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ActividadesDelDocente'
+    ActividadesDeUnidad:
+      type: object
+      required: [unidad, docentes]
+      properties:
+        unidad:
+          type: string
+        docentes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActividadesDelDocente'
+    PlanificacionDeUnidad:
+      description: La planificación de la unidad de un periodo (D-125).
+      type: object
+      required: [creado, etapaAbierta, confirmaciones, deLasCarreras]
+      properties:
+        creado:
+          description: Si el periodo ya tiene distributivo.
+          type: boolean
+        etapaAbierta:
+          description: Si el distributivo está en BORRADOR_UNIDADES y se puede confirmar.
+          type: boolean
+        confirmaciones:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfirmacionDeHoras'
+        deLasCarreras:
+          description: Las horas de las carreras contra un proyecto, por docente, proyecto y carrera.
+          type: array
+          items:
+            $ref: '#/components/schemas/HorasDeCarreraContraProyecto'
+    ConfirmacionDeHoras:
+      type: object
+      required: [docente, nombreDocente, actividad, nombreActividad, componente, proyecto, nombreProyecto, horas]
+      properties:
+        docente:
+          type: string
+        nombreDocente:
+          type: string
+        actividad:
+          type: string
+        nombreActividad:
+          type: string
+        componente:
+          $ref: '#/components/schemas/Componente'
+        proyecto:
+          type: string
+        nombreProyecto:
+          type: string
+        horas:
+          type: number
+    HorasDeCarreraContraProyecto:
+      type: object
+      required: [docente, proyecto, carrera, horas]
+      properties:
+        docente:
+          type: string
+        proyecto:
+          type: string
+        carrera:
+          type: string
+        horas:
+          type: number
     ActividadesDelDocente:
       type: object
       required: [docente, nombreDocente, actividades, totales]
@@ -1910,6 +2167,12 @@ components:
         codigo:
           type: string
         nombre:
+          type: string
+        horasAprobadas:
+          description: Las horas semanales aprobadas del docente como participante (D-125).
+          type: number
+        unidad:
+          description: La unidad del proyecto, la de la gestión de su tipo (D-124); no viene si no hay una sola.
           type: string
     Componente:
       type: string

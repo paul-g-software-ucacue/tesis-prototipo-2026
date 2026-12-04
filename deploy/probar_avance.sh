@@ -8,9 +8,10 @@
 # cargas de prueba (ficticias, RNF-SEG-06), abre 2026-I y crea el distributivo. El coordinador envía
 # el parcial de su carrera, que deja de admitir cambios, y lo intenta otra vez y con otra carrera; el
 # Vicerrector intenta el avance genérico; los demás roles no envían; los parciales que faltan se
-# envían, los dos últimos a la vez, y el distributivo pasa a EN_CONSOLIDACION una sola vez. Cada
+# envían, los dos últimos a la vez, y el distributivo pasa a BORRADOR_UNIDADES una sola vez; desde
+# F08-H02 (D-125), gestion.demo la avanza a EN_CONSOLIDACION. Cada
 # transición deja su entrada en la bitácora con la versión y el hash de la transición. Desde F12-H03
-# (specs/057-plazos-etapas/contracts/demostracion.md), los pasos 9 a 16: la tarjeta muestra el plazo
+# (specs/057-plazos-etapas/contracts/demostracion.md), los pasos 10 a 16: la tarjeta muestra el plazo
 # de EN_CONSOLIDACION; con identidad detenido, corre 6 días hacia atrás las transiciones de prueba y
 # reinicia distributivo, cuya revisión al arrancar registra el vencimiento; al volver identidad, el
 # Vicerrector y quien consolida reciben un solo aviso, y la etapa no se bloquea. Si la base ya tiene
@@ -378,7 +379,7 @@ otros_roles() {
     [[ $(del_flujo PARCIAL_ENVIADO) == 1 ]]
 }
 
-# --- 7. Los que faltan, los dos últimos a la vez: EN_CONSOLIDACION y un solo paso de etapa ---
+# --- 7. Los que faltan, los dos últimos a la vez: BORRADOR_UNIDADES y un solo paso de etapa ---
 envia_los_demas() {
     local i penultima=${orden[-2]} ultima=${orden[-1]} token_a token_b estado_a estado_b
     for ((i = 1; i < ${#orden[@]} - 2; i++)); do
@@ -401,13 +402,13 @@ envia_los_demas() {
     [[ $estado_a == 200 && $estado_b == 200 ]] || return 1
     iniciar vicerrectorado.demo
     pedir GET "$FLUJO" "Bearer $token"
-    [[ $estado == 200 && $(jq -r '.etapa' <<<"$cuerpo") == EN_CONSOLIDACION ]] || return 1
+    [[ $estado == 200 && $(jq -r '.etapa' <<<"$cuerpo") == BORRADOR_UNIDADES ]] || return 1
     [[ $(jq '[.transiciones[] | select(.tipo == "PASO_DE_ETAPA")] | length' <<<"$cuerpo") == 1 ]] || return 1
     esperar "$ESPERA_ENTREGA" hay_entradas "${#orden[@]}" "servicio = 'validacionocs'
         and accion = 'PARCIAL_ENVIADO' and periodo = '$PERIODO'" || return 1
     esperar "$ESPERA_ENTREGA" hay_entradas 1 "servicio = 'validacionocs' and accion = 'ETAPA_AVANZADA'
         and periodo = '$PERIODO' and anterior ->> 'estado' = 'BORRADOR_CARRERA'
-        and nuevo ->> 'estado' = 'EN_CONSOLIDACION'" || return 1
+        and nuevo ->> 'estado' = 'BORRADOR_UNIDADES'" || return 1
     sleep 3
     [[ $(del_flujo ETAPA_AVANZADA) == 1 ]]
 }
@@ -420,6 +421,20 @@ mismo_hash() {
         where recibida_en >= '$inicio' and servicio = 'validacionocs' and accion = 'ETAPA_AVANZADA'
         and periodo = '$PERIODO'")
     [[ $de_la_api =~ ^[0-9a-f]{64}$ && $de_la_api == "$de_la_bitacora" ]]
+}
+
+# --- 9. F08-H02, D-125: el coordinador no avanza la etapa de unidades; gestion.demo sí ---
+avanza_la_unidad() {
+    como_coordinador_de "${orden[0]}" || return 1
+    pedir POST "$GATEWAY/api/validacionocs/periodos/$PERIODO/avance" "Bearer $token"
+    [[ $estado == 403 || $estado == 409 ]] || { echo "       coordinador: $estado" >&2; return 1; }
+    iniciar gestion.demo
+    pedir POST "$GATEWAY/api/validacionocs/periodos/$PERIODO/avance" "Bearer $token"
+    [[ $estado == 200 && $(jq -r '.etapa' <<<"$cuerpo") == EN_CONSOLIDACION ]] \
+        || { echo "       gestion.demo: $estado" >&2; return 1; }
+    esperar "$ESPERA_ENTREGA" hay_entradas 1 "servicio = 'validacionocs' and accion = 'ETAPA_AVANZADA'
+        and periodo = '$PERIODO' and usuario = 'gestion.demo'
+        and anterior ->> 'estado' = 'BORRADOR_UNIDADES' and nuevo ->> 'estado' = 'EN_CONSOLIDACION'"
 }
 
 # --- F12-H03: el plazo de la etapa y su vencimiento (contracts/demostracion.md, P1 a P8) ---
@@ -443,18 +458,18 @@ reiniciar_distributivo() {
     docker compose up -d --wait --no-recreate --no-build distributivo >/dev/null 2>&1
 }
 
-# --- 9. A tiempo: la tarjeta trae el plazo de 5 días de EN_CONSOLIDACION y las etapas activas ---
+# --- 10. A tiempo: la tarjeta trae el plazo de 5 días de EN_CONSOLIDACION y las etapas activas ---
 plazo_a_tiempo() {
     iniciar "$RESPONSABLE"
     pedir GET "$FLUJO" "Bearer $token"
     [[ $estado == 200 ]] || return 1
     acciones_del_responsable=$(jq -c '.acciones' <<<"$cuerpo")
     jq -e '.plazo.etapa == "EN_CONSOLIDACION" and .plazo.dias == 5 and .plazo.diasRestantes == 5
-        and .plazo.estado == "A_TIEMPO" and (.etapas | length) == 7
+        and .plazo.estado == "A_TIEMPO" and (.etapas | length) == 8
         and ([.etapas[] | select(.actual)][0].etapa == "EN_CONSOLIDACION")' <<<"$cuerpo" >/dev/null
 }
 
-# --- 10. Con identidad detenido, las transiciones de prueba 6 días atrás, todas juntas ---
+# --- 11. Con identidad detenido, las transiciones de prueba 6 días atrás, todas juntas ---
 seis_dias_atras() {
     local antes despues
     docker compose stop identidad >/dev/null 2>&1
@@ -467,7 +482,7 @@ seis_dias_atras() {
     [[ -n $antes && $antes == "$despues" ]]
 }
 
-# --- 11. Al arrancar, distributivo registra un vencimiento de EN_CONSOLIDACION con su fecha límite ---
+# --- 12. Al arrancar, distributivo registra un vencimiento de EN_CONSOLIDACION con su fecha límite ---
 registra_al_arrancar() {
     reiniciar_distributivo || return 1
     esperar "$ESPERA_REENVIO" hay_un_vencimiento || return 1
@@ -476,7 +491,7 @@ registra_al_arrancar() {
         where periodo = '$PERIODO'") == 'EN_CONSOLIDACION|5|true' ]]
 }
 
-# --- 12. Al volver identidad, un aviso para el Vicerrector y uno para quien consolida ---
+# --- 13. Al volver identidad, un aviso para el Vicerrector y uno para quien consolida ---
 llegaron_los_avisos() {
     [[ $(avisos "$VICERRECTOR") == 1 && $(avisos "$RESPONSABLE") == 1 ]]
 }
@@ -489,13 +504,13 @@ avisa_al_volver() {
         and recibida_en >= '$inicio'") == /consolidado ]]
 }
 
-# --- 13. La bitácora: PLAZO_VENCIDO por el sistema, con un día de atraso ---
+# --- 14. La bitácora: PLAZO_VENCIDO por el sistema, con un día de atraso ---
 en_la_bitacora() {
     esperar "$ESPERA_REENVIO" hay_entradas 1 "servicio = 'validacionocs' and accion = 'PLAZO_VENCIDO'
         and periodo = '$PERIODO' and usuario = 'sistema' and nuevo ->> 'diasDeAtraso' = '1'"
 }
 
-# --- 14. La tarjeta dice VENCIDO, y las acciones de quien consolida no cambian ---
+# --- 15. La tarjeta dice VENCIDO, y las acciones de quien consolida no cambian ---
 vencido_sin_bloquear() {
     iniciar "$RESPONSABLE"
     pedir GET "$FLUJO" "Bearer $token"
@@ -504,7 +519,7 @@ vencido_sin_bloquear() {
     [[ $(jq -c '.acciones' <<<"$cuerpo") == "$acciones_del_responsable" ]]
 }
 
-# --- 15. Otro arranque el mismo día: ni otro vencimiento ni otro aviso ---
+# --- 16. Otro arranque el mismo día: ni otro vencimiento ni otro aviso ---
 sin_repetir() {
     reiniciar_distributivo || return 1
     sleep 35
@@ -518,19 +533,20 @@ verificar 3 "Enviarlo otra vez: 409 VALIDACIONOCS_PARCIAL_YA_ENVIADO, sin entrad
 verificar 4 "El parcial de otra carrera: 403, sin entrada" otra_carrera
 verificar 5 "El avance genérico en BORRADOR_CARRERA: 409 VALIDACIONOCS_ETAPA_CON_OPERACION_PROPIA" avance_generico
 verificar 6 "Los ${#OTROS_ROLES[@]} usuarios de los demás roles no envían: 403" otros_roles
-verificar 7 "Los que faltan, los dos últimos a la vez: EN_CONSOLIDACION y una sola ETAPA_AVANZADA" envia_los_demas
+verificar 7 "Los que faltan, los dos últimos a la vez: BORRADOR_UNIDADES y una sola ETAPA_AVANZADA" envia_los_demas
 verificar 8 "El hash de la entrada es el de la transición del flujo" mismo_hash
-verificar 9 "A tiempo: la tarjeta trae el plazo de 5 días de EN_CONSOLIDACION y las 7 etapas activas" \
+verificar 9 "El coordinador no avanza BORRADOR_UNIDADES; gestion.demo sí: EN_CONSOLIDACION" avanza_la_unidad
+verificar 10 "A tiempo: la tarjeta trae el plazo de 5 días de EN_CONSOLIDACION y las 8 etapas activas" \
     plazo_a_tiempo
-verificar 10 "Con identidad detenido, las transiciones de $PERIODO 6 días atrás, en el mismo orden" \
+verificar 11 "Con identidad detenido, las transiciones de $PERIODO 6 días atrás, en el mismo orden" \
     seis_dias_atras
-verificar 11 "Al arrancar, distributivo registra el vencimiento de EN_CONSOLIDACION con su fecha límite" \
+verificar 12 "Al arrancar, distributivo registra el vencimiento de EN_CONSOLIDACION con su fecha límite" \
     registra_al_arrancar
-verificar 12 "Al volver identidad, un aviso para $VICERRECTOR y uno para $RESPONSABLE" avisa_al_volver
-verificar 13 "La bitácora: PLAZO_VENCIDO por el sistema, con 1 día de atraso" en_la_bitacora
-verificar 14 "La tarjeta dice VENCIDO hace 1 día, y las acciones de $RESPONSABLE no cambian" \
+verificar 13 "Al volver identidad, un aviso para $VICERRECTOR y uno para $RESPONSABLE" avisa_al_volver
+verificar 14 "La bitácora: PLAZO_VENCIDO por el sistema, con 1 día de atraso" en_la_bitacora
+verificar 15 "La tarjeta dice VENCIDO hace 1 día, y las acciones de $RESPONSABLE no cambian" \
     vencido_sin_bloquear
-verificar 15 "Otro arranque el mismo día: ni otro vencimiento ni otro aviso" sin_repetir
+verificar 16 "Otro arranque el mismo día: ni otro vencimiento ni otro aviso" sin_repetir
 
 if ((fallas > 0)); then
     echo "El avance por etapas de punta a punta: $fallas paso(s) fallan."

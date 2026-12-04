@@ -1,5 +1,6 @@
 package ec.mdd.validacionocs.aplicacion;
 
+import ec.mdd.validacionocs.dominio.TipoDeEtapa;
 import ec.mdd.validacionocs.puertos.entrada.ConsultarEtapaDelConsolidado;
 import ec.mdd.validacionocs.puertos.salida.RepositorioProceso;
 import java.time.Instant;
@@ -25,5 +26,13 @@ public final class EtapaDelConsolidadoServicio implements ConsultarEtapaDelConso
                 .filter(uno -> uno.distributivoCreadoEn().equals(distributivoCreadoEn))
                 .map(uno -> uno.estado().admiteCambiosEnElConsolidado())
                 .orElse(true);
+    }
+
+    @Override
+    public String etapa(String periodo, Instant distributivoCreadoEn) {
+        return procesos.estadoCompartido(periodo)
+                .filter(uno -> uno.distributivoCreadoEn().equals(distributivoCreadoEn))
+                .map(uno -> uno.estado().name())
+                .orElse(TipoDeEtapa.BORRADOR_CARRERA.name());
     }
 }

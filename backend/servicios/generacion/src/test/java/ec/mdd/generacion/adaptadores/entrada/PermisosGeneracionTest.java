@@ -26,7 +26,8 @@ import org.springframework.test.web.servlet.MockMvc;
     ActividadesControlador.class,
     CargaHorariaControlador.class,
     PanelControlador.class,
-    ConsolidadoControlador.class
+    ConsolidadoControlador.class,
+    PlanificacionDeUnidadControlador.class
 })
 @ImportAutoConfiguration({SeguridadProcesoAutoConfiguracion.class, ErroresAutoConfiguracion.class})
 @Import({
@@ -37,6 +38,7 @@ import org.springframework.test.web.servlet.MockMvc;
     CargaHorariaContratoTest.Dobles.class,
     PanelContratoTest.Dobles.class,
     ConsolidadoContratoTest.Dobles.class,
+    PlanificacionDeUnidadContratoTest.Dobles.class,
     ErroresGeneracion.class,
     ErroresEntreProcesos.class
 })
@@ -55,7 +57,7 @@ class PermisosGeneracionTest {
     void dadoElContratoDeGeneracion_cuandoSeVerificaCadaOperacion_entoncesExigeSuPermiso() {
         assertThat(verificador.operaciones())
                 .extracting(VerificadorDePermisos.OperacionProtegida::toString)
-                .hasSize(18)
+                .hasSize(21)
                 .anySatisfy(operacion -> assertThat(operacion).contains("/afinidad"))
                 .anySatisfy(operacion -> assertThat(operacion).contains("/sugerencia"))
                 .anySatisfy(operacion -> assertThat(operacion).contains("/carga-horaria"))

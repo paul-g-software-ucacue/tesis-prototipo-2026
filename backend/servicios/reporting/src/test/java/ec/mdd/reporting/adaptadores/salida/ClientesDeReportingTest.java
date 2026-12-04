@@ -176,8 +176,10 @@ class ClientesDeReportingTest {
                         + "\"horas\":8.00}],\"actividades\":[{\"codigo\":\"141-a\","
                         + "\"nombre\":\"Proyecto\",\"componente\":\"INVESTIGACION\","
                         + "\"carrera\":\"TDS\",\"horas\":2.50,\"nombreProyecto\":\"Suelos\","
-                        + "\"proyecto\":\"INV-01\"}],"
-                        + "\"horas\":{\"clase\":8.00,\"otrasDocencia\":0,\"investigacion\":2.50,"
+                        + "\"proyecto\":\"INV-01\"},{\"codigo\":\"141-a\",\"nombre\":\"Proyecto\","
+                        + "\"componente\":\"INVESTIGACION\",\"unidad\":\"G-INV\",\"horas\":2,"
+                        + "\"nombreProyecto\":\"Eficiencia\",\"proyecto\":\"INV-02\"}],"
+                        + "\"horas\":{\"clase\":8.00,\"otrasDocencia\":0,\"investigacion\":4.50,"
                         + "\"vinculacion\":0,\"gestion\":0}},{\"hash\":\""
                         + HASH
                         + "\",\"docente\":{\"identificacion\":\"0109990020\","
@@ -194,6 +196,11 @@ class ClientesDeReportingTest {
         assertThat(ana.asignaturas().get(0).codigoCarrera()).contains("TDS");
         assertThat(ana.actividades().get(0).codigoCarrera()).contains("TDS");
         assertThat(ana.actividades().get(0).codigoProyecto()).contains("INV-01");
+        // F08-H02, D-125: la de una unidad lleva el código de la unidad como carrera, y su
+        // proyecto.
+        assertThat(ana.actividades().get(1).codigoCarrera()).contains("G-INV");
+        assertThat(ana.actividades().get(1).codigoProyecto()).contains("INV-02");
+        assertThat(ana.actividades().get(1).unidadOProyecto()).isEqualTo("Eficiencia");
         assertThat(leidas.cargas().get(1).docente().tipoIdentificacion()).isEmpty();
         assertThat(leidas.cargas().get(1).docente().dedicacion()).isEmpty();
         // F19-H02 (D-120): un contenido sin inconsistencias registradas.

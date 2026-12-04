@@ -47,7 +47,7 @@ class MensajesDeTransicionTest {
                             assertThat(mensaje.enlace()).isEqualTo("/consolidado");
                         });
         assertThat(conUnidades.get(0).destino().rol()).isEqualTo("GESTOR_UNIDAD");
-        assertThat(conUnidades.get(0).enlace()).isEqualTo("/");
+        assertThat(conUnidades.get(0).enlace()).isEqualTo("/proyectos");
     }
 
     @Test

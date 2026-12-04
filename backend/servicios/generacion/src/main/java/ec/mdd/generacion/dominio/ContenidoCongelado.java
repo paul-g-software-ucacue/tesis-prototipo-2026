@@ -126,6 +126,7 @@ public record ContenidoCongelado(
                                                 una.nombreActividad(),
                                                 una.componente(),
                                                 una.carrera(),
+                                                una.unidad(),
                                                 una.proyecto(),
                                                 una.nombreProyecto(),
                                                 una.horas()))

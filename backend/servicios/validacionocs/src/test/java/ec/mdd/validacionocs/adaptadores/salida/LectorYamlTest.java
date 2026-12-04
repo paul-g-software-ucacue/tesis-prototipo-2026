@@ -61,7 +61,7 @@ class LectorYamlTest {
                                 OptionalInt.of(15)),
                         tuple(
                                 TipoDeEtapa.BORRADOR_UNIDADES,
-                                false,
+                                true,
                                 "GESTOR_UNIDAD",
                                 OptionalInt.of(10)),
                         tuple(

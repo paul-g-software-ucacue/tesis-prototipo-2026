@@ -430,14 +430,20 @@ class DatosDesdeProcesoDatosTest {
                 RUTA_PROYECTOS_Y_CARGOS,
                 200,
                 "{\"proyectos\":[{\"codigo\":\"INV-2025-01\",\"nombre\":\"Monitoreo\","
-                        + "\"tipo\":\"INVESTIGACION\"}],\"cargos\":[\"RECTOR\"]}");
+                        + "\"tipo\":\"INVESTIGACION\",\"horasAprobadas\":10,"
+                        + "\"unidad\":\"G-INV\"}],\"cargos\":[\"RECTOR\"]}");
 
+        // F08-H02, D-125: las horas aprobadas del participante y la unidad del proyecto.
         assertThat(datos.proyectosYCargos(DOCENTE, PERIODO))
                 .contains(
                         new ProyectosYCargosDelDocente(
                                 List.of(
                                         new ProyectoDelDocente(
-                                                "INV-2025-01", "Monitoreo", "INVESTIGACION")),
+                                                "INV-2025-01",
+                                                "Monitoreo",
+                                                "INVESTIGACION",
+                                                new java.math.BigDecimal("10"),
+                                                "G-INV")),
                                 List.of("RECTOR")));
         assertThat(receptor.direccionesConsultadas().getLast()).endsWith("?periodo=2026-I");
     }

@@ -21,6 +21,8 @@
 # Desde F06-H01: la formación del docente para Generación, por una ruta interna, sin datos de
 # contacto ni de contrato (ADR-023, principio IX). Desde F06-H02: los docentes activos con esa
 # formación y sus horas contratadas, para la sugerencia (RF-25).
+# Desde F08-H02: los proyectos del docente para Generación traen sus horas de participante y la unidad
+# del proyecto, para el tope común de las horas aprobadas (D-124, D-125).
 openapi: 3.0.3
 info:
   title: MDD · Docentes
@@ -900,7 +902,7 @@ components:
             $ref: '#/components/schemas/TipoDeCargo'
     ProyectoDelDocente:
       type: object
-      required: [codigo, nombre, tipo]
+      required: [codigo, nombre, tipo, horasAprobadas]
       properties:
         codigo:
           $ref: '#/components/schemas/CodigoDeProyecto'
@@ -908,6 +910,14 @@ components:
           type: string
         tipo:
           $ref: '#/components/schemas/TipoDeProyecto'
+        horasAprobadas:
+          description: Las horas semanales aprobadas del docente como participante del proyecto (D-125).
+          type: number
+        unidad:
+          description: >-
+            La unidad del proyecto: la unidad activa de la gestión de su tipo (D-124). No viene si no
+            hay una sola.
+          type: string
     DocenteActivo:
       description: Lo que Generación necesita de un docente activo (principio IX).
       type: object
@@ -1599,6 +1609,13 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MotivoNoAsignable'
+        unidad:
+          description: >-
+            La unidad del proyecto: la activa de la gestión de su tipo (D-124). La pantalla pide con
+            ella la planificación de la unidad (F08-H02, D-125). No viene si no hay una sola.
+          type: string
+          pattern: '^[A-Z0-9_-]{1,20}$'
+          example: G-INV
     TipoDeUnidad:
       type: string
       enum: [SEDE_MATRIZ, SEDE, EXTENSION, CAMPUS, GOBIERNO, UNIDAD_ACADEMICA, GESTION, COMISION]

@@ -153,6 +153,59 @@ class ConsultarActividadesServicioTest {
                 .containsExactly("TDS");
     }
 
+    @Test
+    void dadaUnaConfirmacionDeUnidad_cuandoSeConsulta_entoncesVaEnSuUnidadYNoEnUnaCarrera() {
+        // F08-H02, D-125, FR-014: la planificación se crea con la primera confirmación.
+        conPlanificacion(
+                List.of("TDS"),
+                actividad("TDS", "1", "ALVAREZ LUIS", "140-b", "3"),
+                ActividadNoLectiva.deUnidad(
+                        "G-INV",
+                        "1",
+                        "ALVAREZ LUIS",
+                        "141-a",
+                        "Investigar",
+                        Componente.INVESTIGACION,
+                        "INV-2026-02",
+                        "Eficiencia energética",
+                        new BigDecimal("2"),
+                        Instant.parse("2026-12-03T15:00:00Z"),
+                        "gestion.demo"));
+
+        var delPeriodo = servicio.actividades(PERIODO, TODAS);
+
+        assertThat(delPeriodo.carreras().getFirst().docentes().getFirst().actividades())
+                .extracting(ActividadNoLectiva::actividad)
+                .containsExactly("140-b");
+        assertThat(delPeriodo.unidades())
+                .singleElement()
+                .satisfies(
+                        unidad -> {
+                            assertThat(unidad.unidad()).isEqualTo("G-INV");
+                            assertThat(unidad.docentes().getFirst().actividades())
+                                    .extracting(ActividadNoLectiva::unidad)
+                                    .containsExactly("G-INV");
+                        });
+        // Quien solo ve su carrera no ve las unidades.
+        assertThat(servicio.actividades(PERIODO, Optional.of("TDS")).unidades()).isEmpty();
+    }
+
+    private void conPlanificacion(List<String> carreras, ActividadNoLectiva... actividades) {
+        when(distributivos.vigenteDe(PERIODO))
+                .thenReturn(
+                        Optional.of(
+                                new VersionDistributivo(
+                                        UUID.randomUUID(),
+                                        1,
+                                        EstadoDeVersion.EDITABLE,
+                                        carreras.stream().map(ParcialCarrera::nuevo).toList(),
+                                        List.of(),
+                                        List.of(actividades),
+                                        List.of(
+                                                new ec.mdd.generacion.dominio.PlanificacionDeUnidad(
+                                                        "G-INV")))));
+    }
+
     private void con(List<String> carreras, ActividadNoLectiva... actividades) {
         when(distributivos.vigenteDe(PERIODO))
                 .thenReturn(

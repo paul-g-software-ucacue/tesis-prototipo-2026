@@ -242,6 +242,9 @@ class ProyectosContratoTest {
         assertThat(JsonPath.<List<String>>read(cuerpo(resultado), "$[0].participantes[*].nombre"))
                 .hasSize(2)
                 .allMatch(nombre -> !nombre.isBlank());
+        // F08-H02, D-125: cada proyecto dice su unidad, con la que se pide su planificación.
+        assertThat(JsonPath.<List<String>>read(cuerpo(resultado), "$[*].unidad"))
+                .containsOnly("G-INV");
         contrato.validar(resultado);
     }
 
@@ -255,6 +258,10 @@ class ProyectosContratoTest {
         assertThat(JsonPath.<List<String>>read(cuerpo(resultado), "$[*].codigo"))
                 .hasSize(9)
                 .noneMatch(codigo -> codigo.startsWith("INV-"));
+        assertThat(
+                        JsonPath.<List<String>>read(
+                                cuerpo(resultado), "$[?(@.tipo == 'VINCULACION')].unidad"))
+                .containsOnly("G-VIN");
     }
 
     @Test

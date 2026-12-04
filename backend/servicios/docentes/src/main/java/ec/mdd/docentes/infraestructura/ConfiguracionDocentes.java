@@ -102,8 +102,11 @@ public class ConfiguracionDocentes {
     /** Los proyectos y cargos de un docente, para otros procesos (F06-H04, ADR-023). */
     @Bean
     public ConsultarProyectosYCargos consultarProyectosYCargos(
-            RepositorioDocentes docentes, ConsultarProyectos proyectos, ConsultarCargos cargos) {
-        return new ConsultarProyectosYCargosServicio(docentes, proyectos, cargos);
+            RepositorioDocentes docentes,
+            ConsultarProyectos proyectos,
+            ConsultarCargos cargos,
+            ReferenciasAcademicas referencias) {
+        return new ConsultarProyectosYCargosServicio(docentes, proyectos, cargos, referencias);
     }
 
     /** Los docentes activos, para otros procesos (F06-H02, ADR-023). */

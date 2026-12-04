@@ -2,6 +2,8 @@
 // «Proyectos», ve solo los de su unidad (los filtra el servidor, D-124), despliega los participantes
 // con el teclado, filtra los no asignables y no ve acciones de escritura. Sin unidad, ve el aviso
 // del catálogo. La accesibilidad, con axe-core (WCAG 2.1 AA), con el detalle desplegado.
+// Desde F08-H02 (D-125), en la planificación de la unidad: confirma las horas de un participante con
+// el teclado y oye el resultado; axe sobre el diálogo, ya en opacidad 1.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { ingresar, simularApi } from './simulacion';
@@ -161,6 +163,140 @@ test.describe('accesibilidad de «Proyectos» para el Gestor', () => {
   test('el aviso sin unidad', async ({ page }) => {
     await abrir(page, false);
     await expect(page.getByRole('alert').filter({ hasText: 'Falta tu unidad' })).toBeVisible();
+    await sinFallas(page);
+  });
+});
+
+// --- F08-H02, D-125: confirmar las horas en la planificación de la unidad ---
+
+const PLANIFICACION = {
+  creado: true,
+  etapaAbierta: true,
+  confirmaciones: [] as Record<string, unknown>[],
+  deLasCarreras: [{ docente: '0109990218', proyecto: 'VIN-2026-01', carrera: 'MA', horas: 2 }],
+};
+
+const POSIBLES = {
+  docente: '0109990218',
+  actividades: [
+    {
+      actividad: '142-a',
+      nombre: 'Vincular con la sociedad',
+      componente: 'VINCULACION',
+      disponible: true,
+      exigeProyecto: true,
+      proyectos: [{ codigo: 'VIN-2026-01', nombre: VINCULACION.nombre }],
+    },
+    {
+      actividad: '142-b',
+      nombre: 'Coordinar un proyecto de vinculación',
+      componente: 'VINCULACION',
+      disponible: true,
+      exigeProyecto: true,
+      proyectos: [{ codigo: 'VIN-2026-01', nombre: VINCULACION.nombre }],
+    },
+  ],
+};
+
+async function abrirLaPlanificacion(pagina: Page) {
+  const confirmadas: Record<string, unknown>[] = [];
+  await simularApi(pagina, { sesion: GESTOR });
+  await pagina.route('**/api/docentes/referencias', (ruta) => ruta.fulfill({ json: REFERENCIAS }));
+  await pagina.route('**/api/docentes/proyectos*', (ruta) =>
+    ruta.fulfill({ json: [{ ...VINCULACION, asignable: true, motivos: [], unidad: 'G-VIN' }] }),
+  );
+  await pagina.route('**/api/generacion/periodos/2026-II/unidades/G-VIN/planificacion', (ruta) =>
+    ruta.fulfill({ json: { ...PLANIFICACION, confirmaciones: confirmadas } }),
+  );
+  await pagina.route(
+    '**/api/generacion/periodos/2026-II/docentes/0109990218/actividades-posibles',
+    (ruta) => ruta.fulfill({ json: POSIBLES }),
+  );
+  await pagina.route(
+    '**/api/generacion/periodos/2026-II/unidades/G-VIN/docentes/0109990218/actividades/*',
+    async (ruta) => {
+      const cuerpo = ruta.request().postDataJSON() as { horas: number; proyecto: string };
+      const actividad = ruta.request().url().split('/').at(-1) ?? '';
+      confirmadas.push({
+        docente: '0109990218',
+        nombreDocente: 'DOCENTE FICTICIO DOS',
+        actividad,
+        nombreActividad: 'Coordinar un proyecto de vinculación',
+        componente: 'VINCULACION',
+        proyecto: cuerpo.proyecto,
+        nombreProyecto: VINCULACION.nombre,
+        horas: cuerpo.horas,
+      });
+      await ruta.fulfill({
+        json: {
+          actividad: {
+            actividad,
+            nombre: 'Coordinar un proyecto de vinculación',
+            componente: 'VINCULACION',
+            horas: cuerpo.horas,
+          },
+        },
+      });
+    },
+  );
+  await pagina.goto('/iniciar-sesion');
+  await ingresar(pagina, 'gestion.demo');
+  await pagina.getByRole('link', { name: 'Proyectos' }).click();
+  const tabla = pagina.getByRole('table', { name: 'Proyectos' });
+  const boton = tabla.getByRole('button', { name: 'Ver participantes de VIN-2026-01' });
+  await boton.focus();
+  await pagina.keyboard.press('Enter');
+  const detalle = pagina.getByRole('table', { name: 'Participantes de VIN-2026-01' });
+  await expect(detalle).toContainText('MA: 2 h');
+  return detalle;
+}
+
+test('el Gestor confirma las horas de un participante con el teclado y oye el resultado', async ({
+  page,
+}) => {
+  const detalle = await abrirLaPlanificacion(page);
+  // 8 aprobadas y 2 de la carrera MA: quedan 6.
+  await expect(detalle).toContainText('6 h');
+
+  await detalle.getByRole('button', { name: 'Confirmar horas de DOCENTE FICTICIO DOS' }).focus();
+  await page.keyboard.press('Enter');
+  const dialogo = page.getByRole('dialog', { name: 'Confirmar horas' });
+  await expect(dialogo).toBeVisible();
+  await expect(dialogo.getByText(/Quedan 6 h de las aprobadas/)).toBeVisible();
+  await dialogo.getByLabel('Actividad').selectOption('142-b');
+  await dialogo.getByLabel('Horas semanales').focus();
+  await page.keyboard.type('6');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(dialogo.getByRole('button', { name: 'Confirmar' })).toBeFocused();
+  await page.keyboard.press('Enter');
+
+  await expect(dialogo).toBeHidden();
+  await expect(page.getByRole('status').filter({ hasText: 'Horas guardadas' })).toHaveText(
+    'Horas guardadas para DOCENTE FICTICIO DOS.',
+  );
+  await expect(detalle).toContainText('6 h · Coordinar un proyecto de vinculación');
+  await expect(detalle).toContainText('0 h');
+});
+
+test.describe('accesibilidad de la confirmación de horas', () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', 'axe-core corre solo en Chromium');
+
+  test('el detalle con las acciones y el diálogo abierto, con las horas marcadas en rojo', async ({
+    page,
+  }) => {
+    const detalle = await abrirLaPlanificacion(page);
+    await sinFallas(page);
+
+    await detalle.getByRole('button', { name: 'Confirmar horas de DOCENTE FICTICIO DOS' }).click();
+    const dialogo = page.getByRole('dialog', { name: 'Confirmar horas' });
+    // Sin esperar a que termine la transición, axe mide el contraste a media opacidad.
+    await expect(page.locator('.MuiDialog-container')).toHaveCSS('opacity', '1');
+    await sinFallas(page);
+
+    await dialogo.getByLabel('Horas semanales').fill('9');
+    await dialogo.getByRole('button', { name: 'Confirmar' }).click();
+    await expect(dialogo.getByText('Pasa las 6 h que quedan de las aprobadas.')).toBeVisible();
     await sinFallas(page);
   });
 });

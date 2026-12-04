@@ -121,7 +121,7 @@ public record ConsolidadoDelPeriodo(
                                 .filter(una -> una.carrera().equals(carrera))
                                 .toList(),
                         version.actividades().stream()
-                                .filter(una -> una.carrera().equals(carrera))
+                                .filter(una -> carrera.equals(una.carrera()))
                                 .toList(),
                         oferta));
     }

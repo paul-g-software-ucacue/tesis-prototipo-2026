@@ -4,6 +4,7 @@ import ec.mdd.generacion.dominio.ActividadNoLectiva;
 import ec.mdd.generacion.dominio.EstadoDeVersion;
 import ec.mdd.generacion.dominio.EstadoDelParcial;
 import ec.mdd.generacion.dominio.ParcialCarrera;
+import ec.mdd.generacion.dominio.PlanificacionDeUnidad;
 import ec.mdd.generacion.dominio.Propuesta;
 import ec.mdd.generacion.dominio.VersionDistributivo;
 import ec.mdd.generacion.puertos.entrada.DistributivoRepetido;
@@ -36,6 +37,17 @@ public interface RepositorioDistributivos {
 
     /** Agrega un parcial a la versión. */
     void agregarParcial(UUID version, ParcialCarrera parcial);
+
+    /** Agrega a la versión la planificación de una unidad, si no la tiene (D-125). */
+    void agregarPlanificacion(UUID version, PlanificacionDeUnidad planificacion);
+
+    /**
+     * Quita una actividad de la planificación de una unidad (D-125).
+     *
+     * @return si existía
+     */
+    boolean quitarActividadDeUnidad(
+            UUID version, String unidad, String docente, String actividad, String proyecto);
 
     /** Guarda la propuesta; reemplaza la de esa asignatura-paralelo. */
     void guardarPropuesta(UUID version, Propuesta propuesta);

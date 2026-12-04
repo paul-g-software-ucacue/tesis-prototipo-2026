@@ -9,6 +9,7 @@ import ec.mdd.generacion.adaptadores.salida.RepositorioDistributivosJdbc;
 import ec.mdd.generacion.adaptadores.salida.RepositorioJustificacionesJdbc;
 import ec.mdd.generacion.adaptadores.salida.TransaccionSpring;
 import ec.mdd.generacion.aplicacion.AsignarActividadServicio;
+import ec.mdd.generacion.aplicacion.ConfirmarHorasDeUnidadServicio;
 import ec.mdd.generacion.aplicacion.ConsolidarServicio;
 import ec.mdd.generacion.aplicacion.ConsultarActividadesPosiblesServicio;
 import ec.mdd.generacion.aplicacion.ConsultarActividadesServicio;
@@ -18,6 +19,7 @@ import ec.mdd.generacion.aplicacion.ConsultarConsolidadoServicio;
 import ec.mdd.generacion.aplicacion.ConsultarContenidoCongeladoServicio;
 import ec.mdd.generacion.aplicacion.ConsultarPanelServicio;
 import ec.mdd.generacion.aplicacion.ConsultarParcialesServicio;
+import ec.mdd.generacion.aplicacion.ConsultarPlanificacionDeUnidadServicio;
 import ec.mdd.generacion.aplicacion.ConsultarSugerenciaServicio;
 import ec.mdd.generacion.aplicacion.ContenidoCongeladoServicio;
 import ec.mdd.generacion.aplicacion.CrearDistributivoServicio;
@@ -28,6 +30,7 @@ import ec.mdd.generacion.aplicacion.JustificarInconsistenciaServicio;
 import ec.mdd.generacion.aplicacion.ParcialesDelDistributivoServicio;
 import ec.mdd.generacion.aplicacion.ProponerDocenteServicio;
 import ec.mdd.generacion.puertos.entrada.AsignarActividad;
+import ec.mdd.generacion.puertos.entrada.ConfirmarHorasDeUnidad;
 import ec.mdd.generacion.puertos.entrada.Consolidar;
 import ec.mdd.generacion.puertos.entrada.ConsultarActividades;
 import ec.mdd.generacion.puertos.entrada.ConsultarActividadesPosibles;
@@ -37,6 +40,7 @@ import ec.mdd.generacion.puertos.entrada.ConsultarConsolidado;
 import ec.mdd.generacion.puertos.entrada.ConsultarContenidoCongelado;
 import ec.mdd.generacion.puertos.entrada.ConsultarPanel;
 import ec.mdd.generacion.puertos.entrada.ConsultarParciales;
+import ec.mdd.generacion.puertos.entrada.ConsultarPlanificacionDeUnidad;
 import ec.mdd.generacion.puertos.entrada.ConsultarSugerencia;
 import ec.mdd.generacion.puertos.entrada.ContenidoCongelado;
 import ec.mdd.generacion.puertos.entrada.EnRevision;
@@ -211,6 +215,32 @@ public class ConfiguracionGeneracion {
             Transaccion transaccion) {
         return new AsignarActividadServicio(
                 datos, actividades, distributivos, registro, transaccion, Clock.systemUTC());
+    }
+
+    /** Confirmar y quitar las horas de los proyectos de una unidad (F08-H02, D-125). */
+    @Bean
+    public ConfirmarHorasDeUnidad confirmarHorasDeUnidad(
+            DatosParaSugerencia datos,
+            DatosParaActividades actividades,
+            RepositorioDistributivos distributivos,
+            RegistroDeCambios registro,
+            Transaccion transaccion,
+            EtapaDelConsolidado etapas) {
+        return new ConfirmarHorasDeUnidadServicio(
+                datos,
+                actividades,
+                distributivos,
+                registro,
+                transaccion,
+                etapas,
+                Clock.systemUTC());
+    }
+
+    /** La planificación de una unidad (F08-H02, D-125). */
+    @Bean
+    public ConsultarPlanificacionDeUnidad consultarPlanificacionDeUnidad(
+            RepositorioDistributivos distributivos, EtapaDelConsolidado etapas) {
+        return new ConsultarPlanificacionDeUnidadServicio(distributivos, etapas);
     }
 
     /** Lo que el formulario puede ofrecer para un docente (RN-22, RN-25). */

@@ -108,10 +108,10 @@ class ConfiguracionContratoTest {
         String cuerpo = resultado.getResponse().getContentAsString();
         assertThat(cuerpo)
                 .contains("\"codigo\":\"RN23_MARGEN_INSUFICIENTE\"")
-                .contains("\"ultimoPlazo\":\"2027-01-02\"")
+                .contains("\"ultimoPlazo\":\"2027-01-12\"")
                 .contains("\"fechaDeRemision\":\"2026-12-20\"")
-                .contains("\"diasDeMargen\":-13")
-                .contains("Le faltan 13 días");
+                .contains("\"diasDeMargen\":-23")
+                .contains("Le faltan 23 días");
         contrato.validar(resultado);
     }
 

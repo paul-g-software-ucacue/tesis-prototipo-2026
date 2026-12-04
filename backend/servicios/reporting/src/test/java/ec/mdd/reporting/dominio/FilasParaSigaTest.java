@@ -64,6 +64,31 @@ class FilasParaSigaTest {
     }
 
     @Test
+    void dadaUnaActividadDeUnaUnidad_cuandoSeArma_entoncesSuCarreraEsElCodigoDeLaUnidad() {
+        // F08-H02, D-125: SIGA pide una carrera; la de una unidad es el código de la unidad.
+        ContenidoDelDocente ana =
+                new ContenidoDelDocente(
+                        HASH,
+                        ANA,
+                        List.of(asignatura("BD-301", "A", "4")),
+                        List.of(
+                                new FilaDeActividad(
+                                        Componente.INVESTIGACION,
+                                        "141-a",
+                                        "Actividad",
+                                        "Eficiencia",
+                                        new BigDecimal("2"),
+                                        "G-INV",
+                                        "INV-02")),
+                        horas("4", "0", "2", "0", "0"));
+
+        FilaSiga deLaUnidad = armar(ana).filas().get(1);
+
+        assertThat(deLaUnidad.carrera()).isEqualTo("G-INV");
+        assertThat(deLaUnidad.proyecto()).contains("INV-02");
+    }
+
+    @Test
     void dadosVariosDocentes_cuandoSeArma_entoncesOrdenaPorDocenteComponenteYCodigo() {
         ContenidoDelDocente ana =
                 new ContenidoDelDocente(

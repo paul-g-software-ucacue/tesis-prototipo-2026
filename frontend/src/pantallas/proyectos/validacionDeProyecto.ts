@@ -223,3 +223,18 @@ export function erroresEn(valores: ValoresDelProyecto, nuevo: boolean): Record<s
   }
   return errores;
 }
+
+// --- F08-H02, D-125: las horas de una confirmación ---
+
+const HORAS_DE_CONFIRMACION = /^\d{1,2}([.,]\d{1,2})?$/;
+const TOPE_DE_HORAS_DE_CONFIRMACION = 40;
+
+/** Las horas escritas, o nada si no son válidas. */
+export function horasEscritas(texto: string) {
+  const limpio = texto.trim();
+  if (!HORAS_DE_CONFIRMACION.test(limpio)) {
+    return undefined;
+  }
+  const valor = Number(limpio.replace(',', '.'));
+  return valor > 0 && valor <= TOPE_DE_HORAS_DE_CONFIRMACION ? valor : undefined;
+}

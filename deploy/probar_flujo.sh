@@ -422,9 +422,10 @@ advierte_a_60_dias() {
     [[ $estado == 200 ]] || return 1
     local hoy
     hoy=$(TZ=America/Guayaquil date +%F)
-    jq -e --arg u "$(date -d "$hoy +43 days" +%F)" --arg r "$(date -d "$hoy +30 days" +%F)" \
+    # Desde F08-H02 (D-125), la plantilla suma los 10 días de la planificación de la unidad: 53.
+    jq -e --arg u "$(date -d "$hoy +53 days" +%F)" --arg r "$(date -d "$hoy +30 days" +%F)" \
         '.advertencias | length == 1 and .[0].codigo == "RN23_MARGEN_INSUFICIENTE"
-            and .[0].ultimoPlazo == $u and .[0].fechaDeRemision == $r and .[0].diasDeMargen == -13
+            and .[0].ultimoPlazo == $u and .[0].fechaDeRemision == $r and .[0].diasDeMargen == -23
             and .[0].diasAntesDelInicio == 30' <<<"$cuerpo" >/dev/null || return 1
     pedir GET "$(ruta "$cercano")" "Bearer $token_admin"
     jq -e '.advertencias[0].codigo == "RN23_MARGEN_INSUFICIENTE"' <<<"$cuerpo" >/dev/null
@@ -472,7 +473,7 @@ verificar 13 "Con los procesos de vuelta se carga la versión 3" vuelve_con_los_
 verificar 14 "Fuera de Planificación se ve y no se carga: 409" fuera_de_planificacion
 verificar 15 "Cada carga queda con su texto, quién y cuándo" queda_quien_y_cuando
 verificar 16 "El contenido de los archivos no va a los registros" el_contenido_no_va_a_los_registros
-verificar 17 "RN-23: a 60 días del inicio, la plantilla se carga con RN23_MARGEN_INSUFICIENTE y 13 días de menos" \
+verificar 17 "RN-23: a 60 días del inicio, la plantilla se carga con RN23_MARGEN_INSUFICIENTE y 23 días de menos" \
     advierte_a_60_dias
 verificar 18 "RN-23: a 120 días, la plantilla se carga sin advertencias" no_advierte_a_120_dias
 verificar 19 "RN-23: sin versión de normativa, la carga vigente de $periodo dice RN23_SIN_NORMATIVA" \

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.groups.Tuple.tuple;
 
 import ec.mdd.generacion.dominio.CargoNoVigente;
+import ec.mdd.generacion.dominio.HorasDelProyectoExcedidas;
 import ec.mdd.generacion.dominio.InformeDemasiadoGrande;
 import ec.mdd.generacion.dominio.InformeNoEsPdf;
 import ec.mdd.generacion.dominio.ParcialNoEditable;
@@ -17,6 +18,7 @@ import ec.mdd.generacion.puertos.entrada.DistributivoNoEncontrado;
 import ec.mdd.generacion.puertos.entrada.DistributivoRepetido;
 import ec.mdd.generacion.puertos.entrada.DocenteNoActivo;
 import ec.mdd.generacion.puertos.entrada.DocenteNoEncontrado;
+import ec.mdd.generacion.puertos.entrada.FueraDeLaEtapaDeUnidades;
 import ec.mdd.generacion.puertos.entrada.HorasExcedidas;
 import ec.mdd.generacion.puertos.entrada.InconsistenciaNoEncontrada;
 import ec.mdd.generacion.puertos.entrada.InconsistenciaNoJustificable;
@@ -54,6 +56,14 @@ class ErroresGeneracionTest {
                         entrada -> entrada.definicion().estado())
                 .containsExactlyInAnyOrder(
                         tuple(PeriodoNoEncontrado.class, "GENERACION_PERIODO_NO_ENCONTRADO", 404),
+                        tuple(
+                                FueraDeLaEtapaDeUnidades.class,
+                                "GENERACION_FUERA_DE_LA_ETAPA_DE_UNIDADES",
+                                409),
+                        tuple(
+                                HorasDelProyectoExcedidas.class,
+                                "GENERACION_HORAS_DEL_PROYECTO_EXCEDIDAS",
+                                409),
                         tuple(PeriodoSinAbrir.class, "GENERACION_PERIODO_SIN_ABRIR", 409),
                         tuple(ParaleloNoEncontrado.class, "GENERACION_PARALELO_NO_ENCONTRADO", 404),
                         tuple(ParaleloRetirado.class, "GENERACION_PARALELO_RETIRADO", 409),

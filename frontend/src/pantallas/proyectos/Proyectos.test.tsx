@@ -11,6 +11,9 @@ import { cerrarSesion, iniciarSesion } from '../../sesion/almacen';
 import { REFERENCIAS, RESUMENES } from '../docentes/datosDePrueba';
 import {
   INVESTIGACION,
+  INVESTIGACION_DE_LA_UNIDAD,
+  PLANIFICACION_ABIERTA,
+  POSIBLES_DEL_DIRECTOR,
   PRACTICAS_FUERA_DE_VIGENCIA,
   VINCULACION_FUERA_DE_VIGENCIA,
 } from './datosDePrueba';
@@ -355,6 +358,179 @@ describe('Proyectos', () => {
       await screen.findByRole('table', { name: 'Proyectos' });
       await usuario.selectOptions(screen.getByLabelText('Periodo'), '');
       expect(screen.getByLabelText('Mostrar')).toBeDisabled();
+    });
+  });
+
+  describe('la planificación de la unidad (F08-H02, D-125)', () => {
+    const PLANIFICACION = '/api/generacion/periodos/2026-II/unidades/G-INV/planificacion';
+    const DIRECTOR =
+      '/api/generacion/periodos/2026-II/unidades/G-INV/docentes/0109990010/actividades/141-b';
+    const INVESTIGADORA =
+      '/api/generacion/periodos/2026-II/unidades/G-INV/docentes/0109990028/actividades/141-a';
+
+    beforeEach(() => {
+      sesionCon(simulada, 'gestion.demo', GESTOR);
+      simulada.responder('GET', PROYECTOS, json(200, [INVESTIGACION_DE_LA_UNIDAD]));
+      simulada.responder('GET', PLANIFICACION, json(200, PLANIFICACION_ABIERTA));
+      simulada.responder(
+        'GET',
+        '/api/generacion/periodos/2026-II/docentes/0109990010/actividades-posibles',
+        json(200, POSIBLES_DEL_DIRECTOR),
+      );
+    });
+
+    async function abrirElDetalle(usuario: ReturnType<typeof userEvent.setup>) {
+      montarSpa('/proyectos');
+      const tabla = await screen.findByRole('table', { name: 'Proyectos' });
+      await usuario.click(
+        within(tabla).getByRole('button', { name: 'Ver participantes de INV-2025-01' }),
+      );
+      const detalle = await screen.findByRole('table', { name: 'Participantes de INV-2025-01' });
+      await within(detalle).findByText('Quedan');
+      return detalle;
+    }
+
+    it('por participante muestra las aprobadas, las confirmadas, las de las carreras y lo que queda', async () => {
+      const usuario = userEvent.setup();
+      const detalle = await abrirElDetalle(usuario);
+
+      const fila = within(detalle).getByText('CABRERA VAZQUEZ ANA GABRIELA').closest('tr');
+      expect(fila).not.toBeNull();
+      const celdas = within(fila as HTMLElement);
+      expect(celdas.getByText('4 h · Investigar en un proyecto')).toBeInTheDocument();
+      expect(celdas.getByText('TDS: 2 h')).toBeInTheDocument();
+      expect(celdas.getByText('4 h')).toBeInTheDocument();
+      const director = within(
+        within(detalle).getByText('PERALTA MALDONADO JUAN ANDRES').closest('tr') as HTMLElement,
+      );
+      expect(director.getByText('14 h')).toBeInTheDocument();
+    });
+
+    it('confirma con la actividad del tipo, valida las horas en pantalla y anuncia el resultado', async () => {
+      simulada.responder('PUT', DIRECTOR, () => json(200, { actividad: {} }));
+      const usuario = userEvent.setup();
+      await abrirElDetalle(usuario);
+
+      await usuario.click(
+        screen.getByRole('button', { name: 'Confirmar horas de PERALTA MALDONADO JUAN ANDRES' }),
+      );
+      const dialogo = await screen.findByRole('dialog', { name: 'Confirmar horas' });
+      const actividad = within(dialogo).getByLabelText('Actividad');
+      await within(dialogo).findByRole('option', {
+        name: '141 b) Dirigir un proyecto de investigación',
+      });
+      // Solo las del tipo del proyecto: la de vinculación no se ofrece.
+      expect(within(actividad).queryByText(/142 a\)/)).not.toBeInTheDocument();
+      await usuario.selectOptions(actividad, '141-b');
+
+      const horas = within(dialogo).getByLabelText('Horas semanales');
+      await escribir(usuario, horas, '0');
+      await usuario.click(within(dialogo).getByRole('button', { name: 'Confirmar' }));
+      expect(
+        within(dialogo).getByText(
+          'Escribe unas horas mayores que 0 y hasta 40, con hasta dos decimales.',
+        ),
+      ).toBeInTheDocument();
+      await usuario.clear(horas);
+      await escribir(usuario, horas, '14,5');
+      await usuario.click(within(dialogo).getByRole('button', { name: 'Confirmar' }));
+      expect(
+        within(dialogo).getByText('Pasa las 14 h que quedan de las aprobadas.'),
+      ).toBeInTheDocument();
+      expect(simulada.peticiones.some((una) => una.method === 'PUT')).toBe(false);
+
+      await usuario.clear(horas);
+      await escribir(usuario, horas, '14');
+      await usuario.click(within(dialogo).getByRole('button', { name: 'Confirmar' }));
+
+      expect(
+        await screen.findByText('Horas guardadas para PERALTA MALDONADO JUAN ANDRES.'),
+      ).toHaveAttribute('role', 'status');
+      const confirmada = simulada.peticiones.find((una) => una.method === 'PUT');
+      expect(await confirmada?.json()).toEqual({ horas: 14, proyecto: 'INV-2025-01' });
+      expect(screen.queryByRole('dialog', { name: 'Confirmar horas' })).not.toBeInTheDocument();
+    });
+
+    it('el 409 del tope o de las reglas se muestra en el diálogo, sin cerrarlo', async () => {
+      simulada.responder(
+        'PUT',
+        DIRECTOR,
+        json(409, {
+          titulo: 'Más horas que las aprobadas',
+          descripcion:
+            'Esas horas pasan las aprobadas para el participante en el proyecto. Revisa las aprobadas y las ya asignadas.',
+          codigo: 'GENERACION_HORAS_DEL_PROYECTO_EXCEDIDAS',
+          detalles: [
+            { campo: 'aprobadas', descripcion: '14 h.' },
+            { campo: 'asignadas', descripcion: '4 h.' },
+          ],
+        }),
+      );
+      const usuario = userEvent.setup();
+      await abrirElDetalle(usuario);
+      await usuario.click(
+        screen.getByRole('button', { name: 'Confirmar horas de PERALTA MALDONADO JUAN ANDRES' }),
+      );
+      const dialogo = await screen.findByRole('dialog', { name: 'Confirmar horas' });
+      await within(dialogo).findByRole('option', {
+        name: '141 b) Dirigir un proyecto de investigación',
+      });
+      await usuario.selectOptions(within(dialogo).getByLabelText('Actividad'), '141-b');
+      await escribir(usuario, within(dialogo).getByLabelText('Horas semanales'), '12');
+      await usuario.click(within(dialogo).getByRole('button', { name: 'Confirmar' }));
+
+      expect(await within(dialogo).findByText('Más horas que las aprobadas')).toBeInTheDocument();
+      expect(within(dialogo).getByText('14 h.')).toBeInTheDocument();
+    });
+
+    it('corrige con la actividad fija y quita con el resultado anunciado', async () => {
+      simulada.responder('PUT', INVESTIGADORA, json(200, { actividad: {} }));
+      simulada.responder('DELETE', INVESTIGADORA, new Response(null, { status: 204 }));
+      const usuario = userEvent.setup();
+      await abrirElDetalle(usuario);
+
+      await usuario.click(
+        screen.getByRole('button', {
+          name: 'Corregir las horas de CABRERA VAZQUEZ ANA GABRIELA en 141-a',
+        }),
+      );
+      const dialogo = await screen.findByRole('dialog', { name: 'Corregir horas' });
+      expect(
+        within(dialogo).getByText('Actividad: 141 a) Investigar en un proyecto.'),
+      ).toBeInTheDocument();
+      expect(within(dialogo).getByLabelText('Horas semanales')).toHaveValue('4');
+      // Quedan 4 h más las 4 h que se corrigen.
+      expect(within(dialogo).getByText(/Quedan 8 h de las aprobadas/)).toBeInTheDocument();
+      await usuario.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+
+      await usuario.click(
+        screen.getByRole('button', {
+          name: 'Quitar las horas de CABRERA VAZQUEZ ANA GABRIELA en 141-a',
+        }),
+      );
+      expect(
+        await screen.findByText('Horas quitadas a CABRERA VAZQUEZ ANA GABRIELA.'),
+      ).toBeInTheDocument();
+      const quitada = simulada.peticiones.find((una) => una.method === 'DELETE');
+      expect(new URL(quitada?.url ?? 'http://x').search).toBe('?proyecto=INV-2025-01');
+    });
+
+    it('fuera de la etapa no ofrece acciones y dice por qué', async () => {
+      simulada.responder(
+        'GET',
+        PLANIFICACION,
+        json(200, { ...PLANIFICACION_ABIERTA, etapaAbierta: false }),
+      );
+      const usuario = userEvent.setup();
+      const detalle = await abrirElDetalle(usuario);
+
+      expect(
+        screen.getByText(
+          /Las horas se confirman solo en la planificación de investigación y vinculación/,
+        ),
+      ).toBeInTheDocument();
+      expect(within(detalle).queryByRole('button')).not.toBeInTheDocument();
+      expect(within(detalle).queryByText('Acciones')).not.toBeInTheDocument();
     });
   });
 });

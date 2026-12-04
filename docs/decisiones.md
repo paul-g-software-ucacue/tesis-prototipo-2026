@@ -8,7 +8,7 @@ Este archivo es la **fuente única** de las decisiones que se toman durante el d
 - **ADR-NNN:** una decisión de arquitectura que afecta a más de una feature (constitución, sección 6, paso 4). Se registra **antes** de implementarla.
 - Los números no se reutilizan. Una decisión que reemplaza a otra la cita en «Modifica a» y la otra cambia su estado.
 - Cada entrada dice quién decidió, de dónde salió, qué cambia y qué documentos hay que poner al día.
-- **Siguiente número libre:** D-125 · ADR-025.
+- **Siguiente número libre:** D-126 · ADR-025.
 
 ## Índice
 
@@ -123,6 +123,7 @@ Este archivo es la **fuente única** de las decisiones que se toman durante el d
 | D-122 | 2026-12-01 | «Mi distributivo»: Reporting resuelve la identificación de la cuenta del docente en Usuarios y muestra su reporte individual de la versión publicada vigente; la publicación y la reforma llevan al docente a esa pantalla; `docente.demo` recibe la identificación de una docente ficticia con carga | Aceptada | RF-41, RF-45, RF-51, C-06, D-16, D-102, D-111, D-113, D-115 |
 | D-123 | 2026-12-01 | El acuse de recibo: Reporting lo guarda en una tabla propia, uno por docente, periodo y versión, sin cambios ni borrado y con su entrada en la bitácora en la misma transacción; el seguimiento de la versión vigente con el permiso nuevo «Acuses: lectura» para el Vicerrector, Talento Humano y el Administrador | Aceptada | RF-44, RF-51, C-06, D-16, D-63, D-113, D-115, D-117, D-120, D-122 |
 | D-124 | 2026-12-02 | La unidad del Gestor de investigación o de vinculación: Roles la guarda y el token la lleva; la unidad de un proyecto sale de su tipo (G07 investigación; G06 los demás); Docentes filtra los proyectos con «Proyectos: lectura» de alcance propio | Aceptada | D-16, D-62, D-64, D-73, D-76 |
+| D-125 | 2026-12-02 | La planificación de la unidad: las horas que confirma el Gestor son actividades no lectivas con dueño «unidad» en la versión; `BORRADOR_UNIDADES` activa por defecto; tope común de las horas aprobadas del participante; el hash suma las planificaciones solo si existen | Aceptada | D-89, D-99, D-113, D-119, D-124 |
 | ADR-020 | 2026-10-17 | Sesión por inactividad sin estado: token corto que la SPA renueva mientras hay actividad | Aceptada | ADR-014 (claims `nombre` e `inicio`, operación de renovación) |
 
 ---
@@ -2925,3 +2926,42 @@ La raíz del BCE se sacó de la cadena que trae el certificado de firma del auto
 - F08-H02 reutiliza `AlcanceDeUnidad` en Generación.
 
 **Documentos que hay que poner al día.** El glosario (`sdd/modelo_dominio.md` y su `.docx`), con «Unidad del gestor» y «Proyecto aprobado».
+
+## D-125. La planificación de la unidad: las horas que confirma el Gestor son actividades no lectivas con dueño «unidad» en la versión; `BORRADOR_UNIDADES` activa por defecto; tope común de las horas aprobadas del participante; el hash suma las planificaciones solo si existen
+
+- **Estado:** Aceptada · **Fecha:** 2026-12-02 · **Decidido por:** autor de la tesis (aprobada al empezar la implementación de F08-H02)
+- **Origen:** F08-H02 (#262); aclaraciones del 2026-12-02 de `specs/065-confirmar-horas-proyectos/spec.md` y su plan (`research.md` §1 a §11)
+- **Relacionadas:** RF-26, RF-28, RN-25, MD-01, MD-04, D-01, D-16, D-78, D-82, D-83, D-85, D-89, D-94, D-99, D-108, D-113, D-115, D-119, D-124; principios I, II, III, V, VI, VII y IX
+- **Modifica a:** D-89 en su consecuencia sobre `BORRADOR_UNIDADES`, que ahora queda activa por defecto
+
+**Decisión.**
+- **La planificación de la unidad:** `VersionDistributivo` suma una `PlanificacionDeUnidad(unidad)` por cada unidad que confirmó horas; existe desde la primera confirmación (`planificacion_unidad`, V12). No tiene estado: la abre y la cierra la etapa.
+- **El dueño de la actividad:** una confirmación es una `ActividadNoLectiva` con `unidad` en lugar de `carrera` (exactamente uno de los dos), y siempre con proyecto. Las reglas, los totales, el consolidado y lo congelado la cuentan sin otro camino. La bitácora usa `ACTIVIDAD_GUARDADA` y `ACTIVIDAD_QUITADA`, con `unidad` en el detalle.
+- **La etapa:** `flujo-por-defecto.yaml` activa `BORRADOR_UNIDADES`; vale para los procesos que se crean desde ahora. Generación pregunta a Aprobación `enPlanificacionDeUnidades` con el bloqueo compartido de D-99; fuera de ella, `GENERACION_FUERA_DE_LA_ETAPA_DE_UNIDADES` (409). La notificación de la etapa lleva al Gestor a `/proyectos`. La reforma sigue volviendo a `EN_CONSOLIDACION` (D-113) y copia las planificaciones.
+- **El tope común:** Docentes suma a cada proyecto del docente las horas del participante y la unidad del proyecto (D-124). Lo confirmado por el Gestor más lo asignado por las carreras contra un proyecto no pasa las horas aprobadas del participante: `GENERACION_HORAS_DEL_PROYECTO_EXCEDIDAS` (409), con las aprobadas y las asignadas. Vale también para el Coordinador.
+- **El hash y lo congelado:** el hash de la versión suma el de cada planificación (`UNIDAD:<código>`) solo si existe, así que las versiones sin planificaciones conservan el suyo. `ActividadCongelada` suma `unidad`.
+- **El CSV para SIGA:** la columna `carrera` de una actividad de la unidad lleva el código de la unidad; los códigos ya son internos y el layout los traduce (D-119).
+- **La API:** `confirmarHorasDeUnidad`, `quitarHorasDeUnidad` (`PROYECTOS:ESCRITURA`) y `consultarPlanificacionDeUnidad` (`PROYECTOS:LECTURA` o `DISTRIBUTIVO:LECTURA`), con `AlcanceDeUnidad`. `consultarActividadesPosibles` suma `PROYECTOS:ESCRITURA`.
+- **Los scripts:** los siete que envían todos los parciales suman el avance de `gestion.demo` en `BORRADOR_UNIDADES`.
+- **El glosario:** se precisan «Planificación de la unidad» y «Actividad no lectiva».
+
+**Por qué.**
+- RF-28 y D-01 piden validar con el total del docente en todas las carreras y unidades: las confirmaciones tienen que ser asignaciones del mismo agregado (MD-01).
+- D-89 dejó la etapa apagada porque las unidades no tenían parcial; la planificación es ese parcial.
+- El issue pide rechazar «indicando las horas aprobadas», y un tope común evita contar dos veces las horas de un participante.
+- Las versiones congeladas y publicadas no pueden cambiar de hash (D-115).
+
+**Alternativas.**
+- Guardar las horas en el parcial de la carrera base del docente, o en Docentes.
+- Un tipo `ConfirmacionDeHoras` aparte.
+- Que solo el Gestor asigne horas contra un proyecto, o topes separados.
+- Dejar la etapa apagada por defecto.
+- Para SIGA: la carrera base del docente o la primera carrera del proyecto.
+
+**Consecuencias.**
+- `datos`, `distributivo` y `salida` se despliegan de la misma versión; Generación migra al arrancar (V12).
+- Un periodo cuyo proceso de aprobación ya existe conserva su configuración: la etapa solo vale en los procesos nuevos.
+- Un periodo que quiera saltar la etapa carga una configuración que la desactive.
+
+**Documentos que hay que poner al día.** El glosario (`sdd/modelo_dominio.md` y su `.docx`), con «Planificación de la unidad» y «Actividad no lectiva».
+

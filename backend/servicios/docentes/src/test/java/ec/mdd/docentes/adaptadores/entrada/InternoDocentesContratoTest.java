@@ -183,8 +183,11 @@ class InternoDocentesContratoTest {
         assertThat(resultado.getResponse().getContentAsString())
                 .isEqualTo(
                         "{\"proyectos\":[{\"codigo\":\"INV-2025-01\",\"nombre\":\"Monitoreo\","
-                                + "\"tipo\":\"INVESTIGACION\"}],\"cargos\":[\"RECTOR\"]}")
-                .doesNotContain("correo", "telefono", "horas", "resolucion");
+                                + "\"tipo\":\"INVESTIGACION\",\"horasAprobadas\":10}],\"cargos\":[\"RECTOR\"]}")
+                // Sin datos de contacto ni de contrato (principio IX). Las horas del participante
+                // en el
+                // proyecto sí van: son el tope de lo que se le asigna (D-125).
+                .doesNotContain("correo", "telefono", "horasContratadas", "resolucion");
         contrato.validar(resultado);
     }
 

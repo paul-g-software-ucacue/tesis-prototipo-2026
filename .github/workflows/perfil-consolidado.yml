@@ -220,6 +220,11 @@ jobs:
         shell: bash
         run: deploy/probar_proyectos_unidad.sh
 
+      # F08-H02: el Gestor confirma las horas de los proyectos de su unidad (D-125). Borra lo que crea.
+      - name: Las horas de los proyectos de la unidad de punta a punta
+        shell: bash
+        run: deploy/probar_horas_unidad.sh
+
       - name: Las propuestas de punta a punta
         shell: bash
         run: deploy/probar_propuestas.sh

@@ -89,7 +89,7 @@ class InternoGeneracionContratoTest {
                                 + "\"carrera\":\"TDS\",\"nombreCarrera\":\"Software\","
                                 + "\"horas\":8.00}],\"actividades\":[{\"codigo\":\"141-a\","
                                 + "\"nombre\":\"Proyecto\",\"componente\":\"INVESTIGACION\","
-                                + "\"carrera\":\"TDS\",\"horas\":2.50,"
+                                + "\"horas\":2.50,\"carrera\":\"TDS\","
                                 + "\"nombreProyecto\":\"Suelos\",\"proyecto\":\"INV-01\"}],"
                                 + "\"horas\":"
                                 + "{\"clase\":8.00,\"otrasDocencia\":0,\"investigacion\":2.50,"

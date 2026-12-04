@@ -255,6 +255,46 @@ class AsignarActividadServicioTest {
     }
 
     @Test
+    void dadasHorasConfirmadasPorLaUnidad_cuandoElCoordinadorPasaLasAprobadas_entoncesRechaza() {
+        // F08-H02, D-125: el tope común cuenta lo que confirmó el Gestor.
+        ProyectosYCargosDelDocente conDiez =
+                new ProyectosYCargosDelDocente(
+                        List.of(
+                                new ProyectoDelDocente(
+                                        PROYECTO,
+                                        "Monitoreo",
+                                        "INVESTIGACION",
+                                        new BigDecimal("10"),
+                                        "G-INV")),
+                        List.of());
+        ActividadNoLectiva deLaUnidad =
+                ActividadNoLectiva.deUnidad(
+                        "G-INV",
+                        DOCENTE,
+                        "PEREZ LUIS",
+                        "141-a",
+                        "Investigar",
+                        Componente.INVESTIGACION,
+                        PROYECTO,
+                        "Monitoreo",
+                        new BigDecimal("8"),
+                        AHORA,
+                        "gestion.demo");
+        conTodo(version(deLaUnidad), conDiez);
+
+        assertThatThrownBy(() -> servicio.asignar(solicitud("141-a", "3", PROYECTO)))
+                .isInstanceOfSatisfying(
+                        ec.mdd.generacion.dominio.HorasDelProyectoExcedidas.class,
+                        error -> {
+                            assertThat(error.aprobadas()).isEqualByComparingTo("10");
+                            assertThat(error.asignadas()).isEqualByComparingTo("8");
+                        });
+        assertNoGuardoNada();
+        servicio.asignar(solicitud("141-a", "2", PROYECTO));
+        assertThat(guardada().horas()).isEqualByComparingTo("2");
+    }
+
+    @Test
     void dadasHorasEnOtraCarrera_cuandoSeAsigna_entoncesCuentan() {
         conTodo(version(enOtraCarrera("30")), NADA);
 

@@ -12,7 +12,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import ec.mdd.validacionocs.adaptadores.salida.LectorYaml;
-import ec.mdd.validacionocs.adaptadores.salida.PlantillaEnRecursos;
+import ec.mdd.validacionocs.adaptadores.salida.PlantillaSinUnidades;
 import ec.mdd.validacionocs.dominio.AccionDelProceso;
 import ec.mdd.validacionocs.dominio.CargaGuardada;
 import ec.mdd.validacionocs.dominio.CondicionesDeRevision;
@@ -104,7 +104,7 @@ class FlujoDelDistributivoServicioTest {
                     distributivo,
                     procesos,
                     new EtapasAlCrearse(
-                            configuraciones, new LectorYaml(), new PlantillaEnRecursos()),
+                            configuraciones, new LectorYaml(), new PlantillaSinUnidades()),
                     datos,
                     registro,
                     transaccion,
@@ -163,7 +163,7 @@ class FlujoDelDistributivoServicioTest {
     void dadaUnaCargaAnteriorALaCreacion_cuandoSeCreaElProceso_entoncesUsaEsaConfiguracion() {
         // FR-003: la que regía cuando se creó el distributivo, no la de ahora.
         String conUnidades =
-                new PlantillaEnRecursos()
+                new PlantillaSinUnidades()
                         .texto()
                         .replaceFirst("(BORRADOR_UNIDADES:\\s*\\n\\s*activa:) false", "$1 true");
         when(configuraciones.vigenteEn(PERIODO, CREADO))
@@ -219,6 +219,57 @@ class FlujoDelDistributivoServicioTest {
         assertThat(paso.detalle()).containsEntry("hash", HASH_TODO).doesNotContainKey("carrera");
         assertThat(paso.anterior()).isEqualTo(Map.of("estado", "BORRADOR_CARRERA"));
         assertThat(paso.nuevo()).isEqualTo(Map.of("estado", "EN_CONSOLIDACION"));
+    }
+
+    @Test
+    void dadaLaPlantillaPorDefecto_cuandoSeEnviaElUltimoParcial_entoncesPasaALaEtapaDeUnidades() {
+        // F08-H02, D-125: BORRADOR_UNIDADES viene activa; el aviso va al Gestor, a «Proyectos».
+        conLaPlantillaReal();
+        servicio.enviar(PERIODO, "DS", COORDINADOR_DS);
+
+        FlujoDelDistributivo flujo = servicio.enviar(PERIODO, "TDS", COORDINADOR_TDS);
+
+        assertThat(flujo.etapa()).isEqualTo(TipoDeEtapa.BORRADOR_UNIDADES);
+        Transicion paso = notificadas.getLast().getLast();
+        assertThat(paso.tipo()).isEqualTo(TipoDeTransicion.PASO_DE_ETAPA);
+        assertThat(paso.hacia()).isEqualTo(TipoDeEtapa.BORRADOR_UNIDADES);
+        assertThat(registrado().getLast().nuevo()).isEqualTo(Map.of("estado", "BORRADOR_UNIDADES"));
+    }
+
+    @Test
+    void dadaLaPlantillaPorDefecto_cuandoElGestorAvanza_entoncesPasaAConsolidacion() {
+        conLaPlantillaReal();
+        servicio.enviar(PERIODO, "DS", COORDINADOR_DS);
+        servicio.enviar(PERIODO, "TDS", COORDINADOR_TDS);
+
+        assertThatThrownBy(
+                        () ->
+                                servicio.avanzar(
+                                        PERIODO,
+                                        new Solicitante(
+                                                "coordinacion.demo",
+                                                Set.of("COORDINADOR_CARRERA"),
+                                                Optional.of("DS"))))
+                .isInstanceOf(RolDeOtraEtapa.class);
+        FlujoDelDistributivo flujo =
+                servicio.avanzar(
+                        PERIODO,
+                        new Solicitante("gestion.demo", Set.of("GESTOR_UNIDAD"), Optional.empty()));
+
+        assertThat(flujo.etapa()).isEqualTo(TipoDeEtapa.EN_CONSOLIDACION);
+    }
+
+    private void conLaPlantillaReal() {
+        when(configuraciones.vigenteEn(PERIODO, CREADO))
+                .thenReturn(
+                        Optional.of(
+                                new CargaGuardada(
+                                        1,
+                                        new ec.mdd.validacionocs.adaptadores.salida
+                                                        .PlantillaEnRecursos()
+                                                .texto(),
+                                        "admin.demo",
+                                        CREADO)));
     }
 
     @Test
@@ -297,7 +348,7 @@ class FlujoDelDistributivoServicioTest {
     @Test
     void dadoBorradorUnidades_cuandoElGestorAvanza_entoncesPasaYLoRegistra() {
         String conUnidades =
-                new PlantillaEnRecursos()
+                new PlantillaSinUnidades()
                         .texto()
                         .replaceFirst("(BORRADOR_UNIDADES:\\s*\\n\\s*activa:) false", "$1 true");
         when(configuraciones.vigenteEn(PERIODO, CREADO))
@@ -549,7 +600,7 @@ class FlujoDelDistributivoServicioTest {
     }
 
     private void conLaConfiguracion(String... desactivadas) {
-        String texto = new PlantillaEnRecursos().texto();
+        String texto = new PlantillaSinUnidades().texto();
         for (String etapa : desactivadas) {
             texto = texto.replaceFirst("(" + etapa + ":\\s*\\n\\s*activa:) true", "$1 false");
         }
@@ -722,7 +773,7 @@ class FlujoDelDistributivoServicioTest {
     @Test
     void dadoElAvanceGenericoHaciaLaFirma_cuandoElGestorAvanza_entoncesCongelaAntes() {
         String texto =
-                new PlantillaEnRecursos()
+                new PlantillaSinUnidades()
                         .texto()
                         .replaceFirst("(BORRADOR_UNIDADES:\\s*\\n\\s*activa:) false", "$1 true")
                         .replaceFirst("(EN_CONSOLIDACION:\\s*\\n\\s*activa:) true", "$1 false")
@@ -894,7 +945,7 @@ class FlujoDelDistributivoServicioTest {
                         new EtapasAlCrearse(
                                         configuraciones,
                                         new LectorYaml(),
-                                        new PlantillaEnRecursos())
+                                        new PlantillaSinUnidades())
                                 .de(PERIODO, CREADO),
                         TipoDeEtapa.PUBLICADO,
                         CREADO,
@@ -912,7 +963,7 @@ class FlujoDelDistributivoServicioTest {
         return new FlujoDelDistributivoServicio(
                 distributivo,
                 procesos,
-                new EtapasAlCrearse(configuraciones, new LectorYaml(), new PlantillaEnRecursos()),
+                new EtapasAlCrearse(configuraciones, new LectorYaml(), new PlantillaSinUnidades()),
                 datos,
                 registro,
                 transaccion,
@@ -1122,7 +1173,7 @@ class FlujoDelDistributivoServicioTest {
     @Test
     void dadoElAvanceGenerico_cuandoElGestorAvanza_entoncesNotificaElPaso() {
         String conUnidades =
-                new PlantillaEnRecursos()
+                new PlantillaSinUnidades()
                         .texto()
                         .replaceFirst("(BORRADOR_UNIDADES:\\s*\\n\\s*activa:) false", "$1 true");
         when(configuraciones.vigenteEn(PERIODO, CREADO))

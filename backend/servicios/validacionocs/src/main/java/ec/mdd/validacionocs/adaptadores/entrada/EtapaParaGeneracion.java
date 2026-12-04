@@ -23,4 +23,9 @@ public final class EtapaParaGeneracion implements EtapaDelConsolidado {
     public boolean admiteCambios(String periodo, Instant distributivoCreadoEn) {
         return consultar.admiteCambios(periodo, distributivoCreadoEn);
     }
+
+    @Override
+    public String etapa(String periodo, Instant distributivoCreadoEn) {
+        return consultar.etapa(periodo, distributivoCreadoEn);
+    }
 }

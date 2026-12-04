@@ -1,6 +1,7 @@
 package ec.mdd.docentes.dominio;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -110,6 +111,24 @@ public record Referencias(
             throw new UnidadNoValida();
         }
         return unidad.gestion();
+    }
+
+    /**
+     * La unidad de una gestión autorizada: la única activa con esa gestión (F08-H02, D-124, D-125).
+     * Es la unidad de los proyectos de los tipos de esa gestión.
+     *
+     * @return vacía si no hay ninguna o hay más de una
+     */
+    public Optional<String> unidadDeLaGestion(String gestion) {
+        List<String> suyas =
+                unidades.entrySet().stream()
+                        .filter(
+                                una ->
+                                        una.getValue().activa()
+                                                && gestion.equals(una.getValue().gestion()))
+                        .map(Map.Entry::getKey)
+                        .toList();
+        return suyas.size() == 1 ? Optional.of(suyas.getFirst()) : Optional.empty();
     }
 
     /** El nombre de la unidad, si existe. */
