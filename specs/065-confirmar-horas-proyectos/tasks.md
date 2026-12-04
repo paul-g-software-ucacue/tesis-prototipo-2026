@@ -249,14 +249,14 @@ description: "Tareas de F08-H02: confirmar las horas de los participantes de los
   - limpiar lo creado.
 
   Correr shellcheck y pasar todo en un perfil aislado.
-- [ ] T029 Crear `specs/065-confirmar-horas-proyectos/evidencia.md`, con los casos límite que cubre la lógica existente sin prueba propia (dos Gestores con la misma unidad, D-83; el docente que pasa a inactivo, el panel de F10-H01), y verificar:
+- [X] T029 Crear `specs/065-confirmar-horas-proyectos/evidencia.md`, con los casos límite que cubre la lógica existente sin prueba propia (dos Gestores con la misma unidad, D-83; el docente que pasa a inactivo, el panel de F10-H01), y verificar:
   - el backend completo con su cobertura (80 % en el motor de reglas);
   - la SPA: tipos, ESLint, Prettier, Vitest y Playwright con las versiones del lockfile;
   - los ocho scripts y el perfil consolidado entero en un perfil aislado;
   - shellcheck y Gitleaks.
 
   Commit, push y PR en borrador con `Refs #262`; marcarlo listo cuando el CI pase.
-- [ ] T030 Fusionar solo con la aprobación del autor. Después:
+- [X] T030 Fusionar solo con la aprobación del autor. Después:
   - verificar el despliegue en el equipo de demostración;
   - la comprobación del autor (enviar los parciales de 2026-I, confirmar con `gestion.demo` y medir SC-001);
   - el PR de evidencia con `Closes #262`.
