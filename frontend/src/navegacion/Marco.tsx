@@ -25,6 +25,7 @@ import {
   FIRMA_DEL_DISTRIBUTIVO,
   RESOLUCION_DEL_OCS,
   LECTURA_DEL_FLUJO,
+  ESTADO_DEL_PERIODO,
   LECTURA_DEL_PANEL,
   PREPARACION_DEL_PERIODO,
 } from '../sesion/funcionalidades';
@@ -60,6 +61,7 @@ const ENTRADAS: Entrada[] = [
     texto: 'Periodos',
     permiso: { funcionalidad: 'DISTRIBUTIVO', tipo: 'LECTURA' },
   },
+  { ruta: '/estado-del-periodo', texto: 'Estado del periodo', permiso: ESTADO_DEL_PERIODO },
   { ruta: '/estructura', texto: 'Estructura orgánica', permiso: LECTURA_DE_LA_ESTRUCTURA },
   { ruta: '/carreras', texto: 'Carreras y mallas', permiso: LECTURA_DE_LA_ESTRUCTURA },
   { ruta: '/oferta', texto: 'Oferta del periodo', permiso: LECTURA_DE_LA_OFERTA },

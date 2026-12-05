@@ -27,28 +27,41 @@ function partes(permiso: string) {
 export interface PermisoRequerido {
   funcionalidad: string;
   tipo: TipoDePermiso;
+  /**
+   * Si solo vale sobre toda la institución (D-130): un permiso solo sobre lo propio no cuenta, como
+   * el del coordinador para el estado del periodo.
+   */
+  sobreTodo?: boolean;
 }
 
 /**
- * Si el usuario tiene al menos uno de los permisos alternativos (D-70), con cualquier alcance. Sin
- * permisos requeridos, no.
+ * Si el usuario tiene al menos uno de los permisos alternativos (D-70), con cualquier alcance salvo
+ * que el requerido sea sobre toda la institución. Sin permisos requeridos, no.
  */
 export function tieneAlguno(
   permisos: readonly string[] | undefined,
   requeridos: readonly PermisoRequerido[],
 ): boolean {
-  return requeridos.some(({ funcionalidad, tipo }) => tienePermiso(permisos, funcionalidad, tipo));
+  return requeridos.some(({ funcionalidad, tipo, sobreTodo }) =>
+    tienePermiso(permisos, funcionalidad, tipo, sobreTodo),
+  );
 }
 
-/** Si el usuario tiene ese permiso, con cualquier alcance. */
+/**
+ * Si el usuario tiene ese permiso, con cualquier alcance; con `sobreTodo`, solo sobre toda la
+ * institución (D-130).
+ */
 export function tienePermiso(
   permisos: readonly string[] | undefined,
   funcionalidad: string,
   tipo: TipoDePermiso,
+  sobreTodo = false,
 ): boolean {
   return (permisos ?? []).some((permiso) => {
     const leido = partes(permiso);
-    return leido.funcionalidad === funcionalidad && leido.tipo === tipo;
+    return (
+      leido.funcionalidad === funcionalidad && leido.tipo === tipo && !(sobreTodo && leido.propio)
+    );
   });
 }
 

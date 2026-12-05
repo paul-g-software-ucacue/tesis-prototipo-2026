@@ -110,4 +110,32 @@ class AlcanceDeCarreraTest {
     void dadoQueNoTieneElPermiso_cuandoSePreguntaPorEl_entoncesVacio() {
         assertThat(AlcanceDeCarrera.propia(List.of("PERMISO_OFERTA:LECTURA"), ESCRITURA)).isEmpty();
     }
+
+    @Test
+    void conElPermisoSinAlcancePropio_entoncesLoTieneSobreTodo() {
+        assertThat(
+                        AlcanceDeCarrera.sobreTodo(
+                                List.of("PERMISO_DISTRIBUTIVO:LECTURA"), "DISTRIBUTIVO:LECTURA"))
+                .isTrue();
+    }
+
+    @Test
+    void conElPermisoSoloSobreLoPropio_entoncesNoLoTieneSobreTodo() {
+        assertThat(
+                        AlcanceDeCarrera.sobreTodo(
+                                List.of(
+                                        "PERMISO_DISTRIBUTIVO:LECTURA",
+                                        "ALCANCE_PROPIO_DISTRIBUTIVO:LECTURA",
+                                        CARRERA),
+                                "DISTRIBUTIVO:LECTURA"))
+                .isFalse();
+    }
+
+    @Test
+    void sinElPermiso_entoncesNoLoTieneSobreTodo() {
+        assertThat(
+                        AlcanceDeCarrera.sobreTodo(
+                                List.of("PERMISO_OFERTA:LECTURA"), "DISTRIBUTIVO:LECTURA"))
+                .isFalse();
+    }
 }

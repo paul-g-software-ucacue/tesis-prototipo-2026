@@ -18,6 +18,7 @@ import { Consolidado } from './pantallas/consolidado/Consolidado';
 import { FirmasPendientes } from './pantallas/firmas/FirmasPendientes';
 import { Flujo } from './pantallas/flujo/Flujo';
 import { Resolucion } from './pantallas/resolucion/Resolucion';
+import { EstadoDelPeriodo } from './pantallas/estado-del-periodo/EstadoDelPeriodo';
 import { Inconsistencias } from './pantallas/inconsistencias/Inconsistencias';
 import { Oferta } from './pantallas/oferta/Oferta';
 import { Plantillas } from './pantallas/plantillas/Plantillas';
@@ -31,6 +32,7 @@ import { RutaConPermiso } from './sesion/RutaConPermiso';
 import { RutaProtegida } from './sesion/RutaProtegida';
 import {
   DESCARGA_DE_PLANTILLAS,
+  ESTADO_DEL_PERIODO,
   EXPORTACION_A_SIGA,
   PREPARACION_DEL_PERIODO,
   LECTURA_DE_LA_ESTRUCTURA,
@@ -74,6 +76,14 @@ export const rutasDeLaSpa: RouteObject[] = [
         element: (
           <RutaConPermiso funcionalidad="DISTRIBUTIVO" tipo="LECTURA">
             <Periodos />
+          </RutaConPermiso>
+        ),
+      },
+      {
+        path: 'estado-del-periodo',
+        element: (
+          <RutaConPermiso cualquieraDe={ESTADO_DEL_PERIODO}>
+            <EstadoDelPeriodo />
           </RutaConPermiso>
         ),
       },

@@ -8,7 +8,7 @@ Este archivo es la **fuente única** de las decisiones que se toman durante el d
 - **ADR-NNN:** una decisión de arquitectura que afecta a más de una feature (constitución, sección 6, paso 4). Se registra **antes** de implementarla.
 - Los números no se reutilizan. Una decisión que reemplaza a otra la cita en «Modifica a» y la otra cambia su estado.
 - Cada entrada dice quién decidió, de dónde salió, qué cambia y qué documentos hay que poner al día.
-- **Siguiente número libre:** D-130 · ADR-025.
+- **Siguiente número libre:** D-131 · ADR-025.
 
 ## Índice
 
@@ -128,6 +128,7 @@ Este archivo es la **fuente única** de las decisiones que se toman durante el d
 | D-127 | 2026-12-05 | El ajuste del Vicerrector: en EN_REVISION_VRA, el rol de la etapa ajusta propuestas, actividades y justificaciones con un motivo; Generación lo guarda en una transacción después de preguntar a Aprobación; el primer ajuste de cada revisión crea una versión `AJUSTE` y la anterior queda como estaba; aprobar exige 0 inconsistencias abiertas (MD-07) | Aceptada | D-99, D-100, D-106 |
 | D-128 | 2026-12-05 | `cloudflared` sube a 2026.12.0 (con menos de dos semanas, como excepción), que resuelve las excepciones de D-96 y D-118; `libssl3t64` espera con una excepción de Grype hasta que Cloudflare reconstruya la imagen | Aceptada | D-54, D-80, D-81, D-96, D-118 |
 | D-129 | 2026-12-05 | La devolución desde la revisión: el rol de EN_REVISION_VRA devuelve el distributivo solo a EN_CONSOLIDACION con una observación sobre el consolidado, en una transición `DEVOLUCION_DE_REVISION` propia; sin versión nueva y con los parciales enviados; se rechaza si la copia de la configuración no la admite o EN_CONSOLIDACION está desactivada; notifica al rol de EN_CONSOLIDACION | Aceptada | D-98, D-108 |
+| D-130 | 2026-12-05 | El estado del periodo: el Dashboard arma la vista de un periodo en el momento, sin guardar nada, con rutas internas nuevas de Aprobación (el flujo), Firma (el documento y su cadena) y Generación (la cuenta de inconsistencias abiertas) y los nombres de carreras de Académico; la abre quien tiene «Distributivo: lectura» sobre toda la institución, que ve los totales de inconsistencias sin su detalle; una sección que falla se marca sin cargar y las demás se responden; consultar no deja entrada en la bitácora | Aceptada | D-17 |
 | ADR-020 | 2026-10-17 | Sesión por inactividad sin estado: token corto que la SPA renueva mientras hay actividad | Aceptada | ADR-014 (claims `nombre` e `inicio`, operación de renovación) |
 
 ---
@@ -3103,3 +3104,42 @@ La raíz del BCE se sacó de la cadena que trae el certificado de firma del auto
 - La prueba de punta a punta va en `deploy/probar_devolucion_revision.sh`.
 
 **Documentos que hay que poner al día.** Ninguno: el glosario ya tiene «Devolución», `Observacion` y `ProcesoAprobacion` («Devolver exige observación y solo va a una etapa anterior activa»).
+
+## D-130. El estado del periodo: el Dashboard arma la vista en el momento con rutas internas de los dueños; la abre quien lee el distributivo de toda la institución
+
+- **Estado:** Aceptada · **Fecha:** 2026-12-05 · **Decidido por:** autor de la tesis
+- **Origen:** F02-H03 (#34); aclaraciones de `specs/069-estado-periodo/spec.md` y su plan (`research.md` §1 a §10)
+- **Precisa a:** D-17 (la versión mínima del Dashboard: distributivos por estado, firmas pendientes e inconsistencias abiertas)
+- **Relacionadas:** ADR-006, ADR-023, MD-01, MD-04, MD-05, MD-07, D-16, D-64, D-106, D-110, D-114, D-124
+
+**Decisión.**
+- **Una vista de un periodo.** El Dashboard expone `GET /api/dashboard/periodos/{periodo}/estado`: la etapa del distributivo con su versión y su plazo, el estado del parcial de cada carrera (en elaboración, enviado o devuelto), el documento firmable con su cadena de firmas, el rechazo en firma mientras la versión nueva no llega a la firma, la publicación y la cuenta de inconsistencias abiertas (duras y blandas sin justificar). No hay tabla de todos los periodos.
+- **Sin datos propios.** El Dashboard no guarda nada: consulta en el momento, con el token de proceso, tres rutas internas nuevas y una que ya existe (ADR-023):
+  - Aprobación, `GET /interno/validacionocs/periodos/{periodo}/flujo`, con `ConsultarFlujo` y sin acciones;
+  - Firma, `GET /interno/firma/periodos/{periodo}/documento`, con `ConsultarDocumentoFirmable` y sin acciones;
+  - Generación, `GET /interno/generacion/periodos/{periodo}/inconsistencias/abiertas`, con `ConsultarPanel`, solo la cuenta;
+  - Académico, `GET /interno/academico/carreras`, los nombres (F13-H02).
+
+  Cada ruta reusa el caso de uso de su pantalla, así que los números son los de esas pantallas. Sus respuestas son mínimas: sin transiciones, observaciones, motivos técnicos ni el detalle de cada inconsistencia.
+- **Quién la abre.** Quien tiene «Distributivo: lectura» sobre toda la institución en la matriz D-16: Administrador, Responsable de consolidación, Vicerrector, Rector, Miembro del OCS y Secretaría general. Con ese permiso solo sobre lo propio (el Coordinador de carrera), responde el 403 común. La regla es `AlcanceDeCarrera.sobreTodo`, en la plataforma (D-64, D-124), y en la SPA, `sobreTodo` en el permiso requerido. Sin permiso nuevo.
+- **Las inconsistencias.** Los seis roles ven los totales, nunca el detalle. El enlace al panel solo se muestra a quien puede abrirlo.
+- **Si un proceso falla.** Las consultas van en dos tandas en paralelo, cada una con el plazo de las consultas entre procesos: el flujo y los nombres; después, si hay distributivo, Firma y Generación. Una sección que falla va en `seccionesSinCargar` y las demás se responden: siempre un 200, nunca un cero que no venga de los datos. Si fallan los nombres, las carreras se muestran con su código.
+- **Solo lectura.** Consultar no deja entrada en la bitácora, como las otras consultas de lectura.
+
+**Por qué.**
+- El Rector, el OCS y Secretaría leen el distributivo de toda la institución, pero no abren el panel ni el documento firmable; la vista no debe darles el detalle de las inconsistencias.
+- D-17 pone la vista en el servicio Dashboard. Consultar a los dueños en el momento evita tablas, eventos y desfase para una vista que se consulta poco (principio X).
+- Reusar los casos de uso de las pantallas hace que los números coincidan sin repetir reglas.
+
+**Alternativas.**
+- La SPA llama a las rutas públicas: obliga a ampliar los permisos del panel y del documento.
+- Una foto que el Dashboard guarde con eventos: más piezas y datos que pueden quedar viejos.
+- Un permiso nuevo «Dashboard: lectura»: cambia la matriz D-16 para un subconjunto que ya existe.
+- Un 502 cuando falla un proceso: la vista dejaría de servir justo cuando algo se detiene (R-08).
+
+**Consecuencias.**
+- El Dashboard depende de `plataforma:eventos`, como Reporting, y el proceso `salida` conoce la dirección del proceso `datos` (`mdd.procesos.datos`).
+- Sin códigos de error nuevos: las rutas internas reusan `VALIDACIONOCS_SIN_DISTRIBUTIVO`, `GENERACION_PERIODO_NO_ENCONTRADO` y `GENERACION_PERIODO_SIN_ABRIR`.
+- La prueba de punta a punta va en `deploy/probar_estado_periodo.sh`.
+
+**Documentos que hay que poner al día.** Ninguno: el glosario ya tiene «Estado del periodo» (D-17), «Firma pendiente» e «Inconsistencia abierta».

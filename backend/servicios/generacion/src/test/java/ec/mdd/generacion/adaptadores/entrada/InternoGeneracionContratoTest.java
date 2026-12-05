@@ -9,17 +9,29 @@ import ec.mdd.generacion.dominio.AsignaturaCongelada;
 import ec.mdd.generacion.dominio.CargaCongelada;
 import ec.mdd.generacion.dominio.CargaHoraria;
 import ec.mdd.generacion.dominio.Componente;
+import ec.mdd.generacion.dominio.DatosDeLaInconsistencia;
 import ec.mdd.generacion.dominio.Dedicacion;
 import ec.mdd.generacion.dominio.DocenteDeLaVersion;
+import ec.mdd.generacion.dominio.EntradaDelPanel;
+import ec.mdd.generacion.dominio.InconsistenciaGlobal;
 import ec.mdd.generacion.dominio.InconsistenciasAlCongelar;
+import ec.mdd.generacion.dominio.JustificacionDeInconsistencia;
+import ec.mdd.generacion.dominio.ObjetoAfectado;
+import ec.mdd.generacion.dominio.PanelDeInconsistencias;
+import ec.mdd.generacion.dominio.Severidad;
 import ec.mdd.generacion.dominio.TipoDeIdentificacion;
+import ec.mdd.generacion.dominio.TipoDeInconsistencia;
 import ec.mdd.generacion.puertos.entrada.ConsultarContenidoCongelado;
+import ec.mdd.generacion.puertos.entrada.ConsultarPanel;
+import ec.mdd.generacion.puertos.entrada.PeriodoNoEncontrado;
 import ec.mdd.plataforma.errores.ErroresAutoConfiguracion;
 import ec.mdd.plataforma.pruebas.ValidadorDeContrato;
 import ec.mdd.plataforma.seguridad.SeguridadProcesoAutoConfiguracion;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
@@ -36,7 +48,7 @@ import org.springframework.test.web.servlet.MvcResult;
 /** Las consultas internas del contenido congelado cumplen su contrato (F20-H01, ADR-023). */
 @WebMvcTest(InternoGeneracionControlador.class)
 @ImportAutoConfiguration({SeguridadProcesoAutoConfiguracion.class, ErroresAutoConfiguracion.class})
-@Import(InternoGeneracionContratoTest.Dobles.class)
+@Import({InternoGeneracionContratoTest.Dobles.class, ErroresGeneracion.class})
 @TestPropertySource(
         properties =
                 "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:9/jwks")
@@ -46,6 +58,8 @@ class InternoGeneracionContratoTest {
     private static final String CONTENIDO =
             "/interno/generacion/periodos/%s/versiones/%s/contenido";
     private static final String HASH = "a".repeat(64);
+    private static final String ABIERTAS =
+            "/interno/generacion/periodos/%s/inconsistencias/abiertas";
     private static final String ANA = "0109990010";
 
     private final ValidadorDeContrato contrato = ValidadorDeContrato.para("generacion");
@@ -157,6 +171,53 @@ class InternoGeneracionContratoTest {
         contrato.validar(deUsuario);
     }
 
+    @Test
+    void dadoUnPanelConDurasYBlandas_cuandoUnProcesoPideLasAbiertas_entoncesDaSoloLaCuenta()
+            throws Exception {
+        MvcResult resultado = pedir(ABIERTAS.formatted("2026-I"), deProceso());
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(200);
+        assertThat(resultado.getResponse().getContentAsString())
+                .isEqualTo(
+                        "{\"periodo\":\"2026-I\",\"creado\":true,"
+                                + "\"abiertas\":{\"duras\":1,\"blandas\":1},\"version\":3}");
+        contrato.validar(resultado);
+    }
+
+    @Test
+    void dadoUnPeriodoSinDistributivo_cuandoUnProcesoPideLasAbiertas_entoncesCreadoFalso()
+            throws Exception {
+        MvcResult resultado = pedir(ABIERTAS.formatted("2026-II"), deProceso());
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(200);
+        assertThat(resultado.getResponse().getContentAsString())
+                .isEqualTo("{\"periodo\":\"2026-II\",\"creado\":false}");
+        contrato.validar(resultado);
+    }
+
+    @Test
+    void dadoUnPeriodoQueNoExiste_cuandoUnProcesoPideLasAbiertas_entonces404() throws Exception {
+        MvcResult resultado = pedir(ABIERTAS.formatted("2030-I"), deProceso());
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(404);
+        assertThat(resultado.getResponse().getContentAsString())
+                .contains("GENERACION_PERIODO_NO_ENCONTRADO");
+        contrato.validar(resultado);
+    }
+
+    @Test
+    void dadoUnTokenDeUsuario_cuandoPideLasAbiertas_entonces403() throws Exception {
+        MvcResult resultado =
+                pedir(
+                        ABIERTAS.formatted("2026-I"),
+                        jwt().authorities(
+                                        new SimpleGrantedAuthority(
+                                                "PERMISO_CONSOLIDACION:LECTURA")));
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(403);
+        contrato.validar(resultado);
+    }
+
     private MvcResult pedir(String ruta, JwtRequestPostProcessor token) throws Exception {
         return mvc.perform(get(ruta).with(token)).andReturn();
     }
@@ -168,6 +229,60 @@ class InternoGeneracionContratoTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class Dobles {
+
+        // Una dura, una blanda abierta y una blanda justificada: la justificada no cuenta.
+        @Bean
+        ConsultarPanel consultarPanel() {
+            ObjetoAfectado objeto =
+                    new ObjetoAfectado(ObjetoAfectado.Clase.DOCENTE, ANA, "PEREZ ANA");
+            return periodo ->
+                    switch (periodo) {
+                        case "2026-I" ->
+                                new PanelDeInconsistencias(
+                                        periodo,
+                                        true,
+                                        Optional.of(UUID.randomUUID()),
+                                        3,
+                                        List.of(
+                                                abierta(
+                                                        TipoDeInconsistencia.SOBRECARGA,
+                                                        Severidad.DURA,
+                                                        objeto),
+                                                abierta(
+                                                        TipoDeInconsistencia.PROPORCION,
+                                                        Severidad.BLANDA,
+                                                        objeto),
+                                                new EntradaDelPanel(
+                                                        new InconsistenciaGlobal(
+                                                                TipoDeInconsistencia.PROPORCION,
+                                                                Severidad.BLANDA,
+                                                                new ObjetoAfectado(
+                                                                        ObjetoAfectado.Clase
+                                                                                .DOCENTE,
+                                                                        "0109990020",
+                                                                        "VEGA LUIS"),
+                                                                DatosDeLaInconsistencia.ninguno()),
+                                                        Optional.of(
+                                                                new JustificacionDeInconsistencia(
+                                                                        TipoDeInconsistencia
+                                                                                .PROPORCION,
+                                                                        "0109990020",
+                                                                        "Comisión de servicios",
+                                                                        "consolidacion.demo",
+                                                                        Instant.parse(
+                                                                                "2026-12-03T15:00:00Z"))))));
+                        case "2026-II" -> PanelDeInconsistencias.sinDistributivo(periodo, true);
+                        default -> throw new PeriodoNoEncontrado();
+                    };
+        }
+
+        private static EntradaDelPanel abierta(
+                TipoDeInconsistencia tipo, Severidad severidad, ObjetoAfectado objeto) {
+            return new EntradaDelPanel(
+                    new InconsistenciaGlobal(
+                            tipo, severidad, objeto, DatosDeLaInconsistencia.ninguno()),
+                    Optional.empty());
+        }
 
         @Bean
         ConsultarContenidoCongelado consultarContenidoCongelado() {

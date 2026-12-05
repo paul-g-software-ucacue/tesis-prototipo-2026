@@ -32,6 +32,18 @@ describe('permisos de la sesión', () => {
     expect(tieneAlguno(['CATALOGOS:LECTURA'], [])).toBe(false);
   });
 
+  it('con sobreTodo, un permiso solo sobre lo propio no cuenta (D-130)', () => {
+    const sobreTodo = [
+      { funcionalidad: 'DISTRIBUTIVO', tipo: 'LECTURA', sobreTodo: true },
+    ] as const;
+    expect(tieneAlguno(['DISTRIBUTIVO:LECTURA'], sobreTodo)).toBe(true);
+    expect(tieneAlguno(['DISTRIBUTIVO:LECTURA:PROPIO'], sobreTodo)).toBe(false);
+    expect(tienePermiso(['DISTRIBUTIVO:LECTURA:PROPIO'], 'DISTRIBUTIVO', 'LECTURA', true)).toBe(
+      false,
+    );
+    expect(tienePermiso(['DISTRIBUTIVO:LECTURA:PROPIO'], 'DISTRIBUTIVO', 'LECTURA')).toBe(true);
+  });
+
   it('las funciones del usuario agrupan sus permisos por funcionalidad, en orden y sin repetir', () => {
     expect(funcionesDelUsuario(COORDINADOR_Y_DOCENTE)).toEqual([
       {
