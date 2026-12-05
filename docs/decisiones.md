@@ -8,7 +8,7 @@ Este archivo es la **fuente única** de las decisiones que se toman durante el d
 - **ADR-NNN:** una decisión de arquitectura que afecta a más de una feature (constitución, sección 6, paso 4). Se registra **antes** de implementarla.
 - Los números no se reutilizan. Una decisión que reemplaza a otra la cita en «Modifica a» y la otra cambia su estado.
 - Cada entrada dice quién decidió, de dónde salió, qué cambia y qué documentos hay que poner al día.
-- **Siguiente número libre:** D-126 · ADR-025.
+- **Siguiente número libre:** D-127 · ADR-025.
 
 ## Índice
 
@@ -124,6 +124,7 @@ Este archivo es la **fuente única** de las decisiones que se toman durante el d
 | D-123 | 2026-12-01 | El acuse de recibo: Reporting lo guarda en una tabla propia, uno por docente, periodo y versión, sin cambios ni borrado y con su entrada en la bitácora en la misma transacción; el seguimiento de la versión vigente con el permiso nuevo «Acuses: lectura» para el Vicerrector, Talento Humano y el Administrador | Aceptada | RF-44, RF-51, C-06, D-16, D-63, D-113, D-115, D-117, D-120, D-122 |
 | D-124 | 2026-12-02 | La unidad del Gestor de investigación o de vinculación: Roles la guarda y el token la lleva; la unidad de un proyecto sale de su tipo (G07 investigación; G06 los demás); Docentes filtra los proyectos con «Proyectos: lectura» de alcance propio | Aceptada | D-16, D-62, D-64, D-73, D-76 |
 | D-125 | 2026-12-02 | La planificación de la unidad: las horas que confirma el Gestor son actividades no lectivas con dueño «unidad» en la versión; `BORRADOR_UNIDADES` activa por defecto; tope común de las horas aprobadas del participante; el hash suma las planificaciones solo si existen | Aceptada | D-89, D-99, D-113, D-119, D-124 |
+| D-126 | 2026-12-04 | El PDF del parcial: lo genera Firma, sin firma, uno por envío; Validación OCS lo pide con un evento en la transacción del envío; se genera solo si la versión y el hash actuales son los del envío; `transicion.con_pdf` marca los envíos con PDF | Aceptada | D-19, D-88, D-95, D-101 |
 | ADR-020 | 2026-10-17 | Sesión por inactividad sin estado: token corto que la SPA renueva mientras hay actividad | Aceptada | ADR-014 (claims `nombre` e `inicio`, operación de renovación) |
 
 ---
@@ -2965,3 +2966,35 @@ La raíz del BCE se sacó de la cadena que trae el certificado de firma del auto
 
 **Documentos que hay que poner al día.** El glosario (`sdd/modelo_dominio.md` y su `.docx`), con «Planificación de la unidad» y «Actividad no lectiva».
 
+## D-126. El PDF del parcial: lo genera Firma, sin firma, uno por envío; Validación OCS lo pide con un evento en la transacción del envío; se genera solo si la versión y el hash actuales son los del envío; `transicion.con_pdf` marca los envíos con PDF
+
+- **Estado:** Aceptada · **Fecha:** 2026-12-04 · **Decidido por:** autor de la tesis (aprobada al empezar la implementación de F09-H01)
+- **Origen:** F09-H01 (#263); aclaraciones del 2026-12-04 de `specs/066-pdf-parcial/spec.md` y su plan (`research.md` §1 a §11)
+- **Relacionadas:** RF-34, RF-36, MD-01, MD-04, MD-05, D-16, D-19, D-64, D-83, D-88, D-94, D-95, D-98, D-101, ADR-018; principios I, II, III, V, VII y IX
+
+**Decisión.**
+- **Quién:** el PDF del parcial lo genera Firma, en el proceso `distributivo`, con el mismo generador PDF/A-2b, el mismo almacén (`documentos/`, nombrado por SHA-256, sin sobrescribir; D-88) y los mismos tres pasos que el documento firmable (D-101). No lleva campos de firma: el parcial se aprueba en el sistema (D-19), y el pie de cada página dice la versión, el hash del parcial y la página.
+- **Cuándo:** cada transición `ENVIO_PARCIAL` publica `ParcialEnviado` en su transacción (ADR-018). El oyente de Validación OCS llama a la API publicada `PrepararPdfDelParcial` con una `SolicitudDePdfDelParcial`. El envío no espera al PDF y un fallo no lo deshace.
+- **Uno por envío:** la clave es el `id` de la transición, en dos tablas de Firma (`generacion_pdf_parcial` y `pdf_parcial`, de solo inserción; V8). Un reenvío tiene su propio PDF, aunque el contenido no cambie, y los anteriores se conservan. `preparar` no hace nada con `GENERADA`; con `EN_CURSO` o `FALLIDA` vuelve a generar, y si dos generaciones llegan a la vez, solo la primera registra.
+- **El contenido:** Generación publica `ContenidoDeParcial`. Firma genera solo si la versión y el hash actuales del parcial son los del envío; si no, la generación queda `FALLIDA` y «Generar el PDF» responde `FIRMA_PARCIAL_CAMBIADO` (409).
+- **Los envíos anteriores:** `transicion.con_pdf` (V10 de Validación OCS) es falso en los envíos registrados antes de esta decisión: no tienen PDF ni «Generar el PDF».
+- **La API:** `consultarPdfsDeLosParciales` y `descargarPdfDelParcial` con «Oferta: lectura» o «Distributivo: lectura», y `generarPdfDelParcial` con «Oferta: aprobación», con el alcance de carrera (D-64). Consultar y descargar no dejan entradas en la bitácora; generar deja `PDF_DEL_PARCIAL_GENERADO`.
+- **El glosario:** el término nuevo «PDF del parcial», y «Documento firmable» aclara que el PDF del parcial no lo es.
+
+**Por qué.**
+- El mapa de contextos del modelo de dominio ya le da a Firma «F09 (PDF del parcial)», y Firma tiene el generador, el almacén y el reintento.
+- El envío es de Aprobación (D-95) y el contenido de Generación (MD-01, MD-04): ninguno de los dos debe saber de PDF.
+- Comprobar el hash asegura que el pie siempre es el hash de lo impreso.
+
+**Alternativas.**
+- Generarlo en Generación, como dice el issue: duplicaría el generador, el almacén y el reintento, y sumaría PDFBox a otro módulo.
+- Un tipo `PARCIAL_CARRERA` en `documento_firmable`: su clave es la versión y lleva la cadena y las firmas.
+- Generar dentro de la transacción del envío, o guardar una copia del contenido al enviar.
+- Distinguir los envíos viejos por la fecha del despliegue.
+
+**Consecuencias.**
+- Firma migra V8 y Validación OCS V10 al arrancar `distributivo`.
+- Los scripts que envían parciales limpian también las dos tablas nuevas de Firma y sus archivos.
+- El anexo del consolidado con los hashes de los PDF parciales (diseño de firmas §7) queda para después.
+
+**Documentos que hay que poner al día.** El glosario (`sdd/modelo_dominio.md` y su `.docx`), con «PDF del parcial» y «Documento firmable».

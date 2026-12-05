@@ -136,13 +136,33 @@ public final class RepositorioProcesoJdbc implements RepositorioProceso {
                                         .update());
     }
 
+    @Override
+    public Map<String, UltimoEnvio> ultimosEnvios(String periodo) {
+        Map<String, UltimoEnvio> ultimos = new LinkedHashMap<>();
+        jdbc.sql(
+                        "SELECT DISTINCT ON (carrera) carrera, id, con_pdf"
+                                + " FROM validacionocs.transicion"
+                                + " WHERE periodo = :periodo AND tipo = 'ENVIO_PARCIAL'"
+                                + " ORDER BY carrera, momento DESC, ctid DESC")
+                .param("periodo", periodo)
+                .query(
+                        (fila, numero) ->
+                                ultimos.put(
+                                        fila.getString("carrera"),
+                                        new UltimoEnvio(
+                                                fila.getObject("id", UUID.class),
+                                                fila.getBoolean("con_pdf"))))
+                .list();
+        return ultimos;
+    }
+
     private void insertar(String periodo, Transicion transicion) {
         UUID id = UUID.randomUUID();
         jdbc.sql(
                         "INSERT INTO validacionocs.transicion (id, periodo, tipo, desde, hacia,"
-                                + " carrera, version, hash, quien, momento) VALUES (:id, :periodo,"
-                                + " :tipo, :desde, :hacia, :carrera, :version, :hash, :quien,"
-                                + " :momento)")
+                                + " carrera, version, hash, quien, momento, con_pdf) VALUES (:id,"
+                                + " :periodo, :tipo, :desde, :hacia, :carrera, :version, :hash,"
+                                + " :quien, :momento, :conPdf)")
                 .param("id", id)
                 .param("periodo", periodo)
                 .param("tipo", transicion.tipo().name())
@@ -153,6 +173,8 @@ public final class RepositorioProcesoJdbc implements RepositorioProceso {
                 .param("hash", transicion.hash())
                 .param("quien", transicion.quien())
                 .param("momento", Timestamp.from(transicion.momento()))
+                // F09-H01, D-126: cada envío desde esta historia tiene su PDF en Firma.
+                .param("conPdf", transicion.tipo() == TipoDeTransicion.ENVIO_PARCIAL)
                 .update();
         // Las observaciones de una devolución (F12-H05), también solo de inserción.
         transicion

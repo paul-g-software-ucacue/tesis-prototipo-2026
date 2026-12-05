@@ -280,6 +280,64 @@ describe('Consolidado del periodo', () => {
     });
   });
 
+  // F09-H01 (FR-015, aclaración 5): la tarjeta del flujo ofrece el PDF del parcial de cada carrera.
+  it('la tarjeta del flujo ofrece descargar el PDF del parcial de cada carrera', async () => {
+    const envio = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
+    const [carrera] = CARRERAS;
+    if (!carrera) {
+      throw new Error('Faltan las carreras de prueba');
+    }
+    simulada.responder(
+      'GET',
+      '/api/validacionocs/periodos/2026-2/flujo',
+      json(200, {
+        periodo: '2026-2',
+        etapa: 'EN_CONSOLIDACION',
+        nombreDeEtapa: 'Consolidación',
+        version: 1,
+        parciales: [
+          {
+            carrera: carrera.codigo,
+            enviado: true,
+            pendienteDeConfirmar: false,
+            ultimoEnvio: { id: envio, conPdf: true },
+          },
+        ],
+        acciones: [],
+        transiciones: [],
+      }),
+    );
+    simulada.responder(
+      'GET',
+      '/api/firma/periodos/2026-2/parciales/pdf',
+      json(200, {
+        periodo: '2026-2',
+        envios: [
+          {
+            envio,
+            carrera: carrera.codigo,
+            version: 1,
+            hashParcial: 'e'.repeat(64),
+            enviadoPor: 'coordinacion.demo',
+            enviadoEn: '2026-12-04T15:32:10Z',
+            estado: 'GENERADA',
+            sha256: 'b'.repeat(64),
+            tamano: 10,
+            paginas: 1,
+            acciones: [],
+          },
+        ],
+      }),
+    );
+    await abrir();
+
+    expect(
+      await screen.findByRole('button', {
+        name: `Descargar el PDF del parcial de ${carrera.nombre}`,
+      }),
+    ).toBeEnabled();
+  });
+
   describe('enviar a revisión (F10-H03)', () => {
     const FLUJO = '/api/validacionocs/periodos/2026-2/flujo';
     const REVISION = '/api/validacionocs/periodos/2026-2/revision';

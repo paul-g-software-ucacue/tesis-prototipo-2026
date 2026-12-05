@@ -231,7 +231,14 @@ inicio=$(consultar_base "select now()")
 read -r -a orden <"$carpeta/orden.lista"
 
 limpiar() {
-    consultar_base "delete from generacion.actividad_no_lectiva where version_id in (select v.id from generacion.version_distributivo v
+    # F09-H01: los PDF de los parciales enviados, antes que su generación (llave foránea).
+    consultar_base "delete from firma.pdf_parcial where periodo in ($periodos);
+-- El proceso no puede cambiar los PDF del parcial (V8 de firma), así que tampoco pasa la verificación de la
+-- clave foránea al borrar su generación; sin ellos ya, se borra sin los disparadores.
+set session_replication_role = replica;
+delete from firma.generacion_pdf_parcial where periodo in ($periodos);
+set session_replication_role = origin;
+delete from generacion.actividad_no_lectiva where version_id in (select v.id from generacion.version_distributivo v
     join generacion.distributivo d on d.id = v.distributivo_id where d.periodo in ($periodos));
 delete from generacion.propuesta where version_id in (select v.id from generacion.version_distributivo v
     join generacion.distributivo d on d.id = v.distributivo_id where d.periodo in ($periodos));
@@ -281,6 +288,8 @@ delete from eventos_datos.event_publication where serialized_event::jsonb -> 'co
         || echo "AVISO  No se pudo borrar lo creado por el script"
     local quedan
     quedan=$(consultar_base "select (select count(*) from generacion.distributivo)
+        + (select count(*) from firma.generacion_pdf_parcial where periodo in ($periodos))
+        + (select count(*) from firma.pdf_parcial where periodo in ($periodos))
         + (select count(*) from generacion.registro_cambio where momento >= '$inicio')
         + (select count(*) from validacionocs.proceso_aprobacion where periodo in ($periodos))
         + (select count(*) from firma.generacion_documento where periodo in ($periodos))

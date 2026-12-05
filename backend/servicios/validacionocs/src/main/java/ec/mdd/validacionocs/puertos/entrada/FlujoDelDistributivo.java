@@ -292,6 +292,7 @@ public record FlujoDelDistributivo(
      * @param enviadoPor quién lo envió
      * @param enviadoEn cuándo
      * @param devolucion la última devolución, mientras el parcial está devuelto (F12-H05)
+     * @param ultimoEnvio el último envío, si tiene alguno (F09-H01, D-126)
      */
     public record Parcial(
             String carrera,
@@ -299,7 +300,16 @@ public record FlujoDelDistributivo(
             boolean pendienteDeConfirmar,
             Optional<String> enviadoPor,
             Optional<Instant> enviadoEn,
-            Optional<Devolucion> devolucion) {}
+            Optional<Devolucion> devolucion,
+            Optional<UltimoEnvio> ultimoEnvio) {}
+
+    /**
+     * El último envío de un parcial (F09-H01, D-126).
+     *
+     * @param id el id de su transición, que es el del PDF del parcial en Firma
+     * @param conPdf falso en los envíos registrados antes de F09-H01, que no tienen PDF
+     */
+    public record UltimoEnvio(java.util.UUID id, boolean conPdf) {}
 
     /**
      * La última devolución de un parcial (F12-H05, FR-015).

@@ -12,6 +12,7 @@ import ec.mdd.firma.dominio.Comprobacion;
 import ec.mdd.firma.dominio.EtapaNoAdmiteGeneracion;
 import ec.mdd.firma.dominio.GeneracionFallida;
 import ec.mdd.firma.dominio.ObservacionInvalida;
+import ec.mdd.firma.dominio.ParcialCambiado;
 import ec.mdd.firma.dominio.PasoSinNombre;
 import ec.mdd.firma.dominio.ResultadoDeComprobacion;
 import ec.mdd.firma.dominio.ResultadoValidacion;
@@ -44,6 +45,7 @@ class ErroresFirmaTest {
                                 "FIRMA_ETAPA_NO_ADMITE_GENERACION",
                                 409),
                         tuple(GeneracionFallida.class, "FIRMA_GENERACION_FALLIDA", 409),
+                        tuple(ParcialCambiado.class, "FIRMA_PARCIAL_CAMBIADO", 409),
                         tuple(ArchivoNoDisponible.class, "FIRMA_ARCHIVO_NO_DISPONIBLE", 500),
                         tuple(
                                 ArchivoFirmadoRechazado.NoEsLaVersionVigente.class,

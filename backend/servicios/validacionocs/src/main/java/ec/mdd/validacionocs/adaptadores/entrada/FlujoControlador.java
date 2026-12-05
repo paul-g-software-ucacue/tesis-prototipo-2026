@@ -18,6 +18,7 @@ import ec.mdd.validacionocs.adaptadores.entrada.api.SolicitudDeDevolucion;
 import ec.mdd.validacionocs.adaptadores.entrada.api.SolicitudDeReforma;
 import ec.mdd.validacionocs.adaptadores.entrada.api.TipoDeEtapa;
 import ec.mdd.validacionocs.adaptadores.entrada.api.TransicionDelFlujo;
+import ec.mdd.validacionocs.adaptadores.entrada.api.UltimoEnvio;
 import ec.mdd.validacionocs.dominio.DevolucionDeParcial;
 import ec.mdd.validacionocs.dominio.ParcialDeOtraCarrera;
 import ec.mdd.validacionocs.dominio.RolDeOtraEtapa;
@@ -363,6 +364,9 @@ class FlujoControlador implements AprobacionApi {
                         parcial.carrera(), parcial.enviado(), parcial.pendienteDeConfirmar());
         parcial.enviadoPor().ifPresent(respuesta::enviadoPor);
         parcial.enviadoEn().ifPresent(en -> respuesta.enviadoEn(en.atOffset(ZoneOffset.UTC)));
+        // F09-H01, D-126: el id del último envío, que es el de su PDF en Firma.
+        parcial.ultimoEnvio()
+                .ifPresent(una -> respuesta.ultimoEnvio(new UltimoEnvio(una.id(), una.conPdf())));
         parcial.devolucion()
                 .ifPresent(
                         una ->

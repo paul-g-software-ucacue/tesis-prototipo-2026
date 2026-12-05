@@ -2,6 +2,7 @@ package ec.mdd.validacionocs.infraestructura;
 
 import ec.mdd.firma.puertos.entrada.AnularFirmas;
 import ec.mdd.firma.puertos.entrada.PrepararDocumentoFirmable;
+import ec.mdd.firma.puertos.entrada.PrepararPdfDelParcial;
 import ec.mdd.generacion.puertos.entrada.GuardarContenidoCongelado;
 import ec.mdd.generacion.puertos.entrada.ParcialesDelDistributivo;
 import ec.mdd.generacion.puertos.requeridos.EtapaDelConsolidado;
@@ -12,12 +13,14 @@ import ec.mdd.validacionocs.adaptadores.entrada.RevisionDiariaDePlazos;
 import ec.mdd.validacionocs.adaptadores.salida.AlmacenDeResolucionesEnDisco;
 import ec.mdd.validacionocs.adaptadores.salida.AnulacionDeLasFirmas;
 import ec.mdd.validacionocs.adaptadores.salida.AvisoDeFirmaSpring;
+import ec.mdd.validacionocs.adaptadores.salida.AvisoDeParcialEnviadoSpring;
 import ec.mdd.validacionocs.adaptadores.salida.ContenidoDeLaFirma;
 import ec.mdd.validacionocs.adaptadores.salida.DatosDesdeProcesos;
 import ec.mdd.validacionocs.adaptadores.salida.DistributivoDesdeGeneracion;
 import ec.mdd.validacionocs.adaptadores.salida.LectorYaml;
 import ec.mdd.validacionocs.adaptadores.salida.PlantillaEnRecursos;
 import ec.mdd.validacionocs.adaptadores.salida.PreparacionDelDocumento;
+import ec.mdd.validacionocs.adaptadores.salida.PreparacionDelPdfDelParcial;
 import ec.mdd.validacionocs.adaptadores.salida.PublicadorDeCambios;
 import ec.mdd.validacionocs.adaptadores.salida.PublicadorDeNotificaciones;
 import ec.mdd.validacionocs.adaptadores.salida.RepositorioConfiguracionJdbc;
@@ -123,6 +126,12 @@ public class ConfiguracionValidacionocs {
     @Bean
     public PreparacionDelDocumento preparacionDelDocumento(PrepararDocumentoFirmable firma) {
         return new PreparacionDelDocumento(firma);
+    }
+
+    /** Con cada parcial enviado, le pide a Firma su PDF después de confirmar (F09-H01, D-126). */
+    @Bean
+    public PreparacionDelPdfDelParcial preparacionDelPdfDelParcial(PrepararPdfDelParcial firma) {
+        return new PreparacionDelPdfDelParcial(firma);
     }
 
     /**
@@ -307,7 +316,8 @@ public class ConfiguracionValidacionocs {
                 transaccionValidacionocs,
                 Clock.systemUTC(),
                 new AvisoDeFirmaSpring(eventos),
-                notificacionDeTransiciones);
+                notificacionDeTransiciones,
+                new AvisoDeParcialEnviadoSpring(eventos));
     }
 
     /** El paso a EN_OCS con la cadena de firmas completa (F14-H03, D-104). */

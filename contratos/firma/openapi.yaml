@@ -5,6 +5,8 @@
 # subida del PDF firmado con su validación básica (RF-39, D-23, D-103). Desde F14-H03: la vigencia,
 # el orden y el firmante por el CN del certificado, y la cadena completa (D-104). Desde F19-H02: la
 # cadena de una versión, por una ruta interna, para validar la exportación a SIGA (D-120).
+# Desde F09-H01: el PDF del parcial de cada envío, sin firma, con su descarga y su reintento
+# (RF-34, D-19, D-126).
 openapi: 3.0.3
 info:
   title: MDD · firma
@@ -20,6 +22,8 @@ tags:
     description: >-
       Los documentos que le toca firmar al usuario, su archivo vigente (F14-H01) y la subida del
       PDF firmado (F14-H02).
+  - name: PdfDelParcial
+    description: El PDF/A de cada envío del parcial de una carrera, sin firma (F09-H01, D-126).
   - name: Interno
     description: Rutas entre procesos, con el token de proceso (ADR-023). El API Gateway no las enruta.
 paths:
@@ -325,6 +329,199 @@ paths:
             Aprobación no pidió el documento de este periodo: el distributivo no entró en firma
             (FIRMA_ETAPA_NO_ADMITE_GENERACION), o la generación falló, con el motivo en detalles
             (FIRMA_GENERACION_FALLIDA).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
+        '502':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoConError'
+        '504':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoSinRespuesta'
+  /api/firma/periodos/{periodo}/parciales/pdf:
+    parameters:
+      - name: periodo
+        in: path
+        required: true
+        description: Código del periodo académico, el que usa Académico.
+        schema:
+          type: string
+          pattern: '^[A-Za-z0-9._-]{1,20}$'
+        example: 2026-I
+    get:
+      tags: [PdfDelParcial]
+      operationId: consultarPdfsDeLosParciales
+      summary: Los PDF de los envíos del parcial de cada carrera del periodo, con su estado.
+      description: >-
+        Un envío por fila, por carrera y del más reciente al más viejo. Quien solo lee lo propio ve
+        solo su carrera. Los envíos anteriores a F09-H01 no están: no tienen PDF (D-126). No deja
+        entrada en la bitácora.
+      x-mdd-permiso: [OFERTA:LECTURA, DISTRIBUTIVO:LECTURA]
+      responses:
+        '200':
+          description: Los envíos con su PDF; vacía si no hay.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PdfsDeLosParciales'
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          description: >-
+            Sin el permiso, o el envío es de otra carrera y quien pide solo ve la suya
+            (SEGURIDAD_ACCESO_NO_AUTORIZADO); o solo ve la suya y no tiene carrera indicada
+            (COMUN_CARRERA_SIN_INDICAR).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
+        '502':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoConError'
+        '504':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoSinRespuesta'
+  /api/firma/periodos/{periodo}/parciales/pdf/{envio}/archivo:
+    parameters:
+      - name: periodo
+        in: path
+        required: true
+        description: Código del periodo académico, el que usa Académico.
+        schema:
+          type: string
+          pattern: '^[A-Za-z0-9._-]{1,20}$'
+        example: 2026-I
+      - name: envio
+        in: path
+        required: true
+        description: El identificador del envío, el de su transición en Aprobación.
+        schema:
+          type: string
+          format: uuid
+        example: 3f2504e0-4f89-41d3-9a0c-0305e82c3301
+    get:
+      tags: [PdfDelParcial]
+      operationId: descargarPdfDelParcial
+      summary: Descarga el PDF del parcial de un envío.
+      description: >-
+        Firma recalcula su SHA-256 antes de entregarlo: nunca entrega un archivo distinto del
+        registrado. No deja entrada en la bitácora.
+      x-mdd-permiso: [OFERTA:LECTURA, DISTRIBUTIVO:LECTURA]
+      responses:
+        '200':
+          description: El PDF del envío.
+          headers:
+            Content-Disposition:
+              description: >-
+                attachment; filename="parcial-<periodo>-<carrera>-v<version>-<aaaammddThhmmssZ>.pdf",
+                con el momento del envío.
+              schema:
+                type: string
+            ETag:
+              description: El SHA-256 del archivo, entre comillas.
+              schema:
+                type: string
+            Cache-Control:
+              description: no-store.
+              schema:
+                type: string
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          description: >-
+            Sin el permiso, o el envío es de otra carrera y quien pide solo ve la suya
+            (SEGURIDAD_ACCESO_NO_AUTORIZADO); o solo ve la suya y no tiene carrera indicada
+            (COMUN_CARRERA_SIN_INDICAR).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '404':
+          description: >-
+            El envío no es de este periodo, o su PDF no está generado (COMUN_RECURSO_NO_ENCONTRADO).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '500':
+          description: >-
+            El archivo falta o su SHA-256 no es el registrado (FIRMA_ARCHIVO_NO_DISPONIBLE); no se
+            entrega nada.
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '502':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoConError'
+        '504':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoSinRespuesta'
+  /api/firma/periodos/{periodo}/parciales/pdf/{envio}/generacion:
+    parameters:
+      - name: periodo
+        in: path
+        required: true
+        description: Código del periodo académico, el que usa Académico.
+        schema:
+          type: string
+          pattern: '^[A-Za-z0-9._-]{1,20}$'
+        example: 2026-I
+      - name: envio
+        in: path
+        required: true
+        description: El identificador del envío, el de su transición en Aprobación.
+        schema:
+          type: string
+          format: uuid
+        example: 3f2504e0-4f89-41d3-9a0c-0305e82c3301
+    post:
+      tags: [PdfDelParcial]
+      operationId: generarPdfDelParcial
+      summary: Genera el PDF de un envío cuyo PDF no se pudo generar.
+      description: >-
+        Solo quien aprueba la oferta de esa carrera (el Coordinador). Sin cuerpo. Con FALLIDA,
+        genera en la misma petición; con GENERADA o EN_CURSO, responde el estado sin cambiar nada.
+      x-mdd-permiso: OFERTA:APROBACION
+      responses:
+        '200':
+          description: El envío con su PDF, generado ahora o antes, o en generación.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PdfDelParcial'
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          description: >-
+            Sin el permiso, o el envío es de otra carrera y quien pide solo ve la suya
+            (SEGURIDAD_ACCESO_NO_AUTORIZADO); o solo ve la suya y no tiene carrera indicada
+            (COMUN_CARRERA_SIN_INDICAR).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '404':
+          description: >-
+            El envío no es de este periodo o no tiene generación; los anteriores a F09-H01 no la tienen (COMUN_RECURSO_NO_ENCONTRADO).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '409':
+          description: >-
+            La generación volvió a fallar, con el motivo en detalles (FIRMA_GENERACION_FALLIDA); o
+            el parcial ya no tiene la versión o el hash del envío (FIRMA_PARCIAL_CAMBIADO).
           content:
             application/json:
               schema:
@@ -678,3 +875,76 @@ components:
         validoHasta:
           type: string
           format: date-time
+    PdfsDeLosParciales:
+      type: object
+      additionalProperties: false
+      required: [periodo, envios]
+      properties:
+        periodo:
+          type: string
+          pattern: '^[A-Za-z0-9._-]{1,20}$'
+        envios:
+          description: Por carrera y, en cada una, del envío más reciente al más viejo.
+          type: array
+          items:
+            $ref: '#/components/schemas/PdfDelParcial'
+    PdfDelParcial:
+      description: El PDF de un envío del parcial de una carrera (F09-H01, D-126).
+      type: object
+      additionalProperties: false
+      required: [envio, carrera, version, hashParcial, enviadoPor, enviadoEn, estado, acciones]
+      properties:
+        envio:
+          description: El identificador del envío, el de su transición en Aprobación.
+          type: string
+          format: uuid
+        carrera:
+          type: string
+          pattern: '^[0-9A-Z_-]{1,20}$'
+        version:
+          type: integer
+          format: int32
+          minimum: 1
+        hashParcial:
+          description: El hash del parcial, el de la transición del envío; va en el pie del PDF.
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        enviadoPor:
+          type: string
+          maxLength: 64
+        enviadoEn:
+          type: string
+          format: date-time
+        estado:
+          $ref: '#/components/schemas/EstadoDelPdfDelParcial'
+        motivo:
+          description: Por qué falló la última generación; solo con FALLIDA.
+          type: string
+          maxLength: 200
+        sha256:
+          description: La huella del PDF; solo con GENERADA.
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        tamano:
+          description: Bytes del PDF; solo con GENERADA.
+          type: integer
+          format: int32
+          minimum: 1
+        paginas:
+          description: Páginas del PDF; solo con GENERADA.
+          type: integer
+          format: int32
+          minimum: 1
+        acciones:
+          description: >-
+            Lo que puede hacer ahora quien consulta: GENERAR solo con FALLIDA y si aprueba la oferta
+            de esa carrera; vacía si nada.
+          type: array
+          items:
+            $ref: '#/components/schemas/AccionDelPdfDelParcial'
+    EstadoDelPdfDelParcial:
+      type: string
+      enum: [EN_CURSO, FALLIDA, GENERADA]
+    AccionDelPdfDelParcial:
+      type: string
+      enum: [GENERAR]

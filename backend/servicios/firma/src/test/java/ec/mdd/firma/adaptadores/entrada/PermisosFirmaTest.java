@@ -17,13 +17,18 @@ import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * Cada operación de Firma exige el permiso de su {@code x-mdd-permiso} (ADR-021): sin él responde
- * 403, y con él pasa (F13-H02, F14-H01, F14-H02, F14-H04).
+ * 403, y con él pasa (F13-H02, F14-H01, F14-H02, F14-H04, F09-H01).
  */
-@WebMvcTest({DocumentoControlador.class, FirmasPendientesControlador.class})
+@WebMvcTest({
+    DocumentoControlador.class,
+    FirmasPendientesControlador.class,
+    PdfDelParcialControlador.class
+})
 @ImportAutoConfiguration({SeguridadProcesoAutoConfiguracion.class, ErroresAutoConfiguracion.class})
 @Import({
     DocumentoContratoTest.Dobles.class,
     FirmasPendientesContratoTest.Dobles.class,
+    PdfDelParcialContratoTest.Dobles.class,
     ErroresFirma.class,
     ErroresEntreProcesos.class
 })
@@ -42,7 +47,7 @@ class PermisosFirmaTest {
     void dadoElContrato_cuandoSeVerificaCadaOperacion_entoncesExigeSuPermiso() {
         assertThat(verificador.operaciones())
                 .extracting(VerificadorDePermisos.OperacionProtegida::toString)
-                .hasSize(6)
+                .hasSize(9)
                 .anySatisfy(operacion -> assertThat(operacion).contains("CONSOLIDACION:LECTURA"))
                 .anySatisfy(operacion -> assertThat(operacion).contains("CONSOLIDACION:APROBACION"))
                 .anySatisfy(
@@ -58,7 +63,18 @@ class PermisosFirmaTest {
                         operacion ->
                                 assertThat(operacion)
                                         .startsWith("POST /api/firma/documentos/")
-                                        .endsWith("/rechazos (DISTRIBUTIVO:FIRMA)"));
+                                        .endsWith("/rechazos (DISTRIBUTIVO:FIRMA)"))
+                // F09-H01: el PDF del parcial.
+                .anySatisfy(
+                        operacion ->
+                                assertThat(operacion)
+                                        .isEqualTo(
+                                                "GET /api/firma/periodos/2026-I/parciales/pdf"
+                                                        + " ([OFERTA:LECTURA,"
+                                                        + " DISTRIBUTIVO:LECTURA])"))
+                .anySatisfy(
+                        operacion ->
+                                assertThat(operacion).endsWith("/generacion (OFERTA:APROBACION)"));
 
         verificador.verificar(mvc, conversor);
     }

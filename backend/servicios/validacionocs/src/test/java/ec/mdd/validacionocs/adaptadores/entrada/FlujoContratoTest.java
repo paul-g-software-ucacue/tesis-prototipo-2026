@@ -168,6 +168,11 @@ class FlujoContratoTest {
         assertThat(cuerpo.get("parciales").get(0).get("enviado").asBoolean()).isTrue();
         assertThat(cuerpo.get("parciales").get(0).get("enviadoPor").asString())
                 .isEqualTo("coordinacion.demo");
+        // F09-H01, D-126: el id del último envío, el de su PDF en Firma.
+        JsonNode ultimo = cuerpo.get("parciales").get(0).get("ultimoEnvio");
+        assertThat(ultimo.get("id").asString()).matches("^[0-9a-f-]{36}$");
+        assertThat(ultimo.get("conPdf").asBoolean()).isTrue();
+        assertThat(cuerpo.get("parciales").get(1).has("ultimoEnvio")).isFalse();
         JsonNode transicion = cuerpo.get("transiciones").get(0);
         assertThat(transicion.get("tipo").asString()).isEqualTo("ENVIO_PARCIAL");
         assertThat(transicion.get("hash").asString()).matches("^[0-9a-f]{64}$");

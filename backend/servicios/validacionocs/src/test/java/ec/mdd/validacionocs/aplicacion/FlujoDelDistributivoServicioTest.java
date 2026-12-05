@@ -36,6 +36,7 @@ import ec.mdd.validacionocs.puertos.entrada.FlujoDelDistributivo;
 import ec.mdd.validacionocs.puertos.entrada.PeriodoCerrado;
 import ec.mdd.validacionocs.puertos.entrada.SinDistributivo;
 import ec.mdd.validacionocs.puertos.salida.AvisoDeFirma;
+import ec.mdd.validacionocs.puertos.salida.AvisoDeParcialEnviado;
 import ec.mdd.validacionocs.puertos.salida.CambioDeFlujo;
 import ec.mdd.validacionocs.puertos.salida.DatosDelPeriodo;
 import ec.mdd.validacionocs.puertos.salida.Distributivo;
@@ -57,6 +58,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -96,6 +98,8 @@ class FlujoDelDistributivoServicioTest {
                 }
             };
     private final AvisoDeFirma aviso = mock(AvisoDeFirma.class);
+    private final List<AvisoDeParcialEnviado.ParcialEnviado> envios = new ArrayList<>();
+    private final AvisoDeParcialEnviado avisoDeEnvio = envios::add;
     private final List<List<Transicion>> notificadas = new ArrayList<>();
     private final NotificacionDeTransiciones notificacion =
             (proceso, nuevas) -> notificadas.add(List.copyOf(nuevas));
@@ -110,7 +114,8 @@ class FlujoDelDistributivoServicioTest {
                     transaccion,
                     Clock.fixed(AHORA, ZoneOffset.UTC),
                     aviso,
-                    notificacion);
+                    notificacion,
+                    avisoDeEnvio);
 
     private final Map<String, Boolean> enviadosEnGeneracion = new LinkedHashMap<>();
 
@@ -319,6 +324,79 @@ class FlujoDelDistributivoServicioTest {
         assertThat(flujo.parciales().getFirst().enviado()).isTrue();
         assertThat(flujo.parciales().getFirst().pendienteDeConfirmar()).isFalse();
         assertThat(registrado().getFirst().detalle()).containsEntry("hash", HASH_DS);
+    }
+
+    // F09-H01, D-126: cada envío pide su PDF a Firma con el id de su transición.
+
+    @Test
+    void dadoUnEnvio_cuandoSeRegistra_entoncesAvisaElParcialEnviadoConElIdDeSuTransicion() {
+        FlujoDelDistributivo flujo = servicio.enviar(PERIODO, "DS", COORDINADOR_DS);
+
+        UUID id = procesos.ultimosEnvios(PERIODO).get("DS").id();
+        assertThat(envios)
+                .containsExactly(
+                        new AvisoDeParcialEnviado.ParcialEnviado(
+                                id, PERIODO, "DS", 1, HASH_DS, "coordinacion.demo", AHORA));
+        assertThat(flujo.parciales().getFirst().ultimoEnvio())
+                .contains(new FlujoDelDistributivo.UltimoEnvio(id, true));
+        assertThat(flujo.parciales().getLast().ultimoEnvio()).isEmpty();
+    }
+
+    @Test
+    void dadoElUltimoParcial_cuandoSeEnvia_entoncesAvisaSuEnvioYLaEntradaEnFirma() {
+        servicio.enviar(PERIODO, "DS", COORDINADOR_DS);
+
+        servicio.enviar(PERIODO, "TDS", COORDINADOR_TDS);
+
+        assertThat(envios)
+                .extracting(AvisoDeParcialEnviado.ParcialEnviado::carrera)
+                .containsExactly("DS", "TDS");
+        assertThat(envios.getLast().envio())
+                .isEqualTo(procesos.ultimosEnvios(PERIODO).get("TDS").id());
+        assertThat(envios.get(0).envio()).isNotEqualTo(envios.get(1).envio());
+    }
+
+    @Test
+    void dadoUnEnvioPendienteDeConfirmar_cuandoSeCompleta_entoncesAvisaConElIdRegistrado() {
+        doThrow(new IllegalStateException("se cayó la base")).when(registro).registrar(any());
+        assertThatThrownBy(() -> servicio.enviar(PERIODO, "DS", COORDINADOR_DS))
+                .isInstanceOf(IllegalStateException.class);
+        procesos.revertir();
+        // La transacción no confirmó: su aviso tampoco sale (ADR-018).
+        envios.clear();
+        org.mockito.Mockito.reset(registro);
+
+        servicio.enviar(PERIODO, "DS", COORDINADOR_DS);
+
+        assertThat(envios).hasSize(1);
+        assertThat(envios.getFirst().envio())
+                .isEqualTo(procesos.ultimosEnvios(PERIODO).get("DS").id());
+        assertThat(envios.getFirst().hash()).isEqualTo(HASH_DS);
+    }
+
+    @Test
+    void dadoUnEnvioRepetido_cuandoSeRechaza_entoncesNoAvisaNada() {
+        servicio.enviar(PERIODO, "DS", COORDINADOR_DS);
+        envios.clear();
+
+        assertThatThrownBy(() -> servicio.enviar(PERIODO, "DS", COORDINADOR_DS))
+                .isInstanceOf(ParcialYaEnviado.class);
+
+        assertThat(envios).isEmpty();
+    }
+
+    @Test
+    void dadoUnAvanceSinEnvios_cuandoSeRegistra_entoncesNoAvisaNingunEnvio() {
+        conLaPlantillaReal();
+        servicio.enviar(PERIODO, "DS", COORDINADOR_DS);
+        servicio.enviar(PERIODO, "TDS", COORDINADOR_TDS);
+        envios.clear();
+
+        servicio.avanzar(
+                PERIODO,
+                new Solicitante("gestion.demo", Set.of("GESTOR_UNIDAD"), Optional.empty()));
+
+        assertThat(envios).isEmpty();
     }
 
     @Test
@@ -969,7 +1047,8 @@ class FlujoDelDistributivoServicioTest {
                 transaccion,
                 Clock.fixed(ahora, ZoneOffset.UTC),
                 aviso,
-                notificacion);
+                notificacion,
+                avisoDeEnvio);
     }
 
     private static final class ProcesosEnMemoria implements RepositorioProceso {
@@ -1025,6 +1104,11 @@ class FlujoDelDistributivoServicioTest {
         public void guardar(ProcesoAprobacion proceso, List<Transicion> nuevas) {
             antes.put(proceso.periodo(), guardados.get(proceso.periodo()));
             guardados.put(proceso.periodo(), copia(proceso));
+        }
+
+        @Override
+        public Map<String, RepositorioProceso.UltimoEnvio> ultimosEnvios(String periodo) {
+            return ec.mdd.validacionocs.adaptadores.entrada.EnviosEnMemoria.ultimos(de(periodo));
         }
 
         void revertir() {

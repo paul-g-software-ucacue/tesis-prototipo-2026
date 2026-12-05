@@ -1057,6 +1057,102 @@ describe('EstadoDelFlujo', () => {
     });
   });
 
+  // F09-H01 (FR-015, aclaración 5): en la fila de cada carrera, la descarga del PDF de su último
+  // envío; solo de las carreras que trae la lista de Firma.
+  describe('el PDF del parcial (F09-H01)', () => {
+    const PDFS = '/api/firma/periodos/2026-I/parciales/pdf';
+    const conEnvios = flujo({
+      parciales: [
+        {
+          carrera: 'DS',
+          enviado: true,
+          pendienteDeConfirmar: false,
+          ultimoEnvio: { id: '3f2504e0-4f89-41d3-9a0c-0305e82c3301', conPdf: true },
+        },
+        {
+          carrera: 'TDS',
+          enviado: true,
+          pendienteDeConfirmar: false,
+          ultimoEnvio: { id: '3f2504e0-4f89-41d3-9a0c-0305e82c3302', conPdf: true },
+        },
+      ],
+    });
+    const envio = (envio: string, carrera: string, estado: 'GENERADA' | 'FALLIDA') => ({
+      envio,
+      carrera,
+      version: 1,
+      hashParcial: 'e'.repeat(64),
+      enviadoPor: 'coordinacion.demo',
+      enviadoEn: '2026-12-04T15:32:10Z',
+      estado,
+      ...(estado === 'GENERADA'
+        ? { sha256: 'b'.repeat(64), tamano: 10, paginas: 1 }
+        : { motivo: 'Falló.' }),
+      acciones: [],
+    });
+
+    it('quien lee todas las carreras descarga el de cada una o ve su estado', async () => {
+      simulada.responder('GET', RUTA, json(200, conEnvios));
+      simulada.responder(
+        'GET',
+        PDFS,
+        json(200, {
+          periodo: '2026-I',
+          envios: [
+            envio('3f2504e0-4f89-41d3-9a0c-0305e82c3301', 'DS', 'GENERADA'),
+            envio('3f2504e0-4f89-41d3-9a0c-0305e82c3302', 'TDS', 'FALLIDA'),
+          ],
+        }),
+      );
+      montar();
+
+      expect(
+        await screen.findByRole('button', { name: 'Descargar el PDF del parcial de DS' }),
+      ).toBeEnabled();
+      expect(screen.getByText('PDF del parcial: no se pudo generar')).toBeVisible();
+      expect(
+        screen.queryByRole('button', { name: 'Descargar el PDF del parcial de TDS' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('el coordinador solo recibe su carrera y no ve botones de otras', async () => {
+      simulada.responder('GET', RUTA, json(200, conEnvios));
+      simulada.responder(
+        'GET',
+        PDFS,
+        json(200, {
+          periodo: '2026-I',
+          envios: [envio('3f2504e0-4f89-41d3-9a0c-0305e82c3301', 'DS', 'GENERADA')],
+        }),
+      );
+      montar('DS');
+
+      expect(await screen.findByText(/PDF del parcial: versión 1/)).toBeVisible();
+      expect(screen.queryByRole('button', { name: /PDF del parcial de/ })).not.toBeInTheDocument();
+    });
+
+    it('sin permiso para leer los PDF, la tarjeta sigue sin ellos', async () => {
+      simulada.responder('GET', RUTA, json(200, conEnvios));
+      simulada.responder(
+        'GET',
+        PDFS,
+        json(403, {
+          titulo: 'Acceso no autorizado',
+          descripcion: 'No tienes permiso.',
+          codigo: 'SEGURIDAD_ACCESO_NO_AUTORIZADO',
+        }),
+      );
+      montar();
+
+      expect(await screen.findByRole('region', { name: 'Estado del distributivo' })).toBeVisible();
+      await waitFor(() =>
+        expect(simulada.peticiones.some((una) => una.url.endsWith(PDFS))).toBe(true),
+      );
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.queryByText(/PDF del parcial/)).not.toBeInTheDocument();
+    });
+  });
+
   it('sin distributivo no muestra nada', async () => {
     simulada.responder(
       'GET',
