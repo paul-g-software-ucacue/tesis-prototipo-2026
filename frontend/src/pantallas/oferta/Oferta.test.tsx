@@ -1257,4 +1257,170 @@ describe('Oferta del periodo', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Acceso no autorizado');
     expect(screen.queryByRole('link', { name: 'Oferta del periodo' })).not.toBeInTheDocument();
   });
+  describe('ajuste del Vicerrector (F11-H01)', () => {
+    const RUTA_FLUJO = '/api/validacionocs/periodos/2026-2/flujo';
+    const RUTA_AJUSTE =
+      '/api/generacion/periodos/2026-2/ajustes/oferta/DS-P-II-POO-204/A_NOCTURNA/propuesta';
+    const MOTIVO = 'Corrección pedida por el Consejo Académico';
+    const AJUSTE = {
+      id: '0f8b5a8e-3c43-4f39-9a3d-6c1f8b7a2e10',
+      version: 3,
+      versionCreada: true,
+    };
+
+    function enRevision(acciones = ['APROBAR_CONTENIDO', 'AJUSTAR']) {
+      simulada.responder(
+        'GET',
+        RUTA_FLUJO,
+        json(200, {
+          periodo: '2026-2',
+          etapa: 'EN_REVISION_VRA',
+          nombreDeEtapa: 'Revisión del Vicerrectorado',
+          version: 2,
+          parciales: [],
+          acciones,
+          transiciones: [],
+        }),
+      );
+      simulada.responder('GET', RUTA_PARCIALES, json(200, PARCIALES));
+      simulada.responder('GET', RUTA_SUGERENCIA, json(200, SUGERENCIA));
+    }
+
+    async function abrirAjuste() {
+      sesionCon(simulada, 'vicerrector.demo', VICERRECTOR);
+      montarSpa('/oferta');
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: 'Ajustar docente de DS-P-II-POO-204 A_NOCTURNA',
+        }),
+      );
+      return screen.findByRole('dialog', { name: /^Docentes sugeridos para/ });
+    }
+
+    it('con AJUSTAR avisa el modo y ofrece ajustar el docente', async () => {
+      enRevision();
+      sesionCon(simulada, 'vicerrector.demo', VICERRECTOR);
+      montarSpa('/oferta');
+
+      expect(
+        await screen.findByText(
+          'Estás ajustando el distributivo en la revisión. Cada cambio pide un motivo.',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        await screen.findByRole('button', {
+          name: 'Ajustar docente de DS-P-II-POO-204 A_NOCTURNA',
+        }),
+      ).toBeInTheDocument();
+    });
+
+    it('sin AJUSTAR no hay nada del ajuste (FR-019)', async () => {
+      enRevision(['APROBAR_CONTENIDO']);
+      sesionCon(simulada, 'vicerrector.demo', VICERRECTOR);
+      montarSpa('/oferta');
+
+      await screen.findByRole('table', { name: CARRERA_DE_LA_PRUEBA });
+      expect(screen.queryByText(/Estás ajustando/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Ajustar docente/ })).not.toBeInTheDocument();
+    });
+
+    it('sin motivo no envía y lo dice en el campo', async () => {
+      enRevision();
+      const dialogo = await abrirAjuste();
+
+      await userEvent.click(
+        await within(dialogo).findByRole('button', {
+          name: 'Ajustar a PERALTA MALDONADO JUAN ANDRES',
+        }),
+      );
+
+      const motivo = within(dialogo).getByRole('textbox', { name: /Motivo del ajuste/ });
+      expect(motivo).toHaveAttribute('aria-invalid', 'true');
+      expect(motivo).toHaveAccessibleDescription(/^Escribe el motivo del ajuste/);
+      expect(simulada.peticiones.some((una) => una.method === 'PUT')).toBe(false);
+    });
+
+    it('con el motivo ajusta y anuncia la versión', async () => {
+      enRevision();
+      simulada.responder(
+        'PUT',
+        RUTA_AJUSTE,
+        json(200, { guardada: true, propuesta: PROPUESTA, ajuste: AJUSTE }),
+      );
+      simulada.responder('GET', RUTA_CARGA, json(200, CARGA));
+      const dialogo = await abrirAjuste();
+
+      await userEvent.type(
+        within(dialogo).getByRole('textbox', { name: /Motivo del ajuste/ }),
+        `  ${MOTIVO}  `,
+      );
+      await userEvent.click(
+        await within(dialogo).findByRole('button', {
+          name: 'Ajustar a PERALTA MALDONADO JUAN ANDRES',
+        }),
+      );
+
+      expect(await screen.findByText('Ajuste guardado en la versión 3.')).toBeInTheDocument();
+      expect(await cuerpoDe(simulada, 'PUT', RUTA_AJUSTE)).toEqual({
+        docente: '0109990010',
+        motivo: MOTIVO,
+      });
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+    });
+
+    it('fuera de la revisión muestra el error del servidor', async () => {
+      enRevision();
+      simulada.responder(
+        'PUT',
+        RUTA_AJUSTE,
+        json(409, {
+          codigo: 'GENERACION_FUERA_DE_LA_REVISION',
+          titulo: 'El distributivo ya no está en la revisión',
+          descripcion: 'Solo se ajusta en la revisión del Vicerrectorado.',
+          detalles: [{ campo: 'etapa', descripcion: 'EN_FIRMA' }],
+        }),
+      );
+      const dialogo = await abrirAjuste();
+
+      await userEvent.type(
+        within(dialogo).getByRole('textbox', { name: /Motivo del ajuste/ }),
+        MOTIVO,
+      );
+      await userEvent.click(
+        await within(dialogo).findByRole('button', {
+          name: 'Ajustar a PERALTA MALDONADO JUAN ANDRES',
+        }),
+      );
+
+      expect(
+        await within(dialogo).findByText('El distributivo ya no está en la revisión'),
+      ).toBeInTheDocument();
+    });
+
+    it('quita la propuesta con el motivo', async () => {
+      enRevision();
+      const RUTA_RETIRO = `${RUTA_AJUSTE}/retiro`;
+      simulada.responder('POST', RUTA_RETIRO, json(200, AJUSTE));
+      sesionCon(simulada, 'vicerrector.demo', VICERRECTOR);
+      montarSpa('/oferta');
+
+      await userEvent.click(await screen.findByRole('button', { name: /^Quitar propuesta de / }));
+      const dialogo = await screen.findByRole('dialog', { name: /^Quitar la propuesta de/ });
+      await userEvent.click(within(dialogo).getByRole('button', { name: 'Quitar' }));
+      expect(within(dialogo).getByRole('textbox', { name: /Motivo del ajuste/ })).toHaveAttribute(
+        'aria-invalid',
+        'true',
+      );
+
+      await userEvent.type(
+        within(dialogo).getByRole('textbox', { name: /Motivo del ajuste/ }),
+        MOTIVO,
+      );
+      await userEvent.click(within(dialogo).getByRole('button', { name: 'Quitar' }));
+
+      expect(await screen.findByText('Ajuste guardado en la versión 3.')).toBeInTheDocument();
+    });
+  });
 });

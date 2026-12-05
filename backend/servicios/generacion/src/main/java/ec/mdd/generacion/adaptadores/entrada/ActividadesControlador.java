@@ -164,7 +164,7 @@ class ActividadesControlador implements ActividadesApi {
                 CargaHorariaControlador.totales(uno.totales()));
     }
 
-    private static ActividadAsignada asignada(ActividadNoLectiva actividad) {
+    static ActividadAsignada asignada(ActividadNoLectiva actividad) {
         ActividadAsignada asignada =
                 new ActividadAsignada(
                         actividad.actividad(),

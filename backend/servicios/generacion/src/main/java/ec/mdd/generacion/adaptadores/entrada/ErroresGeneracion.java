@@ -4,6 +4,7 @@ import ec.mdd.generacion.dominio.CargoNoVigente;
 import ec.mdd.generacion.dominio.HorasDelProyectoExcedidas;
 import ec.mdd.generacion.dominio.InformeDemasiadoGrande;
 import ec.mdd.generacion.dominio.InformeNoEsPdf;
+import ec.mdd.generacion.dominio.MotivoInvalido;
 import ec.mdd.generacion.dominio.ParcialNoEditable;
 import ec.mdd.generacion.dominio.ProyectoNoValido;
 import ec.mdd.generacion.dominio.VersionCongelada;
@@ -16,6 +17,7 @@ import ec.mdd.generacion.puertos.entrada.DistributivoRepetido;
 import ec.mdd.generacion.puertos.entrada.DocenteNoActivo;
 import ec.mdd.generacion.puertos.entrada.DocenteNoEncontrado;
 import ec.mdd.generacion.puertos.entrada.FueraDeLaEtapaDeUnidades;
+import ec.mdd.generacion.puertos.entrada.FueraDeLaRevision;
 import ec.mdd.generacion.puertos.entrada.HorasExcedidas;
 import ec.mdd.generacion.puertos.entrada.InconsistenciaNoEncontrada;
 import ec.mdd.generacion.puertos.entrada.InconsistenciaNoJustificable;
@@ -248,6 +250,22 @@ class ErroresGeneracion implements CatalogoDeErrores {
                                 List.of(
                                         new DetalleRespuesta(
                                                 "version", "Versión " + error.version() + "."))),
+                // F11-H01, D-127: el ajuste del Vicerrector, solo en la revisión y con su motivo.
+                EntradaCatalogo.conDetalles(
+                        FueraDeLaRevision.class,
+                        new DefinicionDeCodigo(
+                                "GENERACION_FUERA_DE_LA_REVISION",
+                                409,
+                                "Fuera de la revisión",
+                                "Solo puedes ajustar el distributivo mientras está en la revisión"
+                                        + " del Vicerrectorado."),
+                        error -> List.of(new DetalleRespuesta("etapa", error.etapa()))),
+                EntradaCatalogo.de(
+                        MotivoInvalido.class,
+                        "GENERACION_MOTIVO_INVALIDO",
+                        400,
+                        "Motivo inválido",
+                        "Escribe el motivo del ajuste, de 10 a 500 caracteres."),
                 EntradaCatalogo.de(
                         InformeNoEncontrado.class,
                         "GENERACION_INFORME_NO_ENCONTRADO",

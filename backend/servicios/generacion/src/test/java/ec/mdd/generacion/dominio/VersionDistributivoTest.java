@@ -211,6 +211,49 @@ class VersionDistributivoTest {
                 .isInstanceOf(ParcialNoEditable.class);
     }
 
+    // F11-H01, D-127: el ajuste del Vicerrector no mira los parciales, todos enviados en la
+    // revisión.
+    @Test
+    void dadosLosParcialesEnviados_cuandoSeExigeAjustable_entoncesPasa() {
+        VersionDistributivo version =
+                new VersionDistributivo(
+                        ID,
+                        2,
+                        EstadoDeVersion.EDITABLE,
+                        List.of(new ParcialCarrera("TDS", EstadoDelParcial.ENVIADO)),
+                        List.of());
+
+        assertThatCode(version::exigirAjustable).doesNotThrowAnyException();
+    }
+
+    @Test
+    void dadaUnaVersionCongelada_cuandoSeExigeAjustable_entoncesVersionCongeladaConSuNumero() {
+        VersionDistributivo version =
+                new VersionDistributivo(
+                        ID,
+                        4,
+                        EstadoDeVersion.CONGELADA,
+                        List.of(new ParcialCarrera("TDS", EstadoDelParcial.ENVIADO)),
+                        List.of());
+
+        assertThatThrownBy(version::exigirAjustable)
+                .isInstanceOfSatisfying(
+                        VersionCongelada.class, error -> assertThat(error.version()).isEqualTo(4));
+    }
+
+    @Test
+    void dadaUnaVersionAnulada_cuandoSeExigeAjustable_entoncesParcialNoEditable() {
+        VersionDistributivo version =
+                new VersionDistributivo(
+                        ID,
+                        1,
+                        EstadoDeVersion.ANULADA,
+                        List.of(ParcialCarrera.nuevo("TDS")),
+                        List.of());
+
+        assertThatThrownBy(version::exigirAjustable).isInstanceOf(ParcialNoEditable.class);
+    }
+
     @Test
     void dadasDosOfertadasYUnaPropuesta_cuandoSeMideElAvance_entoncesFaltaUna() {
         AvanceDelParcial avance =

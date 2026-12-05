@@ -463,7 +463,8 @@ paths:
         queda con la versión y el hash, el mismo del envío a revisión (D-95, D-99). Si la versión ya
         estaba congelada por un intento anterior cortado a mitad, volver a aprobar lo completa. Si el
         distributivo volvió por un rechazo en firma, no se aprueba otra vez hasta que haya una
-        versión nueva (D-105).
+        versión nueva (D-105). Con duras o blandas sin justificar en la versión vigente no se aprueba
+        ni se congela: los ajustes del Vicerrector pueden cambiarla durante la revisión (D-127).
       x-mdd-permiso: DISTRIBUTIVO:APROBACION
       responses:
         '200':
@@ -488,7 +489,9 @@ paths:
           description: >-
             El distributivo no está en EN_REVISION_VRA (VALIDACIONOCS_ETAPA_NO_ADMITE_APROBACION),
             volvió por un rechazo en firma y no hay versión nueva
-            (VALIDACIONOCS_REQUIERE_VERSION_NUEVA) o el periodo está cerrado
+            (VALIDACIONOCS_REQUIERE_VERSION_NUEVA), quedan inconsistencias duras o blandas sin
+            justificar en la versión vigente (VALIDACIONOCS_INCONSISTENCIAS_ABIERTAS, F11-H01,
+            D-127), con cuántas en detalles, o el periodo está cerrado
             (VALIDACIONOCS_PERIODO_CERRADO).
           content:
             application/json:
@@ -1216,7 +1219,7 @@ components:
       type: string
       enum:
         [ENVIAR_PARCIAL, AVANZAR, ENVIAR_A_REVISION, DEVOLVER_PARCIALES, APROBAR_CONTENIDO,
-         REGISTRAR_RESOLUCION, PUBLICAR, INICIAR_REFORMA]
+         REGISTRAR_RESOLUCION, PUBLICAR, INICIAR_REFORMA, AJUSTAR]
     TransicionDelFlujo:
       type: object
       additionalProperties: false

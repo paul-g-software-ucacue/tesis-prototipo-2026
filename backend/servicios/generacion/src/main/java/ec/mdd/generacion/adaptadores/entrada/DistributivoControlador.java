@@ -169,7 +169,7 @@ class DistributivoControlador implements DistributivoApi {
                 uno.propuestas().stream().map(DistributivoControlador::propuesta).toList());
     }
 
-    private static ResultadoDePropuesta resultado(
+    static ResultadoDePropuesta resultado(
             ec.mdd.generacion.puertos.entrada.ResultadoDePropuesta resultado) {
         return resultado
                 .propuesta()

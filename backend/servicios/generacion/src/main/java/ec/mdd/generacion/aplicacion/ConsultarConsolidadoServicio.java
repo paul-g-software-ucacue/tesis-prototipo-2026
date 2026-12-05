@@ -5,11 +5,13 @@ import ec.mdd.generacion.dominio.PanelDeInconsistencias;
 import ec.mdd.generacion.dominio.VersionDistributivo;
 import ec.mdd.generacion.puertos.entrada.ConsultarConsolidado;
 import ec.mdd.generacion.puertos.entrada.ConsultarPanel;
+import ec.mdd.generacion.puertos.entrada.MotivoDeVersion;
 import ec.mdd.generacion.puertos.entrada.PeriodoNoEncontrado;
 import ec.mdd.generacion.puertos.entrada.SinDistributivo;
 import ec.mdd.generacion.puertos.salida.DatosParaSugerencia;
 import ec.mdd.generacion.puertos.salida.RepositorioConsolidacion;
 import ec.mdd.generacion.puertos.salida.RepositorioDistributivos;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -52,5 +54,10 @@ public final class ConsultarConsolidadoServicio implements ConsultarConsolidado 
                 consolidacion.ultimaConsolidacion(id),
                 consolidacion.ultimoCambioDeAsignaciones(periodo),
                 consolidacion.ultimoInforme(id));
+    }
+
+    @Override
+    public Optional<MotivoDeVersion> motivoDeLaVersion(String periodo, int numero) {
+        return distributivos.motivoDe(periodo, numero);
     }
 }

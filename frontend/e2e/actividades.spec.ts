@@ -73,9 +73,9 @@ interface Guardada {
   nombreProyecto?: string;
 }
 
-async function abrir(pagina: Page) {
+async function abrir(pagina: Page, { sesion = COORDINADOR, unidades = [] as unknown[] } = {}) {
   const guardadas: Guardada[] = [];
-  await simularApi(pagina, { sesion: COORDINADOR });
+  await simularApi(pagina, { sesion });
   await pagina.route('**/api/academico/periodos', (ruta) =>
     ruta.fulfill({
       json: [
@@ -100,6 +100,7 @@ async function abrir(pagina: Page) {
     ruta.fulfill({
       json: {
         creado: true,
+        unidades,
         carreras: [
           {
             carrera: CARRERA,
@@ -169,7 +170,7 @@ async function abrir(pagina: Page) {
     await ruta.fulfill({ json: { actividad: guardada } });
   });
   await pagina.goto('/iniciar-sesion');
-  await ingresar(pagina, 'coordinacion.demo');
+  await ingresar(pagina, sesion.cuerpo.usuario);
   await pagina.getByRole('link', { name: 'Actividades no lectivas' }).click();
   await expect(
     pagina.getByRole('heading', { level: 1, name: 'Actividades no lectivas' }),
@@ -197,7 +198,7 @@ async function elegir(dialogo: Locator, etiqueta: string, inicio: string) {
 }
 
 async function abrirElDialogo(pagina: Page) {
-  await pagina.getByRole('button', { name: 'Asignar actividad' }).click();
+  await pagina.getByRole('button', { name: 'Asignar actividad', exact: true }).click();
   const dialogo = pagina.getByRole('dialog', { name: 'Asignar actividad' });
   await expect(pagina.locator('.MuiDialog-container')).toHaveCSS('opacity', '1');
   await elegirEscribiendo(dialogo.getByRole('combobox', { name: 'Docente' }), DOCENTE);
@@ -268,3 +269,129 @@ for (const { ancho, alto } of [
     await sinFallas(page);
   });
 }
+
+// F11-H01, D-127: en la revisión, el Vicerrector asigna en una carrera ya enviada y quita en una
+// unidad, cada vez con un motivo.
+const VICERRECTOR = {
+  estado: 200,
+  cuerpo: {
+    usuario: 'vicerrectorado.demo',
+    nombre: 'Vicerrector académico (demo)',
+    roles: ['VICERRECTOR'],
+    permisos: ['DISTRIBUTIVO:LECTURA', 'DISTRIBUTIVO:ESCRITURA'],
+  },
+};
+const UNIDAD = 'G-INV';
+const MOTIVO = 'Corrección pedida por el Consejo Académico';
+const AJUSTE = { id: '0f8b5a8e-3c43-4f39-9a3d-6c1f8b7a2e10', version: 3, versionCreada: true };
+
+test('el Vicerrector ajusta una actividad de carrera y otra de unidad con su motivo', async ({
+  page,
+}) => {
+  const pedidos: { ruta: string; cuerpo: unknown }[] = [];
+  await page.route('**/api/validacionocs/periodos/*/flujo', (ruta) =>
+    ruta.fulfill({
+      json: {
+        periodo: '2026-2',
+        etapa: 'EN_REVISION_VRA',
+        nombreDeEtapa: 'Revisión del Vicerrectorado',
+        version: 2,
+        parciales: [{ carrera: CARRERA, enviado: true, pendienteDeConfirmar: false }],
+        acciones: ['APROBAR_CONTENIDO', 'AJUSTAR'],
+        transiciones: [],
+      },
+    }),
+  );
+  await page.route('**/api/academico/unidades', (ruta) =>
+    ruta.fulfill({
+      json: [{ codigo: UNIDAD, tipo: 'UNIDAD_ACADEMICA', nombre: 'Investigación', activa: true }],
+    }),
+  );
+  await abrir(page, {
+    sesion: VICERRECTOR,
+    unidades: [
+      {
+        unidad: UNIDAD,
+        docentes: [
+          {
+            docente: DOCENTE,
+            nombreDocente: NOMBRE,
+            actividades: [
+              {
+                actividad: '141-a',
+                nombre: 'Diseñar y ejecutar proyectos de investigación',
+                componente: 'INVESTIGACION',
+                horas: 3,
+                proyecto: 'INV-2025-01',
+                nombreProyecto: 'Monitoreo de hatos',
+              },
+            ],
+            totales: { clase: 0, otrasDocencia: 0, investigacion: 3, vinculacion: 0, gestion: 0 },
+          },
+        ],
+      },
+    ],
+  });
+
+  // Después de abrir: la ruta de las actividades de la carrera también calzaría.
+  await page.route('**/api/generacion/periodos/*/ajustes/**', async (ruta) => {
+    const camino = new URL(ruta.request().url()).pathname;
+    pedidos.push({ ruta: camino, cuerpo: ruta.request().postDataJSON() });
+    await ruta.fulfill({
+      json: camino.endsWith('/retiro')
+        ? AJUSTE
+        : {
+            actividad: {
+              actividad: '140-b',
+              nombre: 'Planificar',
+              componente: 'OTRAS_DOCENCIA',
+              horas: 5,
+            },
+            ajuste: AJUSTE,
+          },
+    });
+  });
+  await expect(
+    page.getByText('Estás ajustando el distributivo en la revisión. Cada cambio pide un motivo.'),
+  ).toBeVisible();
+  const unidades = page.getByRole('region', { name: 'Planificación de las unidades' });
+  await expect(unidades.getByText('Proyecto: Monitoreo de hatos')).toBeVisible();
+  await sinFallas(page);
+
+  const dialogo = await abrirElDialogo(page);
+  await elegir(dialogo, 'Actividad', '140 b\\)');
+  await dialogo.getByLabel('Horas semanales').fill('5');
+  await dialogo.getByRole('button', { name: 'Asignar', exact: true }).click();
+  await expect(dialogo.getByRole('textbox', { name: /Motivo del ajuste/ })).toHaveAttribute(
+    'aria-invalid',
+    'true',
+  );
+  await sinFallas(page);
+  await dialogo.getByRole('textbox', { name: /Motivo del ajuste/ }).fill(MOTIVO);
+  await dialogo.getByRole('button', { name: 'Asignar', exact: true }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('status').filter({ hasText: 'Ajuste guardado' })).toHaveText(
+    'Ajuste guardado en la versión 3.',
+  );
+
+  const quitar = unidades.getByRole('button', { name: `Quitar 141-a de ${NOMBRE}` });
+  await quitar.click();
+  const retiro = page.getByRole('dialog', { name: `Quitar 141-a de ${NOMBRE}` });
+  await expect(page.locator('.MuiDialog-container')).toHaveCSS('opacity', '1');
+  await retiro.getByRole('textbox', { name: /Motivo del ajuste/ }).fill(MOTIVO);
+  await sinFallas(page);
+  await retiro.getByRole('button', { name: 'Quitar', exact: true }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(quitar).toBeFocused();
+
+  expect(pedidos).toEqual([
+    {
+      ruta: `/api/generacion/periodos/2026-2/ajustes/parciales/${CARRERA}/docentes/${DOCENTE}/actividades/140-b`,
+      cuerpo: { horas: 5, motivo: MOTIVO },
+    },
+    {
+      ruta: `/api/generacion/periodos/2026-2/ajustes/unidades/${UNIDAD}/docentes/${DOCENTE}/actividades/141-a/retiro`,
+      cuerpo: { motivo: MOTIVO, proyecto: 'INV-2025-01' },
+    },
+  ]);
+});

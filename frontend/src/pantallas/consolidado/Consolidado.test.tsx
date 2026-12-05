@@ -559,4 +559,97 @@ describe('Consolidado del periodo', () => {
       expect(screen.queryByRole('table')).not.toBeInTheDocument();
     });
   });
+  describe('ajuste del Vicerrector (F11-H01)', () => {
+    const RUTA_FLUJO = '/api/validacionocs/periodos/2026-2/flujo';
+    const RUTA_AJUSTES = '/api/generacion/periodos/2026-2/ajustes';
+    const AJUSTADO = { ...CONSOLIDADO, version: 3, motivoDeVersion: 'AJUSTE', enRevision: true };
+
+    function conFlujo(acciones: string[]) {
+      simulada.responder(
+        'GET',
+        RUTA_FLUJO,
+        json(200, {
+          periodo: '2026-2',
+          etapa: 'EN_REVISION_VRA',
+          nombreDeEtapa: 'Revisión del Vicerrectorado',
+          version: 3,
+          parciales: [],
+          acciones,
+          transiciones: [],
+        }),
+      );
+    }
+
+    function conAjustes(ajustes: unknown[]) {
+      simulada.responder('GET', RUTA_AJUSTES, json(200, { version: 3, motivo: 'AJUSTE', ajustes }));
+    }
+
+    it('dice la versión con su motivo y lista los ajustes con el suyo', async () => {
+      simulada.responder('GET', RUTA, json(200, AJUSTADO));
+      conFlujo(['APROBAR_CONTENIDO', 'AJUSTAR']);
+      conAjustes([
+        {
+          id: '0f8b5a8e-3c43-4f39-9a3d-6c1f8b7a2e10',
+          tipo: 'PROPUESTA_GUARDADA',
+          carrera: '550613A01-P-0301',
+          docente: '0109990010',
+          objeto: { asignatura: 'DS-P-II-POO-204', paralelo: 'A_NOCTURNA' },
+          anterior: { docente: '0109990234' },
+          nuevo: { docente: '0109990010' },
+          motivo: 'Corrección pedida por el Consejo Académico',
+          por: 'vicerrector.demo',
+          en: '2026-11-21T15:00:00Z',
+        },
+      ]);
+      await abrir(VICERRECTOR);
+
+      expect(await screen.findByText('Versión 3 · ajuste del Vicerrector')).toBeVisible();
+      const tabla = await screen.findByRole('table', { name: /Los ajustes del Vicerrector/ });
+      expect(within(tabla).getByText('Corrección pedida por el Consejo Académico')).toBeVisible();
+      expect(
+        within(tabla).getByText(
+          'Propuesta DS-P-II-POO-204 · A_NOCTURNA: docente 0109990234 → docente 0109990010',
+        ),
+      ).toBeVisible();
+      expect(within(tabla).getByText('vicerrector.demo')).toBeVisible();
+      const enlaces = screen.getByRole('navigation', { name: 'Ajustar el distributivo' });
+      expect(within(enlaces).getByRole('link', { name: 'Ajustar propuestas' })).toHaveAttribute(
+        'href',
+        '/oferta?periodo=2026-2',
+      );
+      expect(within(enlaces).getByRole('link', { name: 'Ajustar actividades' })).toBeVisible();
+      expect(
+        within(enlaces).getByRole('link', { name: 'Justificar inconsistencias' }),
+      ).toBeVisible();
+    });
+
+    it('sin ajustes no muestra la tabla', async () => {
+      simulada.responder('GET', RUTA, json(200, AJUSTADO));
+      conFlujo(['APROBAR_CONTENIDO', 'AJUSTAR']);
+      conAjustes([]);
+      await abrir(VICERRECTOR);
+
+      expect(await screen.findByText('Versión 3 · ajuste del Vicerrector')).toBeVisible();
+      await waitFor(() =>
+        expect(simulada.peticiones.some((una) => new URL(una.url).pathname === RUTA_AJUSTES)).toBe(
+          true,
+        ),
+      );
+      expect(screen.queryByText('Ajustes de la revisión')).not.toBeInTheDocument();
+    });
+
+    it('sin AJUSTAR no hay enlaces para ajustar (FR-019)', async () => {
+      simulada.responder('GET', RUTA, json(200, { ...CONSOLIDADO, version: 2 }));
+      conFlujo(['APROBAR_CONTENIDO']);
+      await abrir(VICERRECTOR);
+
+      expect(await screen.findByText('Versión 2')).toBeVisible();
+      expect(
+        screen.queryByRole('navigation', { name: 'Ajustar el distributivo' }),
+      ).not.toBeInTheDocument();
+      expect(simulada.peticiones.some((una) => new URL(una.url).pathname === RUTA_AJUSTES)).toBe(
+        false,
+      );
+    });
+  });
 });

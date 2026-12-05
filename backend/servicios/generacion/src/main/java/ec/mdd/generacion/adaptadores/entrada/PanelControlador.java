@@ -108,7 +108,7 @@ class PanelControlador implements PanelApi {
         }
     }
 
-    private static InconsistenciaDelPanel respuesta(EntradaDelPanel entrada) {
+    static InconsistenciaDelPanel respuesta(EntradaDelPanel entrada) {
         InconsistenciaGlobal una = entrada.inconsistencia();
         InconsistenciaDelPanel respuesta =
                 new InconsistenciaDelPanel(

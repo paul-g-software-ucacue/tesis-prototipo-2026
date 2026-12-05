@@ -272,7 +272,11 @@ public final class FlujoDelDistributivoServicio
     public FlujoDelDistributivo aprobarContenido(String periodo, Solicitante quien) {
         exigirAbierto(periodo);
         DistributivoActual actual = actual(periodo);
-        transaccion.ejecutar(() -> proceso(periodo, actual, false)).validarAprobacion(quien);
+        ProcesoAprobacion leido = transaccion.ejecutar(() -> proceso(periodo, actual, false));
+        leido.validarAprobacion(quien);
+        // F11-H01, D-127: los ajustes cambian el contenido durante la revisión; MD-07 se exige otra
+        // vez antes de congelar, para que un rechazo no deje la versión congelada.
+        leido.validarAprobacion(quien, distributivo.condicionesDeRevision(periodo));
         VersionCongeladaEnAprobacion congelada = distributivo.congelar(periodo);
         ProcesoAprobacion proceso =
                 transaccion.ejecutar(

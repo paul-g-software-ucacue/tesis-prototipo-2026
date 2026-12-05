@@ -52,9 +52,9 @@ async function sinFallas(pagina: Page) {
   expect(fallas, fallas.join('\n')).toEqual([]);
 }
 
-async function abrirPanel(pagina: Page) {
+async function abrirPanel(pagina: Page, { sesion = CONSOLIDACION, enRevision = false } = {}) {
   let justificada = false;
-  await simularApi(pagina, { sesion: CONSOLIDACION });
+  await simularApi(pagina, { sesion });
   await pagina.route('**/api/academico/periodos', (ruta) =>
     ruta.fulfill({
       json: [
@@ -75,6 +75,7 @@ async function abrirPanel(pagina: Page) {
         periodo: '2026-2',
         creado: true,
         modificable: true,
+        enRevision,
         version: 1,
         abiertas: { duras: 1, blandas: justificada ? 0 : 1 },
         inconsistencias: [
@@ -100,7 +101,7 @@ async function abrirPanel(pagina: Page) {
     await ruta.fulfill({ json: { ...PROPORCION, estado: 'JUSTIFICADA' } });
   });
   await pagina.goto('/iniciar-sesion');
-  await ingresar(pagina, CONSOLIDACION.cuerpo.usuario);
+  await ingresar(pagina, sesion.cuerpo.usuario);
   await pagina.getByRole('link', { name: 'Panel de inconsistencias' }).click();
   await expect(
     pagina.getByRole('heading', { level: 1, name: 'Panel de inconsistencias' }),
@@ -151,4 +152,72 @@ test('el enlace lleva a la pantalla donde se corrige', async ({ page }) => {
   await page.getByRole('link', { name: 'Ir a la oferta: Programación · A' }).click();
 
   await expect(page.getByRole('heading', { level: 1, name: 'Oferta del periodo' })).toBeVisible();
+});
+
+// F11-H01, FR-016: en la revisión, el Vicerrector justifica una blanda como un ajuste.
+const VICERRECTOR = {
+  estado: 200,
+  cuerpo: {
+    usuario: 'vicerrectorado.demo',
+    nombre: 'Vicerrector académico (demo)',
+    roles: ['VICERRECTOR'],
+    permisos: ['DISTRIBUTIVO:LECTURA', 'DISTRIBUTIVO:ESCRITURA'],
+  },
+};
+
+test('en la revisión, el Vicerrector justifica como un ajuste y es accesible', async ({ page }) => {
+  const cuerpos: unknown[] = [];
+  await page.route('**/api/validacionocs/periodos/*/flujo', (ruta) =>
+    ruta.fulfill({
+      json: {
+        periodo: '2026-2',
+        etapa: 'EN_REVISION_VRA',
+        nombreDeEtapa: 'Revisión del Vicerrectorado',
+        version: 2,
+        parciales: [],
+        acciones: ['APROBAR_CONTENIDO', 'AJUSTAR'],
+        transiciones: [],
+      },
+    }),
+  );
+  await page.route(
+    '**/api/generacion/periodos/*/ajustes/inconsistencias/justificacion',
+    async (ruta) => {
+      cuerpos.push(ruta.request().postDataJSON());
+      await ruta.fulfill({
+        json: {
+          inconsistencia: { ...PROPORCION, estado: 'JUSTIFICADA' },
+          ajuste: { id: '0f8b5a8e-3c43-4f39-9a3d-6c1f8b7a2e10', version: 3, versionCreada: true },
+        },
+      });
+    },
+  );
+  await abrirPanel(page, { sesion: VICERRECTOR, enRevision: true });
+
+  await expect(
+    page.getByText('Estás ajustando el distributivo en la revisión. Cada cambio pide un motivo.'),
+  ).toBeVisible();
+  const abiertas = page.getByRole('table', { name: 'Inconsistencias abiertas' });
+  const justificar = abiertas.getByRole('button', { name: 'Justificar: PEREZ LUIS' });
+  await justificar.click();
+  const dialogo = page.getByRole('dialog', { name: 'Justificar: PEREZ LUIS' });
+  await expect(page.locator('.MuiDialog-container')).toHaveCSS('opacity', '1');
+  await expect(dialogo.getByText(/queda como un ajuste de la revisión/)).toBeVisible();
+  await sinFallas(page);
+
+  await dialogo.getByLabel(/Justificación/).fill('Corrección pedida por el Consejo Académico');
+  await dialogo.getByRole('button', { name: 'Guardar justificación' }).click();
+
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('status').filter({ hasText: 'Ajuste guardado' })).toHaveText(
+    'Ajuste guardado en la versión 3.',
+  );
+  expect(cuerpos).toEqual([
+    {
+      tipo: 'PROPORCION',
+      objeto: '0109990010',
+      texto: 'Corrección pedida por el Consejo Académico',
+    },
+  ]);
+  await sinFallas(page);
 });

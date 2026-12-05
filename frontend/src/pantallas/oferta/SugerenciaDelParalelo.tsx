@@ -19,6 +19,8 @@ import Typography from '@mui/material/Typography';
 import { useRef, useState, type ReactNode } from 'react';
 import { AvisoDeError } from '../../errores/AvisoDeError';
 import { traducirError } from '../../errores/traducir';
+import { CampoDeMotivo } from '../comun/CampoDeMotivo';
+import { ajustarPropuesta, errorDelMotivo, type AjusteRegistrado } from '../comun/ajustes';
 import { DesgloseDeAfinidad } from '../comun/DesgloseDeAfinidad';
 import { Avisos, Marco } from '../comun/Formulario';
 import { ayuda, detalleDe } from '../comun/formulario';
@@ -192,11 +194,13 @@ function DialogoDeJustificacion({
 function Candidatos({
   sugerencia,
   puedeProponer,
+  ajustando,
   enviando,
   alProponer,
 }: {
   sugerencia: Sugerencia;
   puedeProponer: boolean;
+  ajustando: boolean;
   enviando: boolean;
   alProponer: (candidato: DatosDelCandidato, conTexto: boolean) => void;
 }) {
@@ -218,10 +222,10 @@ function Candidatos({
       <Button
         size="small"
         disabled={enviando}
-        aria-label={`Proponer a ${candidato.nombre}`}
+        aria-label={`${ajustando ? 'Ajustar a' : 'Proponer a'} ${candidato.nombre}`}
         onClick={() => alProponer(candidato, conTexto)}
       >
-        Proponer
+        {ajustando ? 'Ajustar' : 'Proponer'}
       </Button>
     ) : null;
   };
@@ -290,20 +294,29 @@ export function SugerenciaDelParalelo({
   periodo,
   asignaturaParalelo,
   puedeProponer,
+  ajustando = false,
   alCerrar,
   alProponer,
 }: {
   periodo: string;
   asignaturaParalelo: AsignaturaParalelo;
   puedeProponer: boolean;
+  /** F11-H01, D-127: el Vicerrector ajusta en la revisión, con un motivo. */
+  ajustando?: boolean;
   alCerrar: () => void;
-  /** Se llama con el docente de la propuesta guardada: recarga la oferta y cierra. */
-  alProponer: (docente: string) => Promise<void>;
+  /**
+   * Se llama con el docente de la propuesta guardada y, si fue un ajuste, con el ajuste que quedó:
+   * recarga la oferta y cierra.
+   */
+  alProponer: (docente: string, ajuste?: AjusteRegistrado) => Promise<void>;
 }) {
   const { asignatura, nombre, paralelo } = asignaturaParalelo;
   const sugerencia = useSugerencia(periodo, asignatura, paralelo);
   // Una referencia, no un estado: se lee justo después de guardar, antes de volver a pintar.
   const propuesto = useRef('');
+  const ajustado = useRef<AjusteRegistrado | undefined>(undefined);
+  const [motivo, setMotivo] = useState('');
+  const [errorMotivo, setErrorMotivo] = useState<string | null>(null);
   const advertido = useRef<{ candidato: DatosDelCandidato; advertencia: Advertencia } | null>(null);
   const [porJustificar, setPorJustificar] = useState<DatosDelCandidato | null>(null);
   const [advertencia, setAdvertencia] = useState<Advertencia | null>(null);
@@ -316,13 +329,37 @@ export function SugerenciaDelParalelo({
       setPorJustificar(pendiente.candidato);
       return;
     }
-    await alProponer(propuesto.current);
+    await alProponer(propuesto.current, ajustado.current);
   });
 
-  const proponer = (docente: string, texto?: string) =>
-    proponerDocente(periodo, asignatura, paralelo, { docente, texto });
+  // En el ajuste, la advertencia de RN-19 llega sin «ajuste»: no se guardó nada.
+  const proponer = async (docente: string, texto?: string) => {
+    if (!ajustando) {
+      return proponerDocente(periodo, asignatura, paralelo, { docente, texto });
+    }
+    const resultado = await ajustarPropuesta(periodo, asignatura, paralelo, {
+      docente,
+      texto,
+      motivo: motivo.trim(),
+    });
+    ajustado.current = resultado.ajuste;
+    return resultado;
+  };
+
+  // El motivo se exige antes de elegir: sin él no se envía nada.
+  const conMotivo = () => {
+    if (!ajustando) {
+      return true;
+    }
+    const error = errorDelMotivo(motivo);
+    setErrorMotivo(error);
+    return error === null;
+  };
 
   const elegir = (candidato: DatosDelCandidato, conTexto: boolean) => {
+    if (!conMotivo()) {
+      return;
+    }
     if (conTexto) {
       setAdvertencia(null);
       setPorJustificar(candidato);
@@ -347,11 +384,25 @@ export function SugerenciaDelParalelo({
       <DialogContent tabIndex={0} aria-labelledby="titulo-sugerencia">
         {sugerencia.isFetching && <Typography role="status">Calculando la sugerencia…</Typography>}
         {sugerencia.error && <AvisoDeError mensaje={traducirError(sugerencia.error)} />}
-        <Avisos aviso={aviso} campos={[]} />
+        <Avisos aviso={aviso} campos={ajustando ? ['motivo'] : []} />
+        {ajustando && (
+          <Box sx={{ my: 1 }}>
+            <CampoDeMotivo
+              valor={motivo}
+              error={errorMotivo}
+              aviso={aviso}
+              alCambiar={(valor) => {
+                setMotivo(valor);
+                setErrorMotivo(null);
+              }}
+            />
+          </Box>
+        )}
         {sugerencia.data && !sugerencia.isFetching && (
           <Candidatos
             sugerencia={sugerencia.data}
             puedeProponer={puedeProponer}
+            ajustando={ajustando}
             enviando={enviando}
             alProponer={elegir}
           />
@@ -366,7 +417,7 @@ export function SugerenciaDelParalelo({
           advertencia={advertencia}
           alCerrar={() => setPorJustificar(null)}
           alEnviar={(texto) => proponer(porJustificar.identificacion, texto)}
-          alGuardar={() => alProponer(porJustificar.identificacion)}
+          alGuardar={() => alProponer(porJustificar.identificacion, ajustado.current)}
         />
       )}
     </Dialog>

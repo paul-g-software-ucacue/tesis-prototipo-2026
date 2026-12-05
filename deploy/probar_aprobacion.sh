@@ -224,7 +224,17 @@ delete from generacion.propuesta where version_id in (select v.id from generacio
     join generacion.distributivo d on d.id = v.distributivo_id where d.periodo in ($periodos));
 delete from generacion.parcial_carrera where version_id in (select v.id from generacion.version_distributivo v
     join generacion.distributivo d on d.id = v.distributivo_id where d.periodo in ($periodos));
+-- F11-H01: el proceso no puede cambiar los ajustes (V13 de generacion), así que tampoco pasa la
+-- verificación de la clave foránea al borrar sus versiones; se borran sin los disparadores. Sin ellos
+-- tampoco corre el «on delete cascade»: lo que colgaba de la versión se borra antes.
+delete from generacion.carga_congelada where version_id in (select id from generacion.version_distributivo where distributivo_id in (select id from generacion.distributivo where periodo in ($periodos)));
+delete from generacion.contenido_congelado where version_id in (select id from generacion.version_distributivo where distributivo_id in (select id from generacion.distributivo where periodo in ($periodos)));
+delete from generacion.informe_sustentado where version_id in (select id from generacion.version_distributivo where distributivo_id in (select id from generacion.distributivo where periodo in ($periodos)));
+delete from generacion.consolidacion where version_id in (select id from generacion.version_distributivo where distributivo_id in (select id from generacion.distributivo where periodo in ($periodos)));
+delete from generacion.justificacion_inconsistencia where version_id in (select id from generacion.version_distributivo where distributivo_id in (select id from generacion.distributivo where periodo in ($periodos)));
+set session_replication_role = replica;
 delete from generacion.version_distributivo where distributivo_id in (select id from generacion.distributivo where periodo in ($periodos));
+set session_replication_role = origin;
 delete from generacion.distributivo where periodo in ($periodos);
 delete from validacionocs.proceso_aprobacion where periodo in ($periodos);
 delete from firma.validacion_firma where periodo in ($periodos);
@@ -501,7 +511,7 @@ solo_el_vicerrector() {
     [[ $(pasos_de_aprobacion) == 0 ]] || return 1
     iniciar "$VICERRECTOR"
     pedir GET "$FLUJO" "Bearer $token"
-    [[ $(jq -c '.acciones' <<<"$cuerpo") == '["APROBAR_CONTENIDO"]' && $(jq -r '.congelacion // empty' <<<"$cuerpo") == '' ]]
+    [[ $(jq -c '.acciones' <<<"$cuerpo") == '["APROBAR_CONTENIDO","AJUSTAR"]' && $(jq -r '.congelacion // empty' <<<"$cuerpo") == '' ]]
 }
 
 # --- 3. El Vicerrector aprueba: CONGELADO_EN_FIRMA, la versión congelada con el hash del envío ---

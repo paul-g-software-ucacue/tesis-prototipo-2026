@@ -6,6 +6,7 @@ import ec.mdd.generacion.adaptadores.entrada.api.ConsolidadoApi;
 import ec.mdd.generacion.adaptadores.entrada.api.ConsolidadoDelPeriodo;
 import ec.mdd.generacion.adaptadores.entrada.api.EstadoDelParcial;
 import ec.mdd.generacion.adaptadores.entrada.api.InformeSustentado;
+import ec.mdd.generacion.adaptadores.entrada.api.MotivoDeVersion;
 import ec.mdd.generacion.adaptadores.entrada.api.TotalesDelPanel;
 import ec.mdd.generacion.puertos.entrada.Consolidar;
 import ec.mdd.generacion.puertos.entrada.ConsultarConsolidado;
@@ -55,11 +56,23 @@ class ConsolidadoControlador implements ConsolidadoApi {
     @Override
     @PreAuthorize(LEER)
     public ResponseEntity<ConsolidadoDelPeriodo> consultarConsolidado(String periodo) {
-        return ResponseEntity.ok(
+        ec.mdd.generacion.dominio.ConsolidadoDelPeriodo consolidado =
+                consultar.consolidado(periodo);
+        ConsolidadoDelPeriodo respuesta =
                 respuesta(
-                        consultar.consolidado(periodo),
+                        consolidado,
                         enRevision.enRevision(periodo),
-                        enRevision.versionCongelada(periodo).isPresent()));
+                        enRevision.versionCongelada(periodo).isPresent());
+        // F11-H01, D-127: «Versión N · ajuste del Vicerrector».
+        if (consolidado.creado()) {
+            consultar
+                    .motivoDeLaVersion(periodo, consolidado.numero())
+                    .ifPresent(
+                            motivo ->
+                                    respuesta.setMotivoDeVersion(
+                                            MotivoDeVersion.valueOf(motivo.name())));
+        }
+        return ResponseEntity.ok(respuesta);
     }
 
     @Override

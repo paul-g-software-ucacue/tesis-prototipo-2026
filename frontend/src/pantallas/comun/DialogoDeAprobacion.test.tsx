@@ -2,6 +2,7 @@
 // llama a la API, «Aprobar y congelar» la llama una vez y un error se muestra en el diálogo.
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { instalarApiSimulada, json, type ApiSimulada } from '../../pruebas/apiSimulada';
 import { DialogoDeAprobacion } from './DialogoDeAprobacion';
@@ -12,7 +13,9 @@ function montar() {
   const alCerrar = vi.fn();
   const alAprobar = vi.fn(() => Promise.resolve());
   render(
-    <DialogoDeAprobacion periodo="2026-I" version={3} alCerrar={alCerrar} alAprobar={alAprobar} />,
+    <MemoryRouter>
+      <DialogoDeAprobacion periodo="2026-I" version={3} alCerrar={alCerrar} alAprobar={alAprobar} />
+    </MemoryRouter>,
   );
   return { alCerrar, alAprobar };
 }
@@ -103,5 +106,32 @@ describe('DialogoDeAprobacion', () => {
     expect(await within(dialogo).findByRole('alert')).toHaveTextContent('Etapa sin aprobación');
     expect(alAprobar).not.toHaveBeenCalled();
     expect(within(dialogo).getByRole('button', { name: 'Aprobar y congelar' })).toBeEnabled();
+  });
+  it('con inconsistencias abiertas no congela: dice cuántas y lleva al panel (F11-H01)', async () => {
+    simulada.responder(
+      'POST',
+      APROBACION,
+      json(409, {
+        titulo: 'Inconsistencias abiertas',
+        descripcion:
+          'Quedan inconsistencias abiertas. Corrige las duras y justifica las blandas en el panel de inconsistencias.',
+        codigo: 'VALIDACIONOCS_INCONSISTENCIAS_ABIERTAS',
+        detalles: [
+          { campo: 'inconsistencias', descripcion: 'Quedan 2: 1 dura y 1 blanda sin justificar.' },
+        ],
+      }),
+    );
+    const { alAprobar } = montar();
+    const usuario = userEvent.setup();
+
+    await usuario.click(screen.getByRole('button', { name: 'Aprobar y congelar' }));
+
+    const aviso = await screen.findByRole('alert');
+    expect(aviso).toHaveTextContent('Inconsistencias abiertas');
+    expect(aviso).toHaveTextContent('Quedan 2: 1 dura y 1 blanda sin justificar.');
+    expect(
+      within(aviso).getByRole('link', { name: 'Ir al panel de inconsistencias' }),
+    ).toHaveAttribute('href', '/inconsistencias?periodo=2026-I');
+    expect(alAprobar).not.toHaveBeenCalled();
   });
 });

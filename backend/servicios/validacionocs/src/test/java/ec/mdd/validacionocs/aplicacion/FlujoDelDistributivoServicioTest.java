@@ -668,6 +668,25 @@ class FlujoDelDistributivoServicioTest {
         eventos.clear();
     }
 
+    @Test
+    void dadasInconsistenciasAbiertas_cuandoElVicerrectorAprueba_entoncesNoCongelaNiRegistra() {
+        // F11-H01, D-127: los ajustes pueden dejar blandas sin justificar; MD-07 otra vez.
+        enRevision();
+        congelaEnGeneracion();
+        conCondiciones(new CondicionesDeRevision(true, false, Optional.of(HUELLA), 0, 1));
+        // Volver a configurar el doble lo invoca una vez.
+        eventos.clear();
+
+        assertThatThrownBy(() -> servicio.aprobarContenido(PERIODO, VICERRECTOR))
+                .isInstanceOf(ec.mdd.validacionocs.dominio.InconsistenciasAbiertas.class);
+
+        verify(distributivo, never()).congelar(PERIODO);
+        assertThat(eventos).containsExactly("transaccion", "condiciones");
+        assertThat(registrado()).isEmpty();
+        assertThat(procesos.de(PERIODO).orElseThrow().estado())
+                .isEqualTo(TipoDeEtapa.EN_REVISION_VRA);
+    }
+
     private void congelaEnGeneracion() {
         when(distributivo.congelar(PERIODO))
                 .thenAnswer(
@@ -698,7 +717,8 @@ class FlujoDelDistributivoServicioTest {
         assertThat(procesos.de(PERIODO).orElseThrow().estado())
                 .isEqualTo(TipoDeEtapa.CONGELADO_EN_FIRMA);
         // research §1: validar sin cambiar nada, Generación congela, y al final la transición.
-        assertThat(eventos).containsExactly("transaccion", "congelar", "transaccion");
+        assertThat(eventos)
+                .containsExactly("transaccion", "condiciones", "congelar", "transaccion");
         assertThat(registrado()).hasSize(1);
         CambioDeFlujo aprobacion = registrado().getFirst();
         assertThat(aprobacion.accion()).isEqualTo(CambioDeFlujo.Accion.CONTENIDO_APROBADO);
@@ -722,7 +742,8 @@ class FlujoDelDistributivoServicioTest {
         FlujoDelDistributivo flujo = servicio.flujo(PERIODO, VICERRECTOR);
 
         assertThat(flujo.congelacion()).isEmpty();
-        assertThat(flujo.acciones()).containsExactly(AccionDelProceso.APROBAR_CONTENIDO);
+        assertThat(flujo.acciones())
+                .containsExactly(AccionDelProceso.APROBAR_CONTENIDO, AccionDelProceso.AJUSTAR);
     }
 
     @Test
@@ -780,7 +801,7 @@ class FlujoDelDistributivoServicioTest {
         procesos.revertir();
         // La versión quedó congelada y la etapa no avanzó: se sigue ofreciendo aprobar.
         assertThat(servicio.flujo(PERIODO, VICERRECTOR).acciones())
-                .containsExactly(AccionDelProceso.APROBAR_CONTENIDO);
+                .containsExactly(AccionDelProceso.APROBAR_CONTENIDO, AccionDelProceso.AJUSTAR);
         org.mockito.Mockito.reset(registro);
 
         FlujoDelDistributivo flujo = servicio.aprobarContenido(PERIODO, VICERRECTOR);

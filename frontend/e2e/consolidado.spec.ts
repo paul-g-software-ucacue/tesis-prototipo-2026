@@ -834,3 +834,126 @@ test('descarga el PDF del parcial de cada carrera desde la tarjeta del flujo y e
   await boton.click();
   expect((await descarga).suggestedFilename()).toBe('parcial-2026-2-TDS-v1-20261204T153210Z.pdf');
 });
+
+// F11-H01, D-127: en la revisión, el consolidado dice la versión del ajuste y lista los ajustes con
+// su motivo; aprobar con inconsistencias abiertas no congela, dice cuántas y lleva al panel.
+test('el Vicerrector ve los ajustes de la revisión y no aprueba con inconsistencias abiertas', async ({
+  page,
+}) => {
+  let aprobaciones = 0;
+  await page.route('**/api/validacionocs/periodos/*/flujo', (ruta) =>
+    ruta.fulfill({
+      json: {
+        periodo: '2026-2',
+        etapa: 'EN_REVISION_VRA',
+        nombreDeEtapa: 'Revisión del Vicerrectorado',
+        version: 3,
+        parciales: [{ carrera: 'TDS', enviado: true, pendienteDeConfirmar: false }],
+        acciones: ['APROBAR_CONTENIDO', 'AJUSTAR'],
+        transiciones: [],
+      },
+    }),
+  );
+  await page.route('**/api/generacion/periodos/*/ajustes', (ruta) =>
+    ruta.fulfill({
+      json: {
+        version: 3,
+        motivo: 'AJUSTE',
+        ajustes: [
+          {
+            id: '0f8b5a8e-3c43-4f39-9a3d-6c1f8b7a2e10',
+            tipo: 'ACTIVIDAD_GUARDADA',
+            carrera: 'TDS',
+            docente: '0109990010',
+            objeto: { actividad: '140-b' },
+            anterior: { horas: '4' },
+            nuevo: { horas: '5' },
+            motivo: 'Corrección pedida por el Consejo Académico',
+            por: 'vicerrectorado.demo',
+            en: '2026-11-21T15:00:00Z',
+          },
+        ],
+      },
+    }),
+  );
+  await page.route('**/api/validacionocs/periodos/*/aprobacion', async (ruta) => {
+    aprobaciones++;
+    await ruta.fulfill({
+      status: 409,
+      json: {
+        titulo: 'Inconsistencias abiertas',
+        descripcion:
+          'Quedan inconsistencias abiertas. Corrige las duras y justifica las blandas en el panel de inconsistencias.',
+        codigo: 'VALIDACIONOCS_INCONSISTENCIAS_ABIERTAS',
+        detalles: [
+          { campo: 'inconsistencias', descripcion: 'Quedan 2: 1 dura y 1 blanda sin justificar.' },
+        ],
+      },
+    });
+  });
+  await abrirConsolidado(
+    page,
+    () => ({
+      periodo: '2026-2',
+      creado: true,
+      modificable: true,
+      enRevision: true,
+      versionCongelada: false,
+      version: 3,
+      motivoDeVersion: 'AJUSTE',
+      desactualizado: false,
+      carreras: [
+        {
+          carrera: 'TDS',
+          estado: 'ENVIADO',
+          paralelos: 3,
+          propuestos: 3,
+          completo: true,
+          horas: HORAS,
+        },
+      ],
+      totales: HORAS,
+      abiertas: { duras: 1, blandas: 1 },
+      consolidacion: { por: 'consolidacion.demo', en: '2026-11-02T15:00:00Z' },
+    }),
+    VICERRECTORADO,
+  );
+
+  await expect(page.getByText('Versión 3 · ajuste del Vicerrector')).toBeVisible();
+  const tabla = page.getByRole('table', { name: /Los ajustes del Vicerrector/ });
+  await expect(tabla.getByText('Corrección pedida por el Consejo Académico')).toBeVisible();
+  await expect(tabla.getByText('Actividad 140-b: horas 4 → horas 5')).toBeVisible();
+  const enlaces = page.getByRole('navigation', { name: 'Ajustar el distributivo' });
+  await expect(enlaces.getByRole('link', { name: 'Ajustar propuestas' })).toBeVisible();
+  await sinFallas(page);
+
+  await page.getByRole('button', { name: 'Aprobar el contenido' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Aprobar el contenido' });
+  await dialogo.getByRole('button', { name: 'Aprobar y congelar' }).click();
+  const aviso = dialogo.getByRole('alert');
+  await expect(aviso).toContainText('Inconsistencias abiertas');
+  await expect(aviso).toContainText('Quedan 2: 1 dura y 1 blanda sin justificar.');
+  await sinFallas(page);
+  expect(aprobaciones).toBe(1);
+
+  await page.route('**/api/generacion/periodos/*/inconsistencias', (ruta) =>
+    ruta.fulfill({
+      json: {
+        periodo: '2026-2',
+        creado: true,
+        modificable: true,
+        enRevision: true,
+        versionCongelada: false,
+        version: 3,
+        abiertas: { duras: 1, blandas: 1 },
+        inconsistencias: [],
+        sinEvaluar: [],
+      },
+    }),
+  );
+  await aviso.getByRole('link', { name: 'Ir al panel de inconsistencias' }).click();
+  await expect(page).toHaveURL(/\/inconsistencias\?periodo=2026-2$/);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Panel de inconsistencias' }),
+  ).toBeVisible();
+});

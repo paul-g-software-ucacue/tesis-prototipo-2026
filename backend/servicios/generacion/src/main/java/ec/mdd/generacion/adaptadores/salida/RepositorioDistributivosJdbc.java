@@ -1,13 +1,16 @@
 package ec.mdd.generacion.adaptadores.salida;
 
 import ec.mdd.generacion.dominio.ActividadNoLectiva;
+import ec.mdd.generacion.dominio.Ajuste;
 import ec.mdd.generacion.dominio.Componente;
 import ec.mdd.generacion.dominio.EstadoDeVersion;
 import ec.mdd.generacion.dominio.EstadoDelParcial;
 import ec.mdd.generacion.dominio.Justificacion;
+import ec.mdd.generacion.dominio.MotivoDelAjuste;
 import ec.mdd.generacion.dominio.ParcialCarrera;
 import ec.mdd.generacion.dominio.PlanificacionDeUnidad;
 import ec.mdd.generacion.dominio.Propuesta;
+import ec.mdd.generacion.dominio.TipoDeAjuste;
 import ec.mdd.generacion.dominio.TipoDeJustificacion;
 import ec.mdd.generacion.dominio.VersionDistributivo;
 import ec.mdd.generacion.puertos.entrada.DistributivoRepetido;
@@ -18,14 +21,19 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Los distributivos en el esquema {@code generacion}. */
 public final class RepositorioDistributivosJdbc implements RepositorioDistributivos {
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private static final String VIGENTE =
             "SELECT v.id, v.numero, v.estado FROM generacion.version_distributivo v"
@@ -391,7 +399,8 @@ public final class RepositorioDistributivosJdbc implements RepositorioDistributi
             UUID anulada, MotivoDeVersion motivo, String quien, Instant momento) {
         UUID nueva = UUID.randomUUID();
         // F18-H02, D-113: la publicada de una reforma no se anula; queda CONGELADA, histórica.
-        if (motivo != MotivoDeVersion.REFORMA) {
+        // F11-H01, D-127: la de antes de un ajuste tampoco; queda EDITABLE, como estaba.
+        if (motivo == MotivoDeVersion.RECHAZO_EN_FIRMA) {
             jdbc.sql(
                             "UPDATE generacion.version_distributivo SET estado = 'ANULADA'"
                                     + " WHERE id = :anulada")
@@ -453,6 +462,81 @@ public final class RepositorioDistributivosJdbc implements RepositorioDistributi
                             + " gen_random_uuid(), :nueva, nombre, tamano, huella, clave,"
                             + " adjuntado_por, adjuntado_en FROM generacion.informe_sustentado"
                             + " WHERE version_id = :anulada");
+
+    @Override
+    public Optional<Instant> creadaEn(String periodo, int numero) {
+        return jdbc.sql(
+                        "SELECT v.creada_en FROM generacion.version_distributivo v"
+                                + " JOIN generacion.distributivo d ON d.id = v.distributivo_id"
+                                + " WHERE d.periodo = :periodo AND v.numero = :numero"
+                                + " AND v.creada_en IS NOT NULL")
+                .param("periodo", periodo)
+                .param("numero", numero)
+                .query((fila, n) -> fila.getTimestamp("creada_en").toInstant())
+                .optional();
+    }
+
+    @Override
+    public void guardarAjuste(UUID version, Ajuste ajuste) {
+        jdbc.sql(
+                        "INSERT INTO generacion.ajuste (id, version_id, tipo, carrera, unidad,"
+                                + " docente, objeto, anterior, nuevo, motivo, ajustado_por,"
+                                + " ajustado_en) VALUES (:id, :version, :tipo, :carrera, :unidad,"
+                                + " :docente, CAST(:objeto AS jsonb), CAST(:anterior AS jsonb),"
+                                + " CAST(:nuevo AS jsonb), :motivo, :por, :en)")
+                .param("id", ajuste.id())
+                .param("version", version)
+                .param("tipo", ajuste.tipo().name())
+                .param("carrera", ajuste.carrera())
+                .param("unidad", ajuste.unidad())
+                .param("docente", ajuste.docente())
+                .param("objeto", JSON.writeValueAsString(ajuste.objeto()))
+                .param(
+                        "anterior",
+                        ajuste.anterior().isEmpty()
+                                ? null
+                                : JSON.writeValueAsString(ajuste.anterior()))
+                .param(
+                        "nuevo",
+                        ajuste.nuevo().isEmpty() ? null : JSON.writeValueAsString(ajuste.nuevo()))
+                .param("motivo", ajuste.motivo().texto())
+                .param("por", ajuste.por())
+                .param("en", Timestamp.from(ajuste.en()))
+                .update();
+    }
+
+    @Override
+    public List<Ajuste> ajustesDe(UUID version) {
+        return jdbc.sql(
+                        "SELECT id, tipo, carrera, unidad, docente, objeto, anterior, nuevo,"
+                                + " motivo, ajustado_por, ajustado_en FROM generacion.ajuste"
+                                + " WHERE version_id = :version"
+                                + " ORDER BY ajustado_en DESC, id")
+                .param("version", version)
+                .query(
+                        (fila, n) ->
+                                new Ajuste(
+                                        fila.getObject("id", UUID.class),
+                                        TipoDeAjuste.valueOf(fila.getString("tipo")),
+                                        fila.getString("carrera"),
+                                        fila.getString("unidad"),
+                                        fila.getString("docente"),
+                                        textos(fila.getString("objeto")),
+                                        textos(fila.getString("anterior")),
+                                        textos(fila.getString("nuevo")),
+                                        new MotivoDelAjuste(fila.getString("motivo")),
+                                        fila.getString("ajustado_por"),
+                                        fila.getTimestamp("ajustado_en").toInstant()))
+                .list();
+    }
+
+    // Un objeto jsonb de textos; null es vacío.
+    private static Map<String, String> textos(String json) {
+        if (json == null) {
+            return Map.of();
+        }
+        return JSON.readValue(json, new TypeReference<Map<String, String>>() {});
+    }
 
     @Override
     public Optional<MotivoDeVersion> motivoDe(String periodo, int numero) {

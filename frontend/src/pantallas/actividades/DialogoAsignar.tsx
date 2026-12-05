@@ -4,9 +4,16 @@
 import Box from '@mui/material/Box';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { AvisoDeError } from '../../errores/AvisoDeError';
 import { traducirError } from '../../errores/traducir';
+import {
+  ajustarActividad,
+  errorDelMotivo,
+  type AjusteRegistrado,
+  type DuenoDeLaActividad,
+} from '../comun/ajustes';
+import { CampoDeMotivo } from '../comun/CampoDeMotivo';
 import { EleccionBuscable } from '../comun/Campos';
 import { Avisos, Marco } from '../comun/Formulario';
 import { ayuda, detalleDe, queFalta } from '../comun/formulario';
@@ -23,7 +30,7 @@ import {
 } from './consultas';
 import { SelectorLargo } from './SelectorLargo';
 
-const CAMPOS = ['horas', 'proyecto'];
+const CAMPOS = ['horas', 'proyecto', 'motivo'];
 const COMPONENTES = Object.keys(NOMBRE_DEL_COMPONENTE) as Componente[];
 const HORAS = /^\d{1,2}([.,]\d{1,2})?$/;
 const TOPE_DE_HORAS = 40;
@@ -52,15 +59,19 @@ function horasEscritas(texto: string) {
 
 export function DialogoAsignar({
   periodo,
-  carrera,
+  dueno,
+  ajustando = false,
   alCerrar,
   alGuardar,
 }: {
   periodo: string;
-  carrera: string;
+  /** La carrera del parcial o, solo en el ajuste, la unidad (F11-H01). */
+  dueno: DuenoDeLaActividad;
+  /** F11-H01, D-127: el Vicerrector asigna en la revisión, con un motivo. */
+  ajustando?: boolean;
   alCerrar: () => void;
-  /** Se llama con lo guardado: recarga y cierra. */
-  alGuardar: (docente: string) => Promise<void>;
+  /** Se llama con lo guardado y, si fue un ajuste, con el ajuste que quedó: recarga y cierra. */
+  alGuardar: (docente: string, ajuste?: AjusteRegistrado) => Promise<void>;
 }) {
   const [docente, setDocente] = useState('');
   const [codigo, setCodigo] = useState('');
@@ -68,9 +79,13 @@ export function DialogoAsignar({
   const [textoDeHoras, setTextoDeHoras] = useState('');
   const [falta, setFalta] = useState<string | null>(null);
   const [malasHoras, setMalasHoras] = useState(false);
+  const [motivo, setMotivo] = useState('');
+  const [errorMotivo, setErrorMotivo] = useState<string | null>(null);
+  // Una referencia: se lee justo después de guardar, antes de volver a pintar.
+  const ajuste = useRef<AjusteRegistrado | undefined>(undefined);
   const docentes = useDocentes({ texto: '', carrera: '', estado: 'ACTIVO' });
   const posibles = useActividadesPosibles(periodo, docente);
-  const envio = useEnvio(() => alGuardar(docente));
+  const envio = useEnvio(() => alGuardar(docente, ajuste.current));
   const actividades = posibles.data?.actividades ?? [];
   const ordenadas = COMPONENTES.flatMap((componente) =>
     actividades.filter((una) => una.componente === componente),
@@ -92,23 +107,37 @@ export function DialogoAsignar({
       ['proyecto', !pide || Boolean(proyecto)],
     ]);
     const valor = horasEscritas(textoDeHoras);
+    const sinMotivo = ajustando ? errorDelMotivo(motivo) : null;
     setFalta(pendiente);
     setMalasHoras(valor === undefined);
-    if (pendiente || valor === undefined || !elegida) {
+    setErrorMotivo(sinMotivo);
+    if (pendiente || valor === undefined || !elegida || sinMotivo) {
       return;
     }
-    envio.enviar(() =>
-      asignarActividad(
-        { periodo, carrera, docente, actividad: elegida.actividad },
-        { horas: valor, ...(pide && { proyecto }) },
-      ),
-    );
+    const cuerpo = { horas: valor, ...(pide && { proyecto }) };
+    if (!ajustando && 'carrera' in dueno) {
+      envio.enviar(() =>
+        asignarActividad(
+          { periodo, carrera: dueno.carrera, docente, actividad: elegida.actividad },
+          cuerpo,
+        ),
+      );
+      return;
+    }
+    // Sin ajuste en la respuesta, no cambió nada (D-94): no hay versión que anunciar.
+    envio.enviar(async () => {
+      const resultado = await ajustarActividad(periodo, dueno, docente, elegida.actividad, {
+        ...cuerpo,
+        motivo: motivo.trim(),
+      });
+      ajuste.current = resultado.ajuste;
+    });
   };
 
   return (
     <Marco
       id="titulo-asignar"
-      titulo="Asignar actividad"
+      titulo={'unidad' in dueno ? `Asignar actividad en ${dueno.unidad}` : 'Asignar actividad'}
       accion="Asignar"
       enviando={envio.enviando || elegida?.disponible === false}
       alCerrar={alCerrar}
@@ -185,6 +214,17 @@ export function DialogoAsignar({
         helperText={malasHoras ? HORAS_NO_VALIDAS : ayuda(envio.aviso, 'horas', PISTA_DE_HORAS)}
         slotProps={{ htmlInput: { inputMode: 'decimal', maxLength: 5 } }}
       />
+      {ajustando && (
+        <CampoDeMotivo
+          valor={motivo}
+          error={errorMotivo}
+          aviso={envio.aviso}
+          alCambiar={(valor) => {
+            setMotivo(valor);
+            setErrorMotivo(null);
+          }}
+        />
+      )}
     </Marco>
   );
 }

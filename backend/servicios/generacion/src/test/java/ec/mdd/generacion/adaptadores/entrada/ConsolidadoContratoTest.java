@@ -24,6 +24,7 @@ import ec.mdd.generacion.puertos.entrada.EnRevision;
 import ec.mdd.generacion.puertos.entrada.GestionarInforme;
 import ec.mdd.generacion.puertos.entrada.InformeIlegible;
 import ec.mdd.generacion.puertos.entrada.InformeNoEncontrado;
+import ec.mdd.generacion.puertos.entrada.MotivoDeVersion;
 import ec.mdd.generacion.puertos.entrada.PeriodoCerrado;
 import ec.mdd.generacion.puertos.entrada.PeriodoNoEncontrado;
 import ec.mdd.generacion.puertos.entrada.SinConsolidar;
@@ -78,6 +79,18 @@ class ConsolidadoContratoTest {
     @Autowired private MockMvc mvc;
 
     // #215: en revisión se consulta, y lo dice.
+    @Test
+    void dadaUnaVersionDeAjuste_cuandoConsulta_entoncesConSuMotivo() throws Exception {
+        MvcResult resultado = pedir("AJUSTADO", LEE);
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(200);
+        assertThat(resultado.getResponse().getContentAsString())
+                .contains("\"motivoDeVersion\":\"AJUSTE\"");
+        contrato.validar(resultado);
+        assertThat(pedir("EN-REVISION", LEE).getResponse().getContentAsString())
+                .doesNotContain("motivoDeVersion");
+    }
+
     @Test
     void dadoElDistributivoEnRevision_cuandoConsulta_entonces200ConEnRevision() throws Exception {
         MvcResult resultado = pedir("EN-REVISION", LEE);
@@ -289,14 +302,26 @@ class ConsolidadoContratoTest {
                         "consolidacion.demo",
                         MOMENTO);
 
+        // F11-H01, D-127: el periodo AJUSTADO tiene una versión de ajuste.
         @Bean
         ConsultarConsolidado consultarConsolidado() {
-            return periodo ->
-                    switch (periodo) {
+            return new ConsultarConsolidado() {
+                @Override
+                public ConsolidadoDelPeriodo consolidado(String periodo) {
+                    return switch (periodo) {
                         case "NADA" -> throw new PeriodoNoEncontrado();
                         case "SIN" -> ConsolidadoDelPeriodo.sinDistributivo(periodo, true);
-                        default -> consolidado(periodo);
+                        default -> Dobles.consolidado(periodo);
                     };
+                }
+
+                @Override
+                public Optional<MotivoDeVersion> motivoDeLaVersion(String periodo, int numero) {
+                    return "AJUSTADO".equals(periodo)
+                            ? Optional.of(MotivoDeVersion.AJUSTE)
+                            : Optional.empty();
+                }
+            };
         }
 
         // #215: el periodo EN-REVISION tiene el distributivo en revisión; F13-H01: CONGELADA,

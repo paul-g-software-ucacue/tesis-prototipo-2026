@@ -23,6 +23,7 @@ import ec.mdd.generacion.dominio.FormacionDelDocente;
 import ec.mdd.generacion.dominio.Inconsistencia;
 import ec.mdd.generacion.dominio.Justificacion;
 import ec.mdd.generacion.dominio.JustificacionObligatoria;
+import ec.mdd.generacion.dominio.MotivoDelAjuste;
 import ec.mdd.generacion.dominio.ParcialCarrera;
 import ec.mdd.generacion.dominio.ParcialNoEditable;
 import ec.mdd.generacion.dominio.PesosAfinidad;
@@ -41,6 +42,7 @@ import ec.mdd.generacion.dominio.VersionDistributivo;
 import ec.mdd.generacion.puertos.entrada.AfinidadInsuficiente;
 import ec.mdd.generacion.puertos.entrada.DocenteNoActivo;
 import ec.mdd.generacion.puertos.entrada.HorasExcedidas;
+import ec.mdd.generacion.puertos.entrada.MotivoDeVersion;
 import ec.mdd.generacion.puertos.entrada.OtraCarrera;
 import ec.mdd.generacion.puertos.entrada.ParaleloNoEncontrado;
 import ec.mdd.generacion.puertos.entrada.ParaleloRetirado;
@@ -52,6 +54,8 @@ import ec.mdd.generacion.puertos.entrada.ResultadoDePropuesta;
 import ec.mdd.generacion.puertos.entrada.SinDistributivo;
 import ec.mdd.generacion.puertos.entrada.SolicitudDePropuesta;
 import ec.mdd.generacion.puertos.entrada.TopeDeClase;
+import ec.mdd.generacion.puertos.requeridos.EtapaDelConsolidado;
+import ec.mdd.generacion.puertos.requeridos.RevisionParaAjustar;
 import ec.mdd.generacion.puertos.salida.CambioDeDistributivo;
 import ec.mdd.generacion.puertos.salida.DatosParaActividades;
 import ec.mdd.generacion.puertos.salida.DatosParaAfinidad;
@@ -67,6 +71,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
@@ -999,5 +1004,106 @@ class ProponerDocenteServicioTest {
                         List.of(new ElementoDeFormacion("Maestría", campo)),
                         List.of(),
                         List.of()));
+    }
+
+    // F11-H01, D-127: en el ajuste del Vicerrector valen las mismas reglas, y se validan antes de
+    // crear la versión: una regla dura o la advertencia de RN-19 no crean versión ni ajuste.
+
+    private static final UUID NUEVA = UUID.randomUUID();
+    private static final Instant CREADO = Instant.parse("2026-10-01T15:00:00Z");
+    private static final Instant INICIO = Instant.parse("2026-10-30T15:00:00Z");
+    private final EtapaDelConsolidado etapas = mock(EtapaDelConsolidado.class);
+
+    private ModoDelAjuste enAjuste() {
+        when(distributivos.creadoEn(PERIODO)).thenReturn(Optional.of(CREADO));
+        when(distributivos.motivoDe(PERIODO, 1)).thenReturn(Optional.empty());
+        when(distributivos.creadaEn(PERIODO, 1)).thenReturn(Optional.empty());
+        when(distributivos.crearVersionNueva(VERSION, MotivoDeVersion.AJUSTE, QUIEN, AHORA))
+                .thenReturn(NUEVA);
+        when(etapas.revisionParaAjustar(PERIODO, CREADO, Set.of("VICERRECTOR")))
+                .thenReturn(new RevisionParaAjustar.Permitida(INICIO));
+        return new ModoDelAjuste(
+                PERIODO,
+                QUIEN,
+                Set.of("VICERRECTOR"),
+                new MotivoDelAjuste("Corrección pedida por el Consejo"),
+                distributivos,
+                registro,
+                etapas,
+                AHORA);
+    }
+
+    private ResultadoDePropuesta ajustar(DocenteActivo docente, String texto) {
+        return servicio.proponer(solicitud(docente, texto), Optional.of(enAjuste()));
+    }
+
+    private void assertNoAjusto() {
+        verify(distributivos, never()).crearVersionNueva(any(), any(), any(), any());
+        verify(distributivos, never()).guardarAjuste(any(), any());
+        assertNoGuardoNada();
+    }
+
+    @Test
+    void enAjuste_dadoUnDocenteSinHoras_cuandoSePropone_entoncesNoCreaVersionNiAjuste() {
+        DocenteActivo sinHoras = docente("0109990030", 2, "061");
+        conTodo(enviado());
+        when(datos.docentesActivos()).thenReturn(List.of(sinHoras));
+
+        assertThatThrownBy(() -> ajustar(sinHoras, null)).isInstanceOf(HorasExcedidas.class);
+        assertNoAjusto();
+    }
+
+    @Test
+    void enAjuste_dadoElTopeDeClase_cuandoSePropone_entoncesNoCreaVersionNiAjuste() {
+        AsignaturaParalelo otro = enOtraCarrera("14");
+        conTodo(
+                new VersionDistributivo(
+                        VERSION,
+                        1,
+                        EstadoDeVersion.EDITABLE,
+                        List.of(new ParcialCarrera("TDS", EstadoDelParcial.ENVIADO)),
+                        List.of(propuestaEn(otro))));
+        when(datos.ofertaDelPeriodo(PERIODO)).thenReturn(Optional.of(List.of(PARALELO, otro)));
+        conProyecto("INVESTIGACION");
+
+        assertThatThrownBy(() -> ajustar(AFIN, null)).isInstanceOf(TopeDeClase.class);
+        assertNoAjusto();
+    }
+
+    @Test
+    void enAjuste_conRn19Dura_cuandoSePropone_entoncesNoCreaVersionNiAjuste() {
+        conTodo(enviado());
+        conRn19Dura();
+
+        assertThatThrownBy(() -> ajustar(AJENO, TEXTO)).isInstanceOf(AfinidadInsuficiente.class);
+        assertNoAjusto();
+    }
+
+    @Test
+    void enAjuste_conRn19BlandaSinTexto_cuandoSePropone_entoncesAdvierteSinVersionNiAjuste() {
+        conTodo(enviado());
+
+        ResultadoDePropuesta resultado = ajustar(AJENO, null);
+
+        assertThat(resultado.propuesta()).isEmpty();
+        assertThat(resultado.advertencia().map(Inconsistencia::regla))
+                .contains(ReglaDeAsignacion.RN_19);
+        assertNoAjusto();
+    }
+
+    @Test
+    void enAjuste_conRn19BlandaConTexto_cuandoSePropone_entoncesGuardaEnLaNuevaConSuAjuste() {
+        // El parcial ya se envió: el ajuste no exige el parcial editable.
+        conTodo(enviado());
+
+        servicio.proponer(solicitud(AJENO, TEXTO), Optional.of(enAjuste()));
+
+        verify(distributivos).crearVersionNueva(VERSION, MotivoDeVersion.AJUSTE, QUIEN, AHORA);
+        ArgumentCaptor<Propuesta> propuesta = ArgumentCaptor.forClass(Propuesta.class);
+        verify(distributivos).guardarPropuesta(eq(NUEVA), propuesta.capture());
+        assertThat(propuesta.getValue().justificacion())
+                .isEqualTo(new Justificacion(TipoDeJustificacion.EXCEPCION, TEXTO));
+        verify(distributivos).guardarAjuste(eq(NUEVA), any());
+        assertThat(cambio().accion()).isEqualTo(CambioDeDistributivo.Accion.DISTRIBUTIVO_AJUSTADO);
     }
 }

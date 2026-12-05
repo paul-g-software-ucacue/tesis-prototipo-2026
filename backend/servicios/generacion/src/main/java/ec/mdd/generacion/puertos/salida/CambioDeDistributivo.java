@@ -79,7 +79,9 @@ public record CambioDeDistributivo(
         /** Solo {@code anterior}. */
         QUITA,
         /** Crea la primera vez y cambia después: {@code nuevo}, y {@code anterior} si lo había. */
-        CREA_O_CAMBIA;
+        CREA_O_CAMBIA,
+        /** Crea, cambia o quita: al menos uno de los dos (F11-H01, D-127). */
+        AJUSTA;
 
         private void exigir(
                 Accion accion, Map<String, Object> anterior, Map<String, Object> nuevo) {
@@ -91,6 +93,7 @@ public record CambioDeDistributivo(
                         case CAMBIA -> conAnterior && conNuevo;
                         case QUITA -> conAnterior && !conNuevo;
                         case CREA_O_CAMBIA -> conNuevo;
+                        case AJUSTA -> conAnterior || conNuevo;
                     };
             if (!cumple) {
                 throw new IllegalArgumentException(
@@ -116,7 +119,12 @@ public record CambioDeDistributivo(
         /** Versión consolidada, o consolidada otra vez. */
         DISTRIBUTIVO_CONSOLIDADO(Clase.CREA_O_CAMBIA),
         /** Informe sustentado adjuntado, o reemplazado. */
-        INFORME_ADJUNTADO(Clase.CREA_O_CAMBIA);
+        INFORME_ADJUNTADO(Clase.CREA_O_CAMBIA),
+        /**
+         * Un ajuste del Vicerrector en la revisión: una propuesta, una actividad o una
+         * justificación, con su motivo (F11-H01, D-127).
+         */
+        DISTRIBUTIVO_AJUSTADO(Clase.AJUSTA);
 
         private final Clase clase;
 

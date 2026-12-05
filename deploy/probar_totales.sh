@@ -208,7 +208,17 @@ delete from generacion.propuesta where version_id in (select v.id from generacio
     join generacion.distributivo d on d.id = v.distributivo_id where d.periodo in ($periodos));
 delete from generacion.parcial_carrera where version_id in (select v.id from generacion.version_distributivo v
     join generacion.distributivo d on d.id = v.distributivo_id where d.periodo in ($periodos));
+-- F11-H01: el proceso no puede cambiar los ajustes (V13 de generacion), así que tampoco pasa la
+-- verificación de la clave foránea al borrar sus versiones; se borran sin los disparadores. Sin ellos
+-- tampoco corre el «on delete cascade»: lo que colgaba de la versión se borra antes.
+delete from generacion.carga_congelada where version_id in (select id from generacion.version_distributivo where distributivo_id in (select id from generacion.distributivo where periodo in ($periodos)));
+delete from generacion.contenido_congelado where version_id in (select id from generacion.version_distributivo where distributivo_id in (select id from generacion.distributivo where periodo in ($periodos)));
+delete from generacion.informe_sustentado where version_id in (select id from generacion.version_distributivo where distributivo_id in (select id from generacion.distributivo where periodo in ($periodos)));
+delete from generacion.consolidacion where version_id in (select id from generacion.version_distributivo where distributivo_id in (select id from generacion.distributivo where periodo in ($periodos)));
+delete from generacion.justificacion_inconsistencia where version_id in (select id from generacion.version_distributivo where distributivo_id in (select id from generacion.distributivo where periodo in ($periodos)));
+set session_replication_role = replica;
 delete from generacion.version_distributivo where distributivo_id in (select id from generacion.distributivo where periodo in ($periodos));
+set session_replication_role = origin;
 delete from generacion.distributivo where periodo in ($periodos);
 delete from validacionocs.proceso_aprobacion where periodo in ($periodos);
 delete from generacion.registro_cambio where momento >= '$inicio';

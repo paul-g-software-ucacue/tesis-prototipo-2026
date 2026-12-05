@@ -14,7 +14,7 @@ import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link as RouterLink } from 'react-router';
 import { AvisoDeError } from '../../errores/AvisoDeError';
 import { traducirError } from '../../errores/traducir';
@@ -27,11 +27,19 @@ import {
 import { tieneAlguno, type PermisoRequerido } from '../../sesion/permisos';
 import { useSesionActual } from '../../sesion/useSesionActual';
 import { useCarreras } from '../carreras/consultas';
+import {
+  AVISO_DEL_AJUSTE,
+  anuncioDelAjuste,
+  justificarEnAjuste,
+  useModoDeAjuste,
+  type AjusteRegistrado,
+} from '../comun/ajustes';
 import { ayuda, detalleDe, SELECCION } from '../comun/formulario';
 import { Avisos, Marco } from '../comun/Formulario';
 import { useFlujo } from '../comun/flujo';
 import { useEnvio } from '../comun/useEnvio';
 import { usePeriodos } from '../periodos/consultas';
+import { usePeriodoElegido } from '../periodos/periodoElegido';
 import { NOMBRE_DEL_ESTADO } from '../periodos/estados';
 import {
   CLAVE_PANEL,
@@ -73,33 +81,51 @@ function DialogoDeJustificacion({
   periodo,
   inconsistencia,
   nombre,
+  ajustando,
   alCerrar,
   alGuardar,
 }: {
   periodo: string;
   inconsistencia: InconsistenciaDelPanel;
   nombre: string;
+  /** F11-H01, FR-016: en la revisión, la justificación es un ajuste y su texto es el motivo. */
+  ajustando: boolean;
   alCerrar: () => void;
-  alGuardar: () => Promise<void>;
+  alGuardar: (ajuste?: AjusteRegistrado) => Promise<void>;
 }) {
   const [texto, setTexto] = useState(inconsistencia.justificacion?.texto ?? '');
   const [falta, setFalta] = useState(false);
-  const { aviso, enviando, enviar } = useEnvio(alGuardar);
+  // Una referencia: se lee justo después de guardar, antes de volver a pintar.
+  const ajuste = useRef<AjusteRegistrado | undefined>(undefined);
+  const { aviso, enviando, enviar } = useEnvio(() => alGuardar(ajuste.current));
   const pista = `${String(texto.length)} de ${String(LARGO_MAXIMO)} caracteres.`;
 
   const guardar = () => {
     const limpio = texto.trim();
     const corto = limpio.length < LARGO_MINIMO;
     setFalta(corto);
-    if (!corto) {
-      enviar(() =>
-        justificarInconsistencia(periodo, {
-          tipo: inconsistencia.tipo,
-          objeto: inconsistencia.objeto.clave,
-          texto: limpio,
-        }),
-      );
+    if (corto) {
+      return;
     }
+    if (ajustando) {
+      enviar(async () => {
+        const resultado = await justificarEnAjuste(
+          periodo,
+          inconsistencia.tipo,
+          inconsistencia.objeto.clave,
+          limpio,
+        );
+        ajuste.current = resultado.ajuste;
+      });
+      return;
+    }
+    enviar(() =>
+      justificarInconsistencia(periodo, {
+        tipo: inconsistencia.tipo,
+        objeto: inconsistencia.objeto.clave,
+        texto: limpio,
+      }),
+    );
   };
 
   return (
@@ -112,6 +138,12 @@ function DialogoDeJustificacion({
       alEnviar={guardar}
     >
       <Typography>{inconsistencia.detalle}</Typography>
+      {ajustando && (
+        <Typography>
+          La justificación queda como un ajuste de la revisión: su texto es el motivo, y queda en el
+          consolidado y en la bitácora.
+        </Typography>
+      )}
       <Avisos aviso={aviso} campos={['texto']} />
       <TextField
         label="Justificación"
@@ -244,14 +276,14 @@ export function Inconsistencias() {
   const consultas = useQueryClient();
   const periodos = usePeriodos();
   const carreras = useCarreras();
-  const [elegido, setElegido] = useState<string | null>(null);
   const [porJustificar, setPorJustificar] = useState<InconsistenciaDelPanel | null>(null);
-  // Por omisión, el más reciente en Planificación; si no hay, el más reciente.
-  const porOmision =
-    periodos.data?.find((periodo) => periodo.estado === 'PLANIFICACION')?.codigo ??
-    periodos.data?.[0]?.codigo;
-  const periodo = elegido ?? porOmision;
+  const [anuncio, setAnuncio] = useState<string | null>(null);
+  // El de la dirección (el consolidado enlaza aquí); si no, el más reciente en Planificación, y si
+  // no hay, el más reciente.
+  const [periodo, elegir] = usePeriodoElegido(periodos.data);
   const panel = usePanel(periodo);
+  // F11-H01, D-127: en la revisión, el Vicerrector justifica como un ajuste.
+  const ajustando = useModoDeAjuste(periodo);
 
   const nombreDe = (una: InconsistenciaDelPanel) => {
     if (una.objeto.clase === 'CARRERA') {
@@ -270,12 +302,14 @@ export function Inconsistencias() {
   // #215, D-99: desde la revisión del Vicerrectorado ya no se justifica; F13-H01, D-100: tampoco
   // con la versión congelada.
   const puedeJustificar =
-    tieneAlguno(permisos, ESCRITURA_DEL_PANEL) &&
-    Boolean(datos?.modificable && !datos.enRevision && !datos.versionCongelada);
+    ajustando ||
+    (tieneAlguno(permisos, ESCRITURA_DEL_PANEL) &&
+      Boolean(datos?.modificable && !datos.enRevision && !datos.versionCongelada));
   const abiertas = datos?.inconsistencias.filter((una) => una.estado === 'ABIERTA') ?? [];
   const justificadas = datos?.inconsistencias.filter((una) => una.estado === 'JUSTIFICADA') ?? [];
 
-  const terminar = async () => {
+  const terminar = async (ajuste?: AjusteRegistrado) => {
+    setAnuncio(ajuste ? anuncioDelAjuste(ajuste) : null);
     await consultas.invalidateQueries({ queryKey: CLAVE_PANEL });
     setPorJustificar(null);
   };
@@ -299,7 +333,10 @@ export function Inconsistencias() {
           select
           label="Periodo"
           value={periodo ?? ''}
-          onChange={(evento) => setElegido(evento.target.value)}
+          onChange={(evento) => {
+            setAnuncio(null);
+            elegir(evento.target.value);
+          }}
           slotProps={SELECCION}
           sx={{ my: 1, minWidth: 280, display: 'block' }}
         >
@@ -324,6 +361,10 @@ export function Inconsistencias() {
             <Alert severity="info" role="status" sx={{ my: 2 }}>
               {`La versión ${String(datos.version ?? '')} está ${publicada ? 'publicada' : 'congelada'}: ya no cambia.`}
             </Alert>
+          ) : ajustando ? (
+            <Alert severity="info" sx={{ my: 2 }}>
+              {AVISO_DEL_AJUSTE}
+            </Alert>
           ) : (
             datos.enRevision && (
               <Alert severity="info" role="status" sx={{ my: 2 }}>
@@ -331,6 +372,9 @@ export function Inconsistencias() {
               </Alert>
             )
           )}
+          <Typography role="status" sx={anuncio ? { my: 1 } : { display: 'contents' }}>
+            {anuncio ?? ''}
+          </Typography>
           {abiertas.length === 0 ? (
             <Alert severity="success" role="status" sx={{ my: 2 }}>
               No hay inconsistencias abiertas.
@@ -363,6 +407,7 @@ export function Inconsistencias() {
           periodo={periodo}
           inconsistencia={porJustificar}
           nombre={nombreDe(porJustificar)}
+          ajustando={ajustando}
           alCerrar={() => setPorJustificar(null)}
           alGuardar={terminar}
         />

@@ -366,4 +366,72 @@ describe('Panel de inconsistencias', () => {
       expect(screen.getByRole('link', { name: 'Panel de inconsistencias' })).toBeVisible();
     });
   });
+  describe('ajuste del Vicerrector (F11-H01, FR-016)', () => {
+    const RUTA_FLUJO = '/api/validacionocs/periodos/2026-2/flujo';
+    const RUTA_AJUSTE = '/api/generacion/periodos/2026-2/ajustes/inconsistencias/justificacion';
+    const AJUSTE = { id: '0f8b5a8e-3c43-4f39-9a3d-6c1f8b7a2e10', version: 3, versionCreada: true };
+
+    function conFlujo(acciones: string[]) {
+      simulada.responder('GET', RUTA, json(200, { ...PANEL, enRevision: true }));
+      simulada.responder(
+        'GET',
+        RUTA_FLUJO,
+        json(200, {
+          periodo: '2026-2',
+          etapa: 'EN_REVISION_VRA',
+          nombreDeEtapa: 'Revisión del Vicerrectorado',
+          version: 2,
+          parciales: [],
+          acciones,
+          transiciones: [],
+        }),
+      );
+    }
+
+    it('con AJUSTAR justifica como un ajuste y anuncia la versión', async () => {
+      conFlujo(['APROBAR_CONTENIDO', 'AJUSTAR']);
+      simulada.responder(
+        'PUT',
+        RUTA_AJUSTE,
+        json(200, { inconsistencia: { ...PROPORCION, estado: 'JUSTIFICADA' }, ajuste: AJUSTE }),
+      );
+      const tabla = await abrir(VICERRECTOR);
+
+      expect(
+        screen.getByText(
+          'Estás ajustando el distributivo en la revisión. Cada cambio pide un motivo.',
+        ),
+      ).toBeVisible();
+      await userEvent.click(
+        await within(tabla).findByRole('button', { name: 'Justificar: PEREZ LUIS' }),
+      );
+      const dialogo = await screen.findByRole('dialog', { name: 'Justificar: PEREZ LUIS' });
+      expect(within(dialogo).getByText(/queda como un ajuste de la revisión/)).toBeVisible();
+      await userEvent.type(within(dialogo).getByLabelText(/Justificación/), TEXTO);
+      await userEvent.click(within(dialogo).getByRole('button', { name: 'Guardar justificación' }));
+
+      expect(await screen.findByText('Ajuste guardado en la versión 3.')).toBeInTheDocument();
+      expect(simulada.peticiones.some((una) => new URL(una.url).pathname === RUTA_JUSTIFICAR)).toBe(
+        false,
+      );
+      const peticion = simulada.peticiones.find((una) => new URL(una.url).pathname === RUTA_AJUSTE);
+      expect(await peticion?.json()).toEqual({
+        tipo: 'PROPORCION',
+        objeto: PROPORCION.objeto.clave,
+        texto: TEXTO,
+      });
+    });
+
+    it('sin AJUSTAR, en la revisión no se justifica (FR-019)', async () => {
+      conFlujo(['APROBAR_CONTENIDO']);
+      await abrir(VICERRECTOR);
+
+      expect(
+        await screen.findByText(
+          'El distributivo está en revisión del Vicerrectorado: el consolidado ya no cambia.',
+        ),
+      ).toBeVisible();
+      expect(screen.queryByRole('button', { name: /Justificar/ })).not.toBeInTheDocument();
+    });
+  });
 });
