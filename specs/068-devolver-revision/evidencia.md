@@ -85,4 +85,13 @@ Devolver desde la revisión de punta a punta: todos los pasos pasan.
 
 ## El equipo de demostración
 
-Pendiente de la fusión (T028): la migración V11, la ruta sin sesión (401) y los textos de la SPA, en solo lectura. SC-001 y el quickstart los recorre el autor llevando 2026-I a EN_REVISION_VRA.
+Verificado el 2026-12-05 en solo lectura, después de fusionar el #309 (`b65bb0c3`). Todo el CI del #309 pasó, también `perfil-consolidado`, que corre `probar_devolucion_revision.sh` en GitHub.
+
+| Comprobación | Resultado |
+|---|---|
+| El despliegue | `mdd-actualizar` desplegó `b65bb0c3` a las 16:14 UTC: «Sano en 61 s» en GitHub Deployments (`demostracion`). Los ocho contenedores, en `*-b65bb0c32372` y sanos |
+| La migración | Validación OCS aplicó V11 («devolucion de revision») con éxito. `transicion.tipo` es `varchar(30)` y su check admite `DEVOLUCION_DE_REVISION`. `validacionocs.devolucion_de_revision` existe y está vacía; no hay transiciones de ese tipo |
+| 2026-I en la demo | Está en EN_CONSOLIDACION. Por eso nadie tiene `DEVOLVER_CONSOLIDADO`, y una devolución con sesión respondería 409 `VALIDACIONOCS_DEVOLUCION_FUERA_DE_LA_REVISION`. Se deduce de la base y de las pruebas (`FlujoContratoTest`, paso 7 del script); verlo en pantalla exige una sesión |
+| La ruta pública | Por Caddy (`mdd.localhost`) y sin token, `POST /api/validacionocs/periodos/2026-I/devolucion-de-revision` responde 401 `SEGURIDAD_NO_AUTENTICADO`: llega al gateway, como las demás rutas de Validación OCS |
+| La SPA | El paquete desplegado trae «Devolver a consolidación», «Devuelto desde la revisión por», «Escribe qué hay que corregir, de 10 a 500 caracteres.», la ruta `devolucion-de-revision` y la acción `DEVOLVER_CONSOLIDADO` |
+| SC-001 y el quickstart | **Pendientes.** Exigen una sesión de la demo, cuyas claves están solo en el equipo, y llevar 2026-I a EN_REVISION_VRA: el avance de las unidades, la consolidación, el informe y el envío a revisión. Después, con `vicerrectorado.demo`, recorrer el quickstart midiendo el tiempo de la devolución desde el consolidado, y con `consolidacion.demo` ver el aviso y la notificación |

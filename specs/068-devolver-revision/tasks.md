@@ -146,10 +146,10 @@ description: "Tareas de F11-H02: devolver el consolidado desde la revisión con 
 - [X] T025 `deploy/probar_devolucion_revision.sh`, según [contracts/demostracion.md](contracts/demostracion.md) (pasos 1 a 9), sobre el arranque de `probar_ajuste_revision.sh`, con su paso «Devolución desde la revisión» en `.github/workflows/perfil-consolidado.yml` después de «Ajuste en la revisión». Revisar que la limpieza de los `probar_*.sh` que borran transiciones de `validacionocs` deje correr el `on delete cascade` hacia `devolucion_de_revision` (sin `session_replication_role = replica` en esas sentencias). Correr shellcheck y pasar el script y todos los `probar_*.sh` en un perfil aislado (`COMPOSE_PROJECT_NAME=mdd068prueba`), y después `down -v`.
 - [X] T026 Correr en `backend/` `./gradlew -q spotlessApply` y `./gradlew spotlessCheck spotbugsMain test jacocoTestReport jacocoTestCoverageVerification integrationTest`, y en la SPA (con Docker, `node:24-bookworm-slim` y `mcr.microsoft.com/playwright:v1.65.1-noble`) prettier, tipos, eslint, Vitest y Playwright con axe. Corregir lo que falle.
 - [X] T027 Crear `specs/068-devolver-revision/evidencia.md`, con las pruebas, el script, los casos límite, los criterios SC-001 a SC-008 y el quickstart; marcar como deducido lo que no se vio en pantalla.
-- [ ] T028 Abrir el PR y fusionar solo con la aprobación del autor. Después:
-  - [ ] comprobar el despliegue en la demo, en solo lectura (V11, la ruta y los textos);
+- [X] T028 Abrir el PR y fusionar solo con la aprobación del autor (fusionado el #309). Después:
+  - [X] comprobar el despliegue en la demo, en solo lectura (`b65bb0c3`, V11, la ruta y los textos);
   - [ ] la comprobación del autor del quickstart, con SC-001 (exige llevar 2026-I a EN_REVISION_VRA);
-  - [ ] el PR de evidencia con `Closes #265`.
+  - [X] el PR de evidencia con `Closes #265`.
 
 ---
 
