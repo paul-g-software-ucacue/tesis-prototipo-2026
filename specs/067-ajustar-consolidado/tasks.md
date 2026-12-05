@@ -191,7 +191,10 @@ description: "Tareas de F11-H01: ajustar el consolidado en la revisión del Vice
 - [X] T034 `deploy/probar_ajuste_revision.sh`, según [contracts/demostracion.md](contracts/demostracion.md), con su paso en `.github/workflows/perfil-consolidado.yml`. Pasos 0 a 11; en el paso 1, además, comprueba que el panel y la carga horaria del docente reflejan la versión N+1 (FR-005). Mide SC-001 y SC-006. La limpieza borra `generacion.ajuste` antes que las versiones, con el superusuario y `session_replication_role = replica`. Correr shellcheck y pasar el script y todos los `probar_*.sh` en un perfil aislado (`COMPOSE_PROJECT_NAME=mdd067prueba`), y después `down -v`.
 - [X] T035 Correr en `backend/` `./gradlew spotlessCheck spotbugsMain test jacocoTestReport jacocoTestCoverageVerification integrationTest`, y en la SPA (con Docker) lint, tipos, Vitest y Playwright con axe. Corregir lo que falle.
 - [X] T036 Crear `specs/067-ajustar-consolidado/evidencia.md`, con las pruebas, el script, los casos límite, los criterios SC-001 a SC-007 y el quickstart; marcar como deducido lo que no se vio en pantalla.
-- [ ] T037 Abrir el PR y fusionar solo con la aprobación del autor. Después: comprobar el despliegue en la demo (solo lectura), la comprobación del autor del quickstart, y el PR de evidencia con `Closes #264`.
+- [X] T037 Abrir el PR y fusionar solo con la aprobación del autor (fusionado el #306; antes, el #307 de las imágenes, D-128). Después:
+  - [X] comprobar el despliegue en la demo, en solo lectura (`c92f751b`, V13, las rutas y los textos);
+  - [ ] la comprobación del autor del quickstart, con SC-001 (exige llevar un periodo a EN_REVISION_VRA);
+  - [X] el PR de evidencia con `Closes #264`.
 
 ---
 
