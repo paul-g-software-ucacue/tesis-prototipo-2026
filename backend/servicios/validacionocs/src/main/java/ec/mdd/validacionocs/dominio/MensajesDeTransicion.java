@@ -162,6 +162,22 @@ public final class MensajesDeTransicion {
                                                 + (transicion.version() - 1)
                                                 + " quedó anulada por el rechazo en firma.",
                                         enlaceDe(transicion.hacia()));
+                        // F11-H02, D-129: la observación del Vicerrector, a «Consolidado del
+                        // periodo».
+                        case DEVOLUCION_DE_REVISION ->
+                                new MensajeDeTransicion(
+                                        destino,
+                                        "El consolidado de "
+                                                + proceso.periodo()
+                                                + " volvió a "
+                                                + llegada,
+                                        "Observación: «"
+                                                + transicion
+                                                        .observacionDeRevision()
+                                                        .orElseThrow()
+                                                        .texto()
+                                                + "»",
+                                        enlaceDe(transicion.hacia()));
                     });
         }
         return List.copyOf(mensajes);

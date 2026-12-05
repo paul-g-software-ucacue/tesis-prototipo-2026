@@ -8,7 +8,7 @@ Este archivo es la **fuente única** de las decisiones que se toman durante el d
 - **ADR-NNN:** una decisión de arquitectura que afecta a más de una feature (constitución, sección 6, paso 4). Se registra **antes** de implementarla.
 - Los números no se reutilizan. Una decisión que reemplaza a otra la cita en «Modifica a» y la otra cambia su estado.
 - Cada entrada dice quién decidió, de dónde salió, qué cambia y qué documentos hay que poner al día.
-- **Siguiente número libre:** D-129 · ADR-025.
+- **Siguiente número libre:** D-130 · ADR-025.
 
 ## Índice
 
@@ -127,6 +127,7 @@ Este archivo es la **fuente única** de las decisiones que se toman durante el d
 | D-126 | 2026-12-04 | El PDF del parcial: lo genera Firma, sin firma, uno por envío; Validación OCS lo pide con un evento en la transacción del envío; se genera solo si la versión y el hash actuales son los del envío; `transicion.con_pdf` marca los envíos con PDF | Aceptada | D-19, D-88, D-95, D-101 |
 | D-127 | 2026-12-05 | El ajuste del Vicerrector: en EN_REVISION_VRA, el rol de la etapa ajusta propuestas, actividades y justificaciones con un motivo; Generación lo guarda en una transacción después de preguntar a Aprobación; el primer ajuste de cada revisión crea una versión `AJUSTE` y la anterior queda como estaba; aprobar exige 0 inconsistencias abiertas (MD-07) | Aceptada | D-99, D-100, D-106 |
 | D-128 | 2026-12-05 | `cloudflared` sube a 2026.12.0 (con menos de dos semanas, como excepción), que resuelve las excepciones de D-96 y D-118; `libssl3t64` espera con una excepción de Grype hasta que Cloudflare reconstruya la imagen | Aceptada | D-54, D-80, D-81, D-96, D-118 |
+| D-129 | 2026-12-05 | La devolución desde la revisión: el rol de EN_REVISION_VRA devuelve el distributivo solo a EN_CONSOLIDACION con una observación sobre el consolidado, en una transición `DEVOLUCION_DE_REVISION` propia; sin versión nueva y con los parciales enviados; se rechaza si la copia de la configuración no la admite o EN_CONSOLIDACION está desactivada; notifica al rol de EN_CONSOLIDACION | Aceptada | D-98, D-108 |
 | ADR-020 | 2026-10-17 | Sesión por inactividad sin estado: token corto que la SPA renueva mientras hay actividad | Aceptada | ADR-014 (claims `nombre` e `inicio`, operación de renovación) |
 
 ---
@@ -1901,6 +1902,7 @@ Con la base de datos de Grype del 2026-11-07, la CI encontró además dos altas 
 - **Origen:** aclaraciones de F12-H05 (`specs/043-devolver-parcial/spec.md`) y su plan (`research.md` §2, §4, §6 y §7)
 - **Precisa a:** RF-34 («con devolución a cualquier etapa anterior y observaciones») y RF-36 («una devolución sin observación no se permite») para la etapa EN_CONSOLIDACION
 - **Relacionadas:** MD-04, D-95, D-97; F12-H02 dejó la devolución a esta historia
+- **Precisada por:** D-129 (la devolución desde EN_REVISION_VRA, que esta decisión dejó para F11-H02)
 
 **Decisión.**
 - El Responsable de consolidación devuelve, en una sola operación, el parcial de una o varias carreras, cada una con su observación de 10 a 500 caracteres. Es todo o nada.
@@ -2275,6 +2277,7 @@ La raíz del BCE se sacó de la cadena que trae el certificado de firma del auto
 - **Estado:** Aceptada · **Fecha:** 2026-11-15 · **Decidido por:** autor de la tesis
 - **Origen:** aclaraciones de F16-H01 (`specs/053-notificaciones-internas/spec.md`) y su plan (`research.md` §1 a §8)
 - **Cumple a:** D-97, D-98 y D-100, que dejaron sus notificaciones para F16-H01
+- **Precisada por:** D-129 (la devolución desde la revisión notifica al rol de EN_CONSOLIDACION, sin carrera)
 - **Relacionadas:** RF-41, V-09, MD-03, MD-09, ADR-018, ADR-024, D-16, D-90; principios V, VI, VII, IX y X
 
 **Decisión.**
@@ -3067,3 +3070,36 @@ La raíz del BCE se sacó de la cadena que trae el certificado de firma del auto
 - El equipo de demostración no cambia mientras el túnel siga apagado: el perfil `tunel` no corre.
 
 **Documentos que hay que poner al día.** Ninguno.
+
+## D-129. La devolución desde la revisión: el rol de EN_REVISION_VRA devuelve el distributivo solo a EN_CONSOLIDACION con una observación sobre el consolidado, en una transición propia, sin versión nueva
+
+- **Estado:** Aceptada · **Fecha:** 2026-12-05 · **Decidido por:** autor de la tesis
+- **Origen:** F11-H02 (#265); aclaraciones de `specs/068-devolver-revision/spec.md` y su plan (`research.md` §1 a §11)
+- **Precisa a:** D-98 (que dejó la devolución desde EN_REVISION_VRA para esta historia) y D-108 (su destino)
+- **Relacionadas:** RF-34, RF-36, MD-01, MD-04, D-16, D-83, D-95, D-99, D-105, D-106, D-113, D-114, D-127
+
+**Decisión.**
+- **Quién y adónde.** En EN_REVISION_VRA, el rol de esa etapa en la copia de la configuración (por defecto el Vicerrector) devuelve el distributivo **solo a EN_CONSOLIDACION**. Devolver a BORRADOR_UNIDADES o a BORRADOR_CARRERA desde la revisión exige elegir unidades o carreras y queda fuera.
+- **La observación.** Una sola, sobre el consolidado, de 10 a 500 caracteres recortada (`Observacion`, como D-98). El texto nombra la carrera, el docente o la asignatura que corresponda.
+- **La transición.** Un tipo propio, `DEVOLUCION_DE_REVISION`, sin carrera, con la versión vigente y el hash. La observación va en `validacionocs.devolucion_de_revision` (V11), solo de inserción, como el rechazo en firma (V5) y la reforma (V8). Una entrada `DISTRIBUTIVO_DEVUELTO` en la bitácora, con la observación (D-95).
+- **Las reglas, en orden:** el rol (403 común); el distributivo en EN_REVISION_VRA (409 `VALIDACIONOCS_DEVOLUCION_FUERA_DE_LA_REVISION`); EN_REVISION_VRA con `admite_devolucion` y EN_CONSOLIDACION activa en la copia (409 `VALIDACIONOCS_REVISION_SIN_DEVOLUCION`); sin rechazo en firma pendiente (409 `VALIDACIONOCS_REQUIERE_VERSION_NUEVA`). Con el proceso bloqueado (D-83).
+- **Lo que no cambia.** Sin versión nueva: en EN_REVISION_VRA no hay firmas. La versión vigente y los ajustes del Vicerrector se conservan, y los parciales siguen enviados. Generación no recibe ninguna orden: pregunta la etapa en el momento (D-99, D-127), así que ajustar y aprobar se rechazan y lo de EN_CONSOLIDACION vuelve a estar permitido. La siguiente revisión abre su propia versión con su primer ajuste (D-127).
+- **La notificación.** Al rol de EN_CONSOLIDACION, sin carrera, con la observación y el enlace a «Consolidado del periodo» (D-108). No a los coordinadores.
+- **A la vista.** El estado del flujo muestra la observación, quién y cuándo, desde la devolución hasta que el distributivo vuelve a EN_REVISION_VRA; después queda en el historial. La acción `DEVOLVER_CONSOLIDADO` se ofrece solo a quien puede devolver.
+- **El plazo** de EN_CONSOLIDACION corre otra vez desde la devolución (D-114), sin cambios.
+
+**Por qué.**
+- El issue pide devolver «a consolidación», y la plantilla tiene esa etapa activa. El Responsable es quien corrige lo que el Vicerrector no puede ajustar (D-99, D-127), y si hace falta devuelve parciales con D-98.
+- Un tipo propio hace que los `switch` sobre el tipo de transición no compilen hasta decidir qué hacer con él; la devolución de D-98 lleva una observación por carrera y sus usos leen la carrera.
+- Es el patrón de la reforma (D-113): el Vicerrector, hacia EN_CONSOLIDACION, con su texto aparte.
+
+**Alternativas.**
+- Volver a la etapa activa anterior, sea cual sea, o dejar que el Vicerrector elija: obliga a elegir carreras o unidades y repite D-98 desde otra etapa.
+- Una observación por carrera: va a una sola persona, el Responsable.
+- Reusar `DEVOLUCION` y sus códigos: sus mensajes dicen «desde la consolidación» y cada uso tendría que distinguir por `hacia`.
+
+**Consecuencias.**
+- Dos códigos nuevos en el catálogo; `VALIDACIONOCS_OBSERVACION_INVALIDA` y `VALIDACIONOCS_REQUIERE_VERSION_NUEVA` amplían su «Cuándo».
+- La prueba de punta a punta va en `deploy/probar_devolucion_revision.sh`.
+
+**Documentos que hay que poner al día.** Ninguno: el glosario ya tiene «Devolución», `Observacion` y `ProcesoAprobacion` («Devolver exige observación y solo va a una etapa anterior activa»).

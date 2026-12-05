@@ -27,6 +27,9 @@ import java.util.regex.Pattern;
  *     demás tipos (F14-H04)
  * @param resolucion en el paso de EN_OCS a APROBADO, la resolución del OCS; vacío en los demás
  *     (F15-H01)
+ * @param reforma en una reforma, la versión publicada y el motivo; vacío en los demás (F18-H02)
+ * @param observacionDeRevision en una devolución desde la revisión, la observación sobre el
+ *     consolidado; vacío en los demás tipos (F11-H02, D-129)
  */
 public record Transicion(
         TipoDeTransicion tipo,
@@ -40,7 +43,8 @@ public record Transicion(
         Map<String, Observacion> observaciones,
         Optional<RechazoDelFirmante> rechazo,
         Optional<ResolucionOcs> resolucion,
-        Optional<Reforma> reforma) {
+        Optional<Reforma> reforma,
+        Optional<Observacion> observacionDeRevision) {
 
     private static final Pattern HASH = Pattern.compile("^[0-9a-f]{64}$");
 
@@ -81,6 +85,79 @@ public record Transicion(
         if ((tipo == TipoDeTransicion.REFORMA) != reforma.isPresent()) {
             throw new IllegalArgumentException("Solo una reforma lleva su reforma, y siempre");
         }
+        Objects.requireNonNull(observacionDeRevision, "observacionDeRevision");
+        boolean deRevision = tipo == TipoDeTransicion.DEVOLUCION_DE_REVISION;
+        if (deRevision != observacionDeRevision.isPresent()) {
+            throw new IllegalArgumentException(
+                    "Solo una devolución desde la revisión lleva su observación, y siempre");
+        }
+        if (deRevision
+                && (desde != TipoDeEtapa.EN_REVISION_VRA
+                        || hacia != TipoDeEtapa.EN_CONSOLIDACION
+                        || carrera.isPresent())) {
+            throw new IllegalArgumentException(
+                    "Una devolución desde la revisión va de EN_REVISION_VRA a EN_CONSOLIDACION, sin"
+                            + " carrera");
+        }
+    }
+
+    /**
+     * La devolución desde la revisión (F11-H02, D-129): de EN_REVISION_VRA a EN_CONSOLIDACION, sin
+     * carrera, con la versión vigente y su hash.
+     *
+     * @param version la versión vigente, que no cambia
+     * @param hash el hash del distributivo
+     * @param quien quien devuelve
+     * @param momento cuándo
+     * @param observacion qué hay que corregir en el consolidado
+     * @return la transición
+     */
+    public static Transicion devolucionDeRevision(
+            int version, String hash, String quien, Instant momento, Observacion observacion) {
+        return new Transicion(
+                TipoDeTransicion.DEVOLUCION_DE_REVISION,
+                TipoDeEtapa.EN_REVISION_VRA,
+                TipoDeEtapa.EN_CONSOLIDACION,
+                Optional.empty(),
+                version,
+                hash,
+                quien,
+                momento,
+                Map.of(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.of(observacion));
+    }
+
+    /** Una transición que no es una devolución desde la revisión (F11-H02): todas las de antes. */
+    public Transicion(
+            TipoDeTransicion tipo,
+            TipoDeEtapa desde,
+            TipoDeEtapa hacia,
+            Optional<String> carrera,
+            int version,
+            String hash,
+            String quien,
+            Instant momento,
+            Map<String, Observacion> observaciones,
+            Optional<RechazoDelFirmante> rechazo,
+            Optional<ResolucionOcs> resolucion,
+            Optional<Reforma> reforma) {
+        this(
+                tipo,
+                desde,
+                hacia,
+                carrera,
+                version,
+                hash,
+                quien,
+                momento,
+                observaciones,
+                rechazo,
+                resolucion,
+                reforma,
+                Optional.empty());
     }
 
     /** Una transición que no es una reforma (F18-H02): todas las de antes. */

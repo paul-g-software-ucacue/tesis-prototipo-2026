@@ -194,6 +194,37 @@ describe('Consolidado del periodo', () => {
     expect(screen.getByRole('button', { name: 'Descargar el informe' })).toBeVisible();
   });
 
+  // F11-H02, SC-007: la observación de la devolución desde la revisión se ve junto al estado, sin
+  // abrir la bitácora.
+  it('después de una devolución desde la revisión, muestra la observación junto al estado', async () => {
+    simulada.responder(
+      'GET',
+      '/api/validacionocs/periodos/2026-2/flujo',
+      json(200, {
+        periodo: '2026-2',
+        etapa: 'EN_CONSOLIDACION',
+        nombreDeEtapa: 'Consolidación',
+        version: 1,
+        parciales: [],
+        acciones: ['ENVIAR_A_REVISION'],
+        transiciones: [],
+        devolucionDeRevision: {
+          por: 'vicerrectorado.demo',
+          en: '2026-11-21T15:30:00Z',
+          observacion: 'Rehaz la justificación de Software.',
+        },
+      }),
+    );
+    await abrir();
+
+    const estado = await screen.findByRole('region', { name: 'Estado del distributivo' });
+    expect(
+      await within(estado).findByRole('note', {
+        name: 'Devuelto desde la revisión por vicerrectorado.demo el 21/11/26, 10:30',
+      }),
+    ).toHaveTextContent('Rehaz la justificación de Software.');
+  });
+
   it('antes de la revisión no hay aviso (#215)', async () => {
     simulada.responder('GET', RUTA, json(200, CON_INFORME));
     await abrir();

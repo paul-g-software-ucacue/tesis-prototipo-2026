@@ -1,8 +1,11 @@
 package ec.mdd.validacionocs.dominio;
 
+import java.util.Optional;
+
 /**
- * Sin los espacios de los extremos, la observación no tiene de 10 a 500 caracteres (RF-36,
- * F12-H05). Lleva la carrera, para nombrarla en el detalle del error. Responde {@code
+ * Sin los espacios de los extremos, la observación de una devolución no tiene de 10 a 500
+ * caracteres (RF-36). En la devolución de parciales lleva la carrera, para nombrarla en el detalle
+ * del error (F12-H05); en la devolución desde la revisión, no (F11-H02, D-129). Responde {@code
  * VALIDACIONOCS_OBSERVACION_INVALIDA}.
  */
 public final class ObservacionInvalida extends RuntimeException {
@@ -19,8 +22,13 @@ public final class ObservacionInvalida extends RuntimeException {
         this.carrera = carrera;
     }
 
-    /** La carrera de la devolución. */
-    public String carrera() {
-        return carrera;
+    /** La observación de una devolución desde la revisión, que no nombra carrera (F11-H02). */
+    public ObservacionInvalida() {
+        this(null);
+    }
+
+    /** La carrera de la devolución; vacía en la devolución desde la revisión. */
+    public Optional<String> carrera() {
+        return Optional.ofNullable(carrera);
     }
 }

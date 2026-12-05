@@ -114,4 +114,97 @@ class TransicionTest {
         assertThat(de(TipoDeTransicion.RECHAZO_EN_FIRMA, Optional.of(RECHAZO)).resolucion())
                 .isEmpty();
     }
+
+    // F11-H02, D-129: la devolución desde la revisión lleva su observación, y solo ella.
+    private static final Observacion OBSERVACION =
+            new Observacion("Rehaz la justificación de Software.");
+
+    private static Transicion conObservacionDeRevision(
+            TipoDeTransicion tipo,
+            TipoDeEtapa desde,
+            TipoDeEtapa hacia,
+            Optional<String> carrera,
+            Optional<Observacion> observacion) {
+        return new Transicion(
+                tipo,
+                desde,
+                hacia,
+                carrera,
+                2,
+                "a".repeat(64),
+                "vicerrectorado.demo",
+                MOMENTO,
+                Map.of(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                observacion);
+    }
+
+    @Test
+    void dadaUnaDevolucionDeRevisionConSuObservacion_cuandoSeCrea_entoncesLaLleva() {
+        Transicion devolucion =
+                Transicion.devolucionDeRevision(
+                        2, "a".repeat(64), "vicerrectorado.demo", MOMENTO, OBSERVACION);
+
+        assertThat(devolucion.tipo()).isEqualTo(TipoDeTransicion.DEVOLUCION_DE_REVISION);
+        assertThat(devolucion.desde()).isEqualTo(TipoDeEtapa.EN_REVISION_VRA);
+        assertThat(devolucion.hacia()).isEqualTo(TipoDeEtapa.EN_CONSOLIDACION);
+        assertThat(devolucion.carrera()).isEmpty();
+        assertThat(devolucion.observaciones()).isEmpty();
+        assertThat(devolucion.observacionDeRevision()).contains(OBSERVACION);
+    }
+
+    @Test
+    void
+            dadaUnaDevolucionDeRevisionSinObservacionUOtroTipoConElla_cuandoSeCrea_entoncesSeRechaza() {
+        assertThatThrownBy(
+                        () ->
+                                conObservacionDeRevision(
+                                        TipoDeTransicion.DEVOLUCION_DE_REVISION,
+                                        TipoDeEtapa.EN_REVISION_VRA,
+                                        TipoDeEtapa.EN_CONSOLIDACION,
+                                        Optional.empty(),
+                                        Optional.empty()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(
+                        () ->
+                                conObservacionDeRevision(
+                                        TipoDeTransicion.PASO_DE_ETAPA,
+                                        TipoDeEtapa.EN_CONSOLIDACION,
+                                        TipoDeEtapa.EN_REVISION_VRA,
+                                        Optional.empty(),
+                                        Optional.of(OBSERVACION)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void dadaUnaDevolucionDeRevisionDeOtraEtapaOConCarrera_cuandoSeCrea_entoncesSeRechaza() {
+        assertThatThrownBy(
+                        () ->
+                                conObservacionDeRevision(
+                                        TipoDeTransicion.DEVOLUCION_DE_REVISION,
+                                        TipoDeEtapa.EN_REVISION_VRA,
+                                        TipoDeEtapa.BORRADOR_CARRERA,
+                                        Optional.empty(),
+                                        Optional.of(OBSERVACION)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(
+                        () ->
+                                conObservacionDeRevision(
+                                        TipoDeTransicion.DEVOLUCION_DE_REVISION,
+                                        TipoDeEtapa.EN_REVISION_VRA,
+                                        TipoDeEtapa.EN_CONSOLIDACION,
+                                        Optional.of("SOFTWARE"),
+                                        Optional.of(OBSERVACION)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void dadosLosConstructoresDeAntes_cuandoSeCrean_entoncesNoLlevanObservacionDeRevision() {
+        assertThat(
+                        de(TipoDeTransicion.RECHAZO_EN_FIRMA, Optional.of(RECHAZO))
+                                .observacionDeRevision())
+                .isEmpty();
+    }
 }

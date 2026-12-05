@@ -762,7 +762,7 @@ vuelve_a_revision() {
         .rechazoEnFirma.versionAnulada, .rechazoEnFirma.versionNueva, .version]' <<<"$cuerpo") \
         == "$(jq -cn --arg v "$VICERRECTOR" --arg o "$OBSERVACION" '[2, "VICERRECTOR", $v, $o, 1, 2, 2]')" ]] \
         || { echo "       el flujo: $(jq -c '.rechazoEnFirma' <<<"$cuerpo")" >&2; return 1; }
-    [[ $(jq -c '.acciones' <<<"$cuerpo") == '["APROBAR_CONTENIDO","AJUSTAR"]' ]] || return 1
+    [[ $(jq -c '.acciones' <<<"$cuerpo") == '["APROBAR_CONTENIDO","AJUSTAR","DEVOLVER_CONSOLIDADO"]' ]] || return 1
     # F16-H02: con las firmas de la versión 1 anuladas, la cadena no se muestra.
     cadena_es ""
 }

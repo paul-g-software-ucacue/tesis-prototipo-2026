@@ -280,6 +280,34 @@ class MensajesDeTransicionTest {
         assertThat(mensaje.enlace()).isEqualTo("/consolidado");
     }
 
+    // F11-H02, D-129: la devolución desde la revisión va al rol de EN_CONSOLIDACION, sin carrera,
+    // con la observación y el enlace al consolidado.
+    @Test
+    void
+            dadaUnaDevolucionDesdeLaRevision_cuandoSeNotifica_entoncesLlevaLaObservacionYElConsolidado() {
+        Transicion devolucion =
+                Transicion.devolucionDeRevision(
+                        2,
+                        HASH,
+                        "vicerrectorado.demo",
+                        AHORA,
+                        new Observacion("Rehaz la justificación de Software."));
+
+        List<MensajeDeTransicion> mensajes =
+                MensajesDeTransicion.de(proceso(etapas(false)), devolucion, Map.of());
+
+        assertThat(mensajes).hasSize(1);
+        MensajeDeTransicion mensaje = mensajes.getFirst();
+        assertThat(mensaje.destino())
+                .isEqualTo(
+                        new DestinoDeNotificacion("RESPONSABLE_CONSOLIDACION", Optional.empty()));
+        assertThat(mensaje.titulo())
+                .isEqualTo("El consolidado de 2026-I volvió a «Nombre de EN_CONSOLIDACION»");
+        assertThat(mensaje.detalle())
+                .isEqualTo("Observación: «Rehaz la justificación de Software.»");
+        assertThat(mensaje.enlace()).isEqualTo("/consolidado");
+    }
+
     @Test
     void dadosLosNombresDeLasCarreras_cuandoSeNotifica_entoncesLosTitulosNombranLaCarrera() {
         Map<String, String> nombres = Map.of("DS", "DESARROLLO DE SOFTWARE");

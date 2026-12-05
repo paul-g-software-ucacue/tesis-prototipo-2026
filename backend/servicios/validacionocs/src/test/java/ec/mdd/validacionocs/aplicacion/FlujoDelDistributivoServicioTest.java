@@ -743,7 +743,10 @@ class FlujoDelDistributivoServicioTest {
 
         assertThat(flujo.congelacion()).isEmpty();
         assertThat(flujo.acciones())
-                .containsExactly(AccionDelProceso.APROBAR_CONTENIDO, AccionDelProceso.AJUSTAR);
+                .containsExactly(
+                        AccionDelProceso.APROBAR_CONTENIDO,
+                        AccionDelProceso.AJUSTAR,
+                        AccionDelProceso.DEVOLVER_CONSOLIDADO);
     }
 
     @Test
@@ -801,7 +804,10 @@ class FlujoDelDistributivoServicioTest {
         procesos.revertir();
         // La versión quedó congelada y la etapa no avanzó: se sigue ofreciendo aprobar.
         assertThat(servicio.flujo(PERIODO, VICERRECTOR).acciones())
-                .containsExactly(AccionDelProceso.APROBAR_CONTENIDO, AccionDelProceso.AJUSTAR);
+                .containsExactly(
+                        AccionDelProceso.APROBAR_CONTENIDO,
+                        AccionDelProceso.AJUSTAR,
+                        AccionDelProceso.DEVOLVER_CONSOLIDADO);
         org.mockito.Mockito.reset(registro);
 
         FlujoDelDistributivo flujo = servicio.aprobarContenido(PERIODO, VICERRECTOR);
@@ -968,6 +974,111 @@ class FlujoDelDistributivoServicioTest {
                 .filter(uno -> uno.carrera().equals(carrera))
                 .findFirst()
                 .orElseThrow();
+    }
+
+    // F11-H02, D-129: la devolución desde la revisión.
+
+    private static final ec.mdd.validacionocs.dominio.Observacion OBSERVACION_DE_REVISION =
+            new ec.mdd.validacionocs.dominio.Observacion("Rehaz la justificación de Software.");
+
+    @Test
+    void dadoElDistributivoEnRevision_cuandoElVicerrectorLoDevuelve_entoncesVuelveConUnaEntrada() {
+        enRevision();
+        notificadas.clear();
+
+        FlujoDelDistributivo flujo =
+                servicio.devolverDesdeLaRevision(PERIODO, OBSERVACION_DE_REVISION, VICERRECTOR);
+
+        assertThat(flujo.etapa()).isEqualTo(TipoDeEtapa.EN_CONSOLIDACION);
+        assertThat(flujo.devolucionDeRevision())
+                .contains(
+                        new FlujoDelDistributivo.Devolucion(
+                                "vicerrectorado.demo",
+                                AHORA,
+                                "Rehaz la justificación de Software."));
+        assertThat(flujo.parciales()).allMatch(FlujoDelDistributivo.Parcial::enviado);
+        // Sin órdenes a Generación: ni versión nueva ni parciales que marcar.
+        verify(distributivo, never()).marcarDevueltos(anyString(), anyList());
+        verify(distributivo, never()).congelar(anyString());
+        assertThat(notificadas).singleElement().asList().hasSize(1);
+        assertThat(registrado()).hasSize(1);
+        CambioDeFlujo devolucion = registrado().getFirst();
+        assertThat(devolucion.accion()).isEqualTo(CambioDeFlujo.Accion.DISTRIBUTIVO_DEVUELTO);
+        assertThat(devolucion.usuario()).isEqualTo("vicerrectorado.demo");
+        assertThat(devolucion.detalle())
+                .isEqualTo(
+                        Map.of(
+                                "periodo",
+                                PERIODO,
+                                "version",
+                                1,
+                                "hash",
+                                HASH_TODO,
+                                "observacion",
+                                "Rehaz la justificación de Software."));
+        assertThat(devolucion.anterior()).isEqualTo(Map.of("estado", "EN_REVISION_VRA"));
+        assertThat(devolucion.nuevo()).isEqualTo(Map.of("estado", "EN_CONSOLIDACION"));
+    }
+
+    @Test
+    void
+            dadoElDistributivoDevuelto_cuandoSeEnviaOtraVezARevision_entoncesLaObservacionSeVaDeLaVista() {
+        enRevision();
+        servicio.devolverDesdeLaRevision(PERIODO, OBSERVACION_DE_REVISION, VICERRECTOR);
+
+        FlujoDelDistributivo flujo = servicio.enviarARevision(PERIODO, RESPONSABLE);
+
+        assertThat(flujo.etapa()).isEqualTo(TipoDeEtapa.EN_REVISION_VRA);
+        assertThat(flujo.devolucionDeRevision()).isEmpty();
+        assertThat(flujo.transiciones())
+                .anyMatch(una -> una.tipo() == TipoDeTransicion.DEVOLUCION_DE_REVISION);
+    }
+
+    @Test
+    void dadaUnaDevolucionDeRevisionFueraDeLaRevision_cuandoSeIntenta_entoncesNoGuardaNada() {
+        enConsolidacion();
+        notificadas.clear();
+
+        assertThatThrownBy(
+                        () ->
+                                servicio.devolverDesdeLaRevision(
+                                        PERIODO, OBSERVACION_DE_REVISION, VICERRECTOR))
+                .isInstanceOf(ec.mdd.validacionocs.dominio.DevolucionFueraDeLaRevision.class);
+        assertThat(procesos.de(PERIODO).orElseThrow().estado())
+                .isEqualTo(TipoDeEtapa.EN_CONSOLIDACION);
+        assertThat(notificadas).isEmpty();
+        assertThat(registrado()).isEmpty();
+    }
+
+    @Test
+    void dadoOtroRol_cuandoDevuelveDesdeLaRevision_entoncesNoGuardaNiNotificaNiRegistra() {
+        enRevision();
+        notificadas.clear();
+
+        assertThatThrownBy(
+                        () ->
+                                servicio.devolverDesdeLaRevision(
+                                        PERIODO, OBSERVACION_DE_REVISION, RESPONSABLE))
+                .isInstanceOf(ec.mdd.validacionocs.dominio.RolDeOtraEtapa.class);
+        assertThat(procesos.de(PERIODO).orElseThrow().estado())
+                .isEqualTo(TipoDeEtapa.EN_REVISION_VRA);
+        assertThat(notificadas).isEmpty();
+        assertThat(registrado()).isEmpty();
+    }
+
+    @Test
+    void
+            dadoUnPeriodoCerrado_cuandoSeDevuelveDesdeLaRevision_entoncesPeriodoCerradoSinLeerElProceso() {
+        enRevision();
+        when(datos.estado(PERIODO)).thenReturn(Optional.of(new EstadoDelPeriodo("CERRADO")));
+
+        assertThatThrownBy(
+                        () ->
+                                servicio.devolverDesdeLaRevision(
+                                        PERIODO, OBSERVACION_DE_REVISION, VICERRECTOR))
+                .isInstanceOf(PeriodoCerrado.class);
+        assertThat(eventos).isEmpty();
+        assertThat(registrado()).isEmpty();
     }
 
     private List<CambioDeFlujo> registrado() {

@@ -952,7 +952,10 @@ class ProcesoAprobacionTest {
         ProcesoAprobacion proceso = enRevision(etapas(false));
 
         assertThat(proceso.acciones(VICERRECTOR))
-                .containsExactly(AccionDelProceso.APROBAR_CONTENIDO, AccionDelProceso.AJUSTAR);
+                .containsExactly(
+                        AccionDelProceso.APROBAR_CONTENIDO,
+                        AccionDelProceso.AJUSTAR,
+                        AccionDelProceso.DEVOLVER_CONSOLIDADO);
         assertThat(proceso.acciones(RESPONSABLE)).isEmpty();
         assertThat(proceso.acciones(RECTOR)).isEmpty();
         assertThat(proceso.acciones(COORDINADOR_DS)).isEmpty();
@@ -1292,7 +1295,10 @@ class ProcesoAprobacionTest {
 
         assertThat(proceso.rechazoPendiente()).isEmpty();
         assertThat(proceso.acciones(VICERRECTOR))
-                .containsExactly(AccionDelProceso.APROBAR_CONTENIDO, AccionDelProceso.AJUSTAR);
+                .containsExactly(
+                        AccionDelProceso.APROBAR_CONTENIDO,
+                        AccionDelProceso.AJUSTAR,
+                        AccionDelProceso.DEVOLVER_CONSOLIDADO);
         proceso.validarAprobacion(VICERRECTOR);
         List<Transicion> aprobada =
                 proceso.aprobarContenido(VICERRECTOR, 3, HASH_NUEVA, NUEVA.plusSeconds(60));
@@ -1372,7 +1378,10 @@ class ProcesoAprobacionTest {
 
         assertThat(proceso.rechazoVigente()).contains(segundo);
         assertThat(proceso.acciones(VICERRECTOR))
-                .containsExactly(AccionDelProceso.APROBAR_CONTENIDO, AccionDelProceso.AJUSTAR);
+                .containsExactly(
+                        AccionDelProceso.APROBAR_CONTENIDO,
+                        AccionDelProceso.AJUSTAR,
+                        AccionDelProceso.DEVOLVER_CONSOLIDADO);
     }
 
     @Test
@@ -1921,7 +1930,10 @@ class ProcesoAprobacionTest {
 
         assertThat(proceso.inicioDeLaRevision()).contains(RECHAZADA);
         assertThat(proceso.acciones(VICERRECTOR))
-                .containsExactly(AccionDelProceso.APROBAR_CONTENIDO, AccionDelProceso.AJUSTAR);
+                .containsExactly(
+                        AccionDelProceso.APROBAR_CONTENIDO,
+                        AccionDelProceso.AJUSTAR,
+                        AccionDelProceso.DEVOLVER_CONSOLIDADO);
     }
 
     @Test
@@ -1983,5 +1995,196 @@ class ProcesoAprobacionTest {
                                         new CondicionesDeRevision(
                                                 true, false, Optional.empty(), 1, 0)))
                 .isNotInstanceOf(InconsistenciasAbiertas.class);
+    }
+
+    // F11-H02, D-129: la devolución desde la revisión.
+
+    private static final Instant DEVUELTA = AHORA.plusSeconds(600);
+    private static final Observacion OBSERVACION_DE_REVISION =
+            new Observacion("Rehaz la justificación de Software.");
+
+    private static List<Transicion> devolverDeRevision(ProcesoAprobacion proceso) {
+        return proceso.devolverDeRevision(
+                VICERRECTOR, OBSERVACION_DE_REVISION, 1, HASH_DISTRIBUTIVO, DEVUELTA);
+    }
+
+    private static List<EtapaDelProceso> conCambio(
+            TipoDeEtapa tipo, boolean activa, boolean admiteDevolucion) {
+        return etapas(false).stream()
+                .map(
+                        etapa ->
+                                etapa.tipo() == tipo
+                                        ? new EtapaDelProceso(
+                                                tipo,
+                                                activa,
+                                                etapa.nombre(),
+                                                etapa.rol(),
+                                                admiteDevolucion)
+                                        : etapa)
+                .toList();
+    }
+
+    @Test
+    void dadoElDistributivoEnRevision_cuandoElVicerrectorLoDevuelve_entoncesVuelveAConsolidacion() {
+        ProcesoAprobacion proceso = enRevision(etapas(false));
+
+        List<Transicion> nuevas = devolverDeRevision(proceso);
+
+        assertThat(nuevas)
+                .containsExactly(
+                        Transicion.devolucionDeRevision(
+                                1,
+                                HASH_DISTRIBUTIVO,
+                                "vicerrectorado.demo",
+                                DEVUELTA,
+                                OBSERVACION_DE_REVISION));
+        assertThat(proceso.estado()).isEqualTo(TipoDeEtapa.EN_CONSOLIDACION);
+        assertThat(proceso.transiciones()).containsExactlyElementsOf(nuevas);
+        assertThat(proceso.parciales())
+                .containsOnly(
+                        Map.entry("DS", EstadoDeEnvio.ENVIADO),
+                        Map.entry("TDS", EstadoDeEnvio.ENVIADO));
+        assertThat(proceso.llegadaALaEtapa()).isEqualTo(DEVUELTA);
+    }
+
+    @Test
+    void dadoElDistributivoDevuelto_cuandoSeAjustaOApruebaOEnvia_entoncesSeAplicaLaConsolidacion() {
+        ProcesoAprobacion proceso = enRevision(etapas(false));
+        devolverDeRevision(proceso);
+
+        assertThat(proceso.admiteAjusteDe(VICERRECTOR)).isFalse();
+        assertThatThrownBy(() -> proceso.validarAprobacion(VICERRECTOR))
+                .isInstanceOf(EtapaNoAdmiteAprobacion.class);
+        assertThat(proceso.acciones(VICERRECTOR)).isEmpty();
+        assertThat(proceso.acciones(RESPONSABLE))
+                .containsExactly(
+                        AccionDelProceso.ENVIAR_A_REVISION, AccionDelProceso.DEVOLVER_PARCIALES);
+
+        proceso.enviarARevision(RESPONSABLE, LISTO, 1, HASH_DISTRIBUTIVO, DEVUELTA.plusSeconds(60));
+        assertThat(proceso.estado()).isEqualTo(TipoDeEtapa.EN_REVISION_VRA);
+    }
+
+    @Test
+    void
+            dadoElDistributivoYaDevuelto_cuandoSeDevuelveOtraVez_entoncesFueraDeLaRevisionSinCambiar() {
+        ProcesoAprobacion proceso = enRevision(etapas(false));
+        devolverDeRevision(proceso);
+
+        assertThatThrownBy(() -> devolverDeRevision(proceso))
+                .isInstanceOf(DevolucionFueraDeLaRevision.class);
+        assertThat(proceso.transiciones()).hasSize(1);
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = TipoDeEtapa.class,
+            names = {"EN_REVISION_VRA"},
+            mode = EnumSource.Mode.EXCLUDE)
+    void dadoElDistributivoEnOtraEtapa_cuandoSeDevuelveDesdeLaRevision_entoncesSeRechaza(
+            TipoDeEtapa etapa) {
+        ProcesoAprobacion proceso = en(etapa, etapasTodasActivas());
+
+        assertThatThrownBy(() -> proceso.validarDevolucionDeRevision(VICERRECTOR))
+                .isInstanceOf(DevolucionFueraDeLaRevision.class);
+        assertThat(proceso.estado()).isEqualTo(etapa);
+    }
+
+    @Test
+    void dadoOtroRol_cuandoDevuelveDesdeLaRevision_entoncesRolDeOtraEtapaSinCambiar() {
+        ProcesoAprobacion proceso = enRevision(etapas(false));
+
+        for (Solicitante otro : List.of(RESPONSABLE, COORDINADOR_DS, GESTOR)) {
+            assertThatThrownBy(
+                            () ->
+                                    proceso.devolverDeRevision(
+                                            otro,
+                                            OBSERVACION_DE_REVISION,
+                                            1,
+                                            HASH_DISTRIBUTIVO,
+                                            DEVUELTA))
+                    .isInstanceOf(RolDeOtraEtapa.class);
+        }
+        assertThat(proceso.estado()).isEqualTo(TipoDeEtapa.EN_REVISION_VRA);
+        assertThat(proceso.transiciones()).isEmpty();
+        assertThat(proceso.acciones(RESPONSABLE)).isEmpty();
+    }
+
+    @Test
+    void
+            dadaLaRevisionSinDevolucionOLaConsolidacionDesactivada_cuandoSeDevuelve_entoncesSeRechaza() {
+        for (List<EtapaDelProceso> etapas :
+                List.of(
+                        conCambio(TipoDeEtapa.EN_REVISION_VRA, true, false),
+                        conCambio(TipoDeEtapa.EN_CONSOLIDACION, false, true))) {
+            ProcesoAprobacion proceso = enRevision(etapas);
+
+            assertThatThrownBy(() -> devolverDeRevision(proceso))
+                    .isInstanceOf(RevisionSinDevolucion.class);
+            assertThat(proceso.estado()).isEqualTo(TipoDeEtapa.EN_REVISION_VRA);
+            assertThat(proceso.acciones(VICERRECTOR))
+                    .containsExactly(AccionDelProceso.APROBAR_CONTENIDO, AccionDelProceso.AJUSTAR);
+        }
+    }
+
+    @Test
+    void dadaLaRevision_cuandoElVicerrectorConsultaSusAcciones_entoncesPuedeDevolver() {
+        assertThat(enRevision(etapas(false)).acciones(VICERRECTOR))
+                .containsExactly(
+                        AccionDelProceso.APROBAR_CONTENIDO,
+                        AccionDelProceso.AJUSTAR,
+                        AccionDelProceso.DEVOLVER_CONSOLIDADO);
+    }
+
+    @Test
+    void dadoUnRechazoPendiente_cuandoSeDevuelveDesdeLaRevision_entoncesRequiereVersionNueva() {
+        ProcesoAprobacion proceso = rechazado();
+
+        assertThatThrownBy(() -> proceso.validarDevolucionDeRevision(VICERRECTOR))
+                .isInstanceOf(RequiereVersionNueva.class);
+        assertThat(proceso.acciones(VICERRECTOR)).isEmpty();
+    }
+
+    @Test
+    void
+            dadoUnRechazoConSuVersionNueva_cuandoSeDevuelveDesdeLaRevision_entoncesVuelveAConsolidar() {
+        ProcesoAprobacion proceso = rechazado();
+        proceso.registrarVersionNueva(2, 3, HASH_NUEVA, NUEVA);
+
+        proceso.devolverDeRevision(
+                VICERRECTOR, OBSERVACION_DE_REVISION, 3, HASH_NUEVA, NUEVA.plusSeconds(60));
+
+        assertThat(proceso.estado()).isEqualTo(TipoDeEtapa.EN_CONSOLIDACION);
+        assertThat(proceso.rechazoPendiente()).isEmpty();
+    }
+
+    @Test
+    void dadaLaDevolucion_cuandoSePideSuDestino_entoncesElRolDeLaConsolidacionSinCarrera() {
+        ProcesoAprobacion proceso = enRevision(etapas(false));
+        Transicion devolucion = devolverDeRevision(proceso).getFirst();
+
+        assertThat(proceso.destinoDe(devolucion))
+                .containsExactly(
+                        new DestinoDeNotificacion("RESPONSABLE_CONSOLIDACION", Optional.empty()));
+    }
+
+    @Test
+    void dadaLaDevolucion_cuandoSeConsultaLaVigente_entoncesEstaHastaVolverALaRevision() {
+        ProcesoAprobacion proceso = enRevision(etapas(false));
+        assertThat(proceso.devolucionDeRevisionVigente()).isEmpty();
+        Transicion devolucion = devolverDeRevision(proceso).getFirst();
+        assertThat(proceso.devolucionDeRevisionVigente()).contains(devolucion);
+
+        // Si el Responsable devuelve parciales, la observación sigue a la vista.
+        proceso.devolver(
+                RESPONSABLE, List.of(DEVOLVER_DS), 1, HASH_DISTRIBUTIVO, DEVUELTA.plusSeconds(30));
+        assertThat(proceso.devolucionDeRevisionVigente()).contains(devolucion);
+        proceso.enviarParcial(
+                "DS", COORDINADOR_DS, 1, HASH_PARCIAL, HASH_DISTRIBUTIVO, DEVUELTA.plusSeconds(40));
+        assertThat(proceso.estado()).isEqualTo(TipoDeEtapa.EN_CONSOLIDACION);
+        assertThat(proceso.devolucionDeRevisionVigente()).contains(devolucion);
+
+        proceso.enviarARevision(RESPONSABLE, LISTO, 1, HASH_DISTRIBUTIVO, DEVUELTA.plusSeconds(60));
+        assertThat(proceso.devolucionDeRevisionVigente()).isEmpty();
+        assertThat(proceso.transiciones()).contains(devolucion);
     }
 }

@@ -5,7 +5,8 @@
 // lo que falta; desde F12-H05, devuelve parciales, y el coordinador ve la observación; desde
 // F13-H01, el Vicerrector aprueba el contenido y todos ven la constancia de la versión congelada;
 // desde F13-H02, en firma, el documento firmable; desde F14-H04, el rechazo en firma con su
-// observación; desde F09-H01, el PDF del parcial de cada envío) y
+// observación; desde F09-H01, el PDF del parcial de cada envío; desde F11-H02, el Vicerrector
+// devuelve el consolidado y todos ven su observación) y
 // «Proyectos» (el Gestor de unidad avanza BORRADOR_UNIDADES). El servidor valida el permiso, el rol
 // de la etapa, la carrera y las condiciones.
 import Alert from '@mui/material/Alert';
@@ -25,6 +26,7 @@ import { DialogoDePublicacion } from './DialogoDePublicacion';
 import { DialogoDeReforma } from './DialogoDeReforma';
 import { DocumentoFirmable } from './DocumentoFirmable';
 import { DialogoDeDevolucion } from './DialogoDeDevolucion';
+import { DialogoDeDevolucionDeRevision } from './DialogoDeDevolucionDeRevision';
 import { PdfDeLaCarrera, PdfDelParcial } from './PdfDelParcial';
 import { CLAVE_PDFS_DEL_PARCIAL, usePdfsDeLosParciales } from './pdfDelParcial';
 import { HuellaCopiable } from './HuellaCopiable';
@@ -36,6 +38,7 @@ import {
   enviarParcial,
   useFlujo,
   type CongelacionDeLaVersion,
+  type DevolucionDeRevisionDelFlujo,
   type EstadoDelFlujo,
   type EtapaDelDistributivo,
   type ParcialDelFlujo,
@@ -68,7 +71,15 @@ function estadoDe(parcial: ParcialDelFlujo, nombre: string) {
 }
 
 type Confirmar =
-  'enviar' | 'avanzar' | 'revisar' | 'devolver' | 'aprobar' | 'publicar' | 'reformar' | null;
+  | 'enviar'
+  | 'avanzar'
+  | 'revisar'
+  | 'devolver'
+  | 'devolverDeRevision'
+  | 'aprobar'
+  | 'publicar'
+  | 'reformar'
+  | null;
 
 // La constancia de la versión congelada (F13-H01, FR-013): quién, cuándo y la huella, con un botón
 // para copiarla entera. «Huella copiada» se anuncia en una región viva.
@@ -234,6 +245,26 @@ function RechazoEnFirma({ rechazo }: { rechazo: RechazoEnFirmaDelFlujo }) {
   );
 }
 
+// La devolución desde la revisión vigente (F11-H02, D-129, FR-012): quién, cuándo y la observación,
+// hasta que el distributivo vuelve a la revisión. La ve todo el que lee el estado del flujo.
+function DevolucionDeRevision({ devolucion }: { devolucion: DevolucionDeRevisionDelFlujo }) {
+  const titulo = useId();
+  return (
+    <Box
+      role="note"
+      aria-labelledby={titulo}
+      sx={{ mt: 1, mb: 1, pl: 1, borderLeft: 3, borderColor: 'warning.main' }}
+    >
+      <Typography id={titulo} variant="body2" sx={{ fontWeight: 'bold' }}>
+        {`Devuelto desde la revisión por ${devolucion.por} el ${MOMENTO.format(new Date(devolucion.en))}`}
+      </Typography>
+      <Typography variant="body2" sx={{ whiteSpace: 'pre-line', fontStyle: 'italic' }}>
+        {devolucion.observacion}
+      </Typography>
+    </Box>
+  );
+}
+
 /**
  * El estado del flujo del periodo. Sin distributivo no muestra nada: las pantallas ya dicen cómo
  * crearlo.
@@ -284,6 +315,7 @@ export function EstadoDelFlujoDelPeriodo({
     acciones,
     congelacion,
     rechazoEnFirma,
+    devolucionDeRevision,
     resolucion,
     publicacion,
     reforma,
@@ -301,6 +333,7 @@ export function EstadoDelFlujoDelPeriodo({
   const puedeRevisar = acciones.includes('ENVIAR_A_REVISION');
   const puedeDevolver = acciones.includes('DEVOLVER_PARCIALES');
   const puedeAprobar = acciones.includes('APROBAR_CONTENIDO');
+  const puedeDevolverDeRevision = acciones.includes('DEVOLVER_CONSOLIDADO');
   const puedePublicar = acciones.includes('PUBLICAR');
   const puedeReformar = acciones.includes('INICIAR_REFORMA');
 
@@ -337,6 +370,7 @@ export function EstadoDelFlujoDelPeriodo({
       {plazo && <PlazoDeLaEtapaActual plazo={plazo} nombre={nombreDeEtapa} />}
       {etapas && etapas.length > 0 && <EtapasDelFlujo etapas={etapas} />}
       {rechazoEnFirma && <RechazoEnFirma rechazo={rechazoEnFirma} />}
+      {devolucionDeRevision && <DevolucionDeRevision devolucion={devolucionDeRevision} />}
       {/* F12-H04: la constancia es de la versión vigente; la de una anulada ya no vale. */}
       {congelacion?.version === version && <Constancia congelacion={congelacion} />}
       {etapa === 'CONGELADO_EN_FIRMA' && (
@@ -443,6 +477,15 @@ export function EstadoDelFlujoDelPeriodo({
             Aprobar el contenido
           </Button>
         )}
+        {puedeDevolverDeRevision && (
+          <Button
+            variant="outlined"
+            disabled={enviando}
+            onClick={() => setConfirmar('devolverDeRevision')}
+          >
+            Devolver a consolidación
+          </Button>
+        )}
         {puedePublicar && (
           <Button variant="contained" disabled={enviando} onClick={() => setConfirmar('publicar')}>
             Publicar el distributivo
@@ -507,6 +550,17 @@ export function EstadoDelFlujoDelPeriodo({
           version={version}
           alCerrar={() => setConfirmar(null)}
           alAprobar={async () => {
+            setConfirmar(null);
+            await consultas.invalidateQueries({ queryKey: CLAVE_FLUJO });
+            alCambiar?.();
+          }}
+        />
+      )}
+      {confirmar === 'devolverDeRevision' && (
+        <DialogoDeDevolucionDeRevision
+          periodo={periodo}
+          alCerrar={() => setConfirmar(null)}
+          alDevolver={async () => {
             setConfirmar(null);
             await consultas.invalidateQueries({ queryKey: CLAVE_FLUJO });
             alCambiar?.();

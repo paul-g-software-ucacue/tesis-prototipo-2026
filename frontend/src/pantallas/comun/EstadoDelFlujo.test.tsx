@@ -1173,4 +1173,82 @@ describe('EstadoDelFlujo', () => {
     ).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
+  // F11-H02, D-129: devolver el consolidado desde la revisión y la observación vigente.
+  describe('la devolución desde la revisión', () => {
+    const DEVOLUCION_DE_REVISION = '/api/validacionocs/periodos/2026-I/devolucion-de-revision';
+    const enRevision = flujo({
+      etapa: 'EN_REVISION_VRA',
+      nombreDeEtapa: 'Revisión del Vicerrectorado',
+      parciales: [{ carrera: 'DS', enviado: true, pendienteDeConfirmar: false }],
+    });
+    const devuelto = flujo({
+      etapa: 'EN_CONSOLIDACION',
+      nombreDeEtapa: 'Consolidación',
+      parciales: [{ carrera: 'DS', enviado: true, pendienteDeConfirmar: false }],
+      devolucionDeRevision: {
+        por: 'vicerrectorado.demo',
+        en: '2026-11-12T15:30:00Z',
+        observacion: 'Rehaz la justificación de Software.',
+      },
+    });
+
+    it('con la acción, el Vicerrector ve «Devolver a consolidación»; sin ella, no', async () => {
+      simulada.responder(
+        'GET',
+        RUTA,
+        json(200, { ...enRevision, acciones: ['APROBAR_CONTENIDO', 'AJUSTAR'] }),
+      );
+      montar();
+
+      await screen.findByRole('button', { name: 'Aprobar el contenido' });
+      expect(
+        screen.queryByRole('button', { name: 'Devolver a consolidación' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('el Vicerrector devuelve con el diálogo y la pantalla se recarga', async () => {
+      simulada.responder(
+        'GET',
+        RUTA,
+        json(200, {
+          ...enRevision,
+          acciones: ['APROBAR_CONTENIDO', 'AJUSTAR', 'DEVOLVER_CONSOLIDADO'],
+        }),
+      );
+      simulada.responder('POST', DEVOLUCION_DE_REVISION, json(200, devuelto));
+      const { alCambiar } = montar();
+      const usuario = userEvent.setup();
+
+      await usuario.click(await screen.findByRole('button', { name: 'Devolver a consolidación' }));
+      const dialogo = screen.getByRole('dialog', { name: 'Devolver a consolidación' });
+      await usuario.type(
+        within(dialogo).getByRole('textbox', { name: /Observación/ }),
+        'Rehaz la justificación de Software.',
+      );
+      await usuario.click(within(dialogo).getByRole('button', { name: 'Devolver' }));
+
+      await waitFor(() => expect(alCambiar).toHaveBeenCalled());
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      const post = simulada.peticiones.find((una) => una.method === 'POST');
+      expect(await post?.json()).toEqual({ observacion: 'Rehaz la justificación de Software.' });
+    });
+
+    it('la observación vigente se ve con quién y cuándo; sin ella, no hay aviso', async () => {
+      simulada.responder('GET', RUTA, json(200, devuelto));
+      montar();
+
+      const aviso = await screen.findByRole('note', {
+        name: 'Devuelto desde la revisión por vicerrectorado.demo el 12/11/26, 10:30',
+      });
+      expect(aviso).toHaveTextContent('Rehaz la justificación de Software.');
+    });
+
+    it('sin devolucionDeRevision no hay aviso', async () => {
+      simulada.responder('GET', RUTA, json(200, { ...devuelto, devolucionDeRevision: undefined }));
+      montar();
+
+      await screen.findByText('Consolidación · versión 1');
+      expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    });
+  });
 });

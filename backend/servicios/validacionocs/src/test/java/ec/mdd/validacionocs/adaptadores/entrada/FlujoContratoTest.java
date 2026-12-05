@@ -69,6 +69,9 @@ class FlujoContratoTest {
     private static final String REVISION = "/api/validacionocs/periodos/%s/revision";
     private static final String DEVOLUCION = "/api/validacionocs/periodos/%s/devolucion";
     private static final String APROBACION = "/api/validacionocs/periodos/%s/aprobacion";
+    private static final String DEVOLUCION_DE_REVISION =
+            "/api/validacionocs/periodos/%s/devolucion-de-revision";
+    private static final String OBSERVACION_DE_REVISION = "Rehaz la justificación de Software.";
     private static final String OBSERVACION = "Faltan docentes en primer nivel.";
     private static final String RESPONSABLE = "RESPONSABLE_CONSOLIDACION";
     private static final String HUELLA = "c".repeat(64);
@@ -439,7 +442,7 @@ class FlujoContratoTest {
         MvcResult vicerrector = pedir(get(FLUJO.formatted(PERIODO)), "VICERRECTOR", null);
         assertThat(cuerpo(vicerrector).get("acciones"))
                 .extracting(JsonNode::asString)
-                .containsExactly("APROBAR_CONTENIDO", "AJUSTAR");
+                .containsExactly("APROBAR_CONTENIDO", "AJUSTAR", "DEVOLVER_CONSOLIDADO");
         assertThat(cuerpo(vicerrector).has("congelacion")).isFalse();
         contrato.validar(vicerrector);
         assertThat(cuerpo(pedir(get(FLUJO.formatted(PERIODO)), "RECTOR", null)).get("acciones"))
@@ -573,7 +576,7 @@ class FlujoContratoTest {
                 .isEqualTo("Falta la carga de un docente de Software.");
         assertThat(cuerpo.get("acciones"))
                 .extracting(JsonNode::asString)
-                .containsExactly("APROBAR_CONTENIDO", "AJUSTAR");
+                .containsExactly("APROBAR_CONTENIDO", "AJUSTAR", "DEVOLVER_CONSOLIDADO");
         JsonNode transiciones = cuerpo.get("transiciones");
         JsonNode ultima = transiciones.get(transiciones.size() - 1);
         assertThat(ultima.get("tipo").asString()).isEqualTo("VERSION_NUEVA");
@@ -857,6 +860,164 @@ class FlujoContratoTest {
 
     private MvcResult aprobar(String periodo, String rol) throws Exception {
         return pedir(post(APROBACION.formatted(periodo)), rol, null);
+    }
+
+    // Devolver desde la revisión (F11-H02, D-129, contracts/validacionocs.md).
+
+    @Test
+    void dadoElDistributivoEnRevision_cuandoElVicerrectorDevuelve_entonces200EnConsolidacion()
+            throws Exception {
+        enRevision(PERIODO);
+
+        MvcResult resultado =
+                devolverDeRevision(PERIODO, "VICERRECTOR", observacion(OBSERVACION_DE_REVISION));
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(200);
+        contrato.validar(resultado);
+        JsonNode flujo = cuerpo(resultado);
+        assertThat(flujo.get("etapa").asString()).isEqualTo("EN_CONSOLIDACION");
+        JsonNode devolucion = flujo.get("devolucionDeRevision");
+        assertThat(devolucion.get("por").asString()).isEqualTo("vicerrector.demo");
+        assertThat(devolucion.get("observacion").asString()).isEqualTo(OBSERVACION_DE_REVISION);
+        JsonNode ultima = flujo.get("transiciones").get(flujo.get("transiciones").size() - 1);
+        assertThat(ultima.get("tipo").asString()).isEqualTo("DEVOLUCION_DE_REVISION");
+        assertThat(ultima.get("observacion").asString()).isEqualTo(OBSERVACION_DE_REVISION);
+        for (JsonNode parcial : flujo.get("parciales")) {
+            assertThat(parcial.get("enviado").asBoolean()).isTrue();
+        }
+        // El Responsable ve la observación y puede enviar otra vez a revisión.
+        JsonNode responsable = cuerpo(pedir(get(FLUJO.formatted(PERIODO)), RESPONSABLE, null));
+        assertThat(responsable.get("devolucionDeRevision").get("observacion").asString())
+                .isEqualTo(OBSERVACION_DE_REVISION);
+        assertThat(responsable.get("acciones"))
+                .extracting(JsonNode::asString)
+                .contains("ENVIAR_A_REVISION");
+    }
+
+    @Test
+    void dadoElReenvioARevision_cuandoSeConsulta_entoncesYaNoTraeLaDevolucionDeRevision()
+            throws Exception {
+        enRevision(PERIODO);
+        devolverDeRevision(PERIODO, "VICERRECTOR", observacion(OBSERVACION_DE_REVISION));
+        revisar(PERIODO, RESPONSABLE);
+
+        JsonNode flujo = cuerpo(pedir(get(FLUJO.formatted(PERIODO)), "VICERRECTOR", null));
+
+        assertThat(flujo.get("etapa").asString()).isEqualTo("EN_REVISION_VRA");
+        assertThat(flujo.has("devolucionDeRevision")).isFalse();
+    }
+
+    @Test
+    void dadaUnaObservacionInvalida_cuandoSeDevuelveDesdeLaRevision_entonces400SinCambiar()
+            throws Exception {
+        enRevision(PERIODO);
+
+        for (String cuerpo :
+                List.of(
+                        observacion("   corta    "),
+                        observacion(""),
+                        observacion("123456789"),
+                        observacion("x".repeat(501)),
+                        "{}",
+                        "{\"observacion\":null}")) {
+            MvcResult resultado = devolverDeRevision(PERIODO, "VICERRECTOR", cuerpo);
+            assertThat(resultado.getResponse().getStatus()).as(cuerpo).isEqualTo(400);
+            contrato.validar(resultado);
+        }
+        MvcResult corta = devolverDeRevision(PERIODO, "VICERRECTOR", observacion("   corta    "));
+        assertCodigo(corta, 400, "VALIDACIONOCS_OBSERVACION_INVALIDA");
+        assertThat(cuerpo(corta).get("detalles").get(0).get("campo").asString())
+                .isEqualTo("observacion");
+        assertThat(etapa(PERIODO)).isEqualTo("EN_REVISION_VRA");
+        assertThat(
+                        devolverDeRevision(PERIODO, "VICERRECTOR", observacion("   Revisa DS.   "))
+                                .getResponse()
+                                .getStatus())
+                .isEqualTo(200);
+    }
+
+    @Test
+    void dadoElDistributivoFueraDeLaRevision_cuandoSeDevuelveDesdeLaRevision_entonces409()
+            throws Exception {
+        enConsolidacion(PERIODO);
+
+        MvcResult resultado =
+                devolverDeRevision(PERIODO, "VICERRECTOR", observacion(OBSERVACION_DE_REVISION));
+
+        assertCodigo(resultado, 409, "VALIDACIONOCS_DEVOLUCION_FUERA_DE_LA_REVISION");
+        contrato.validar(resultado);
+        assertThat(etapa(PERIODO)).isEqualTo("EN_CONSOLIDACION");
+    }
+
+    @Test
+    void dadaLaRevisionSinDevolucion_cuandoSeDevuelve_entonces409YSinLaAccion() throws Exception {
+        MEMORIA.sinDevolucionEnRevision();
+        enRevision(PERIODO);
+
+        MvcResult resultado =
+                devolverDeRevision(PERIODO, "VICERRECTOR", observacion(OBSERVACION_DE_REVISION));
+
+        assertCodigo(resultado, 409, "VALIDACIONOCS_REVISION_SIN_DEVOLUCION");
+        contrato.validar(resultado);
+        assertThat(
+                        cuerpo(pedir(get(FLUJO.formatted(PERIODO)), "VICERRECTOR", null))
+                                .get("acciones"))
+                .extracting(JsonNode::asString)
+                .containsExactly("APROBAR_CONTENIDO", "AJUSTAR");
+    }
+
+    @Test
+    void dadoUnPeriodoSinDistributivoOCerrado_cuandoSeDevuelveDesdeLaRevision_entonces404O409()
+            throws Exception {
+        String cuerpo = observacion(OBSERVACION_DE_REVISION);
+        assertCodigo(
+                devolverDeRevision("2027-I", "VICERRECTOR", cuerpo),
+                404,
+                "VALIDACIONOCS_SIN_DISTRIBUTIVO");
+        assertCodigo(
+                devolverDeRevision(CERRADO, "VICERRECTOR", cuerpo),
+                409,
+                "VALIDACIONOCS_PERIODO_CERRADO");
+        assertCodigo(
+                devolverDeRevision("2026 I!", "VICERRECTOR", cuerpo),
+                400,
+                "COMUN_SOLICITUD_INVALIDA");
+    }
+
+    // FR-007: el Rector tiene el permiso pero no el rol de la etapa; los demás, ni el permiso.
+    @Test
+    void dadosLosRolesQueNoSonElDeRevision_cuandoDevuelven_entonces403YElVicerrector200()
+            throws Exception {
+        List<String> fallas = new ArrayList<>();
+        for (String rol : MATRIZ.keySet()) {
+            MEMORIA.reiniciar();
+            enRevision(PERIODO);
+            MvcResult resultado =
+                    devolverDeRevision(PERIODO, rol, observacion(OBSERVACION_DE_REVISION));
+            int esperado = rol.equals("VICERRECTOR") ? 200 : 403;
+            if (resultado.getResponse().getStatus() != esperado) {
+                fallas.add(rol + ": " + resultado.getResponse().getStatus());
+            } else if (esperado == 403) {
+                assertThat(cuerpo(resultado).get("codigo").asString())
+                        .isEqualTo("SEGURIDAD_ACCESO_NO_AUTORIZADO");
+                assertThat(etapa(PERIODO)).isEqualTo("EN_REVISION_VRA");
+            }
+        }
+        assertThat(fallas).isEmpty();
+    }
+
+    private MvcResult devolverDeRevision(String periodo, String rol, String cuerpo)
+            throws Exception {
+        return pedir(
+                post(DEVOLUCION_DE_REVISION.formatted(periodo))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(cuerpo),
+                rol,
+                null);
+    }
+
+    private static String observacion(String texto) {
+        return JSON.writeValueAsString(Map.of("observacion", texto));
     }
 
     // Devolver (F12-H05, contracts/validacionocs.md).

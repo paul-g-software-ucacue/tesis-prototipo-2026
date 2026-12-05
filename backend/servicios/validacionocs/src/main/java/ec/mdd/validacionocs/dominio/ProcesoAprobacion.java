@@ -226,7 +226,9 @@ public final class ProcesoAprobacion {
                                     DESTINOS_DE_LA_PUBLICACION.stream())
                             .distinct()
                             .toList();
-            case PASO_DE_ETAPA, RECHAZO_EN_FIRMA, VERSION_NUEVA ->
+            // F11-H02, D-129: la devolución desde la revisión va al rol de EN_CONSOLIDACION, sin
+            // carrera.
+            case PASO_DE_ETAPA, RECHAZO_EN_FIRMA, VERSION_NUEVA, DEVOLUCION_DE_REVISION ->
                     List.of(
                             new DestinoDeNotificacion(
                                     etapa(transicion.hacia()).rol(), Optional.empty()));
@@ -840,6 +842,91 @@ public final class ProcesoAprobacion {
     }
 
     /**
+     * Comprueba que {@code quien} puede devolver el distributivo desde la revisión, sin cambiar
+     * nada (F11-H02, D-129). El caso de uso lo llama antes de bloquear el proceso, y {@link
+     * #devolverDeRevision} lo repite con el bloqueo.
+     *
+     * @param quien quien devuelve
+     * @throws RolDeOtraEtapa si no tiene el rol de EN_REVISION_VRA en la copia de la configuración
+     * @throws DevolucionFueraDeLaRevision si el distributivo no está en EN_REVISION_VRA
+     * @throws RevisionSinDevolucion si EN_REVISION_VRA no admite devolución o EN_CONSOLIDACION está
+     *     desactivada en la copia
+     * @throws RequiereVersionNueva si hay un rechazo en firma sin su versión nueva (D-105)
+     */
+    public void validarDevolucionDeRevision(Solicitante quien) {
+        exigirRol(quien, TipoDeEtapa.EN_REVISION_VRA);
+        if (estado != TipoDeEtapa.EN_REVISION_VRA) {
+            throw new DevolucionFueraDeLaRevision();
+        }
+        if (!revisionAdmiteDevolucion()) {
+            throw new RevisionSinDevolucion();
+        }
+        // Devolver dejaría atrás el rechazo y levantaría el bloqueo de D-105 sin versión nueva.
+        exigirSinRechazoPendiente();
+    }
+
+    /**
+     * Devuelve el distributivo de EN_REVISION_VRA a EN_CONSOLIDACION con una observación sobre el
+     * consolidado (F11-H02, D-129). No crea una versión nueva: en la revisión no hay firmas, y la
+     * versión vigente y sus ajustes se conservan. Los parciales siguen enviados. Lo que permite
+     * EN_CONSOLIDACION vuelve a estar permitido, porque Generación pregunta la etapa en el momento.
+     *
+     * @param quien quien devuelve: el rol de EN_REVISION_VRA en la copia de la configuración
+     * @param observacion qué hay que corregir
+     * @param version la versión vigente del distributivo
+     * @param hashDelDistributivo el hash del distributivo
+     * @param ahora cuándo
+     * @return la transición nueva, la devolución con su observación
+     * @throws RolDeOtraEtapa si no tiene el rol de EN_REVISION_VRA
+     * @throws DevolucionFueraDeLaRevision si el distributivo no está en EN_REVISION_VRA
+     * @throws RevisionSinDevolucion si la copia de la configuración no la admite
+     * @throws RequiereVersionNueva si hay un rechazo en firma sin su versión nueva
+     */
+    public List<Transicion> devolverDeRevision(
+            Solicitante quien,
+            Observacion observacion,
+            int version,
+            String hashDelDistributivo,
+            Instant ahora) {
+        validarDevolucionDeRevision(quien);
+        Transicion devolucion =
+                Transicion.devolucionDeRevision(
+                        version, hashDelDistributivo, quien.usuario(), ahora, observacion);
+        estado = devolucion.hacia();
+        transiciones.add(devolucion);
+        return List.of(devolucion);
+    }
+
+    /**
+     * La última devolución desde la revisión, mientras el distributivo no haya vuelto a
+     * EN_REVISION_VRA (F11-H02, D-129): la observación sigue a la vista también si el Responsable
+     * devuelve parciales a las carreras.
+     *
+     * @return la devolución, o vacío
+     */
+    public Optional<Transicion> devolucionDeRevisionVigente() {
+        for (int i = transiciones.size() - 1; i >= 0; i--) {
+            Transicion una = transiciones.get(i);
+            if (una.tipo() == TipoDeTransicion.DEVOLUCION_DE_REVISION) {
+                return Optional.of(una);
+            }
+            if (una.hacia() == TipoDeEtapa.EN_REVISION_VRA) {
+                return Optional.empty();
+            }
+        }
+        return Optional.empty();
+    }
+
+    // F11-H02, D-129: EN_REVISION_VRA admite devolución y EN_CONSOLIDACION, adonde vuelve, está
+    // activa en la copia de la configuración.
+    private boolean revisionAdmiteDevolucion() {
+        return etapa(TipoDeEtapa.EN_REVISION_VRA).admiteDevolucion()
+                && etapas.stream()
+                        .anyMatch(
+                                una -> una.tipo() == TipoDeEtapa.EN_CONSOLIDACION && una.activa());
+    }
+
+    /**
      * Comprueba que {@code quien} puede aprobar el contenido, sin cambiar nada (F13-H01, D-100). El
      * caso de uso lo llama antes de pedirle a Generación que congele la versión, para que un
      * intento que no cabe no la toque (FR-009).
@@ -1149,8 +1236,14 @@ public final class ProcesoAprobacion {
         }
         // Con un rechazo en firma pendiente no se aprueba hasta la versión nueva (F14-H04), ni se
         // ajusta: la vigente sigue congelada. Con ella, aprobar o ajustar (F11-H01, D-127).
+        // F11-H02, D-129: y devolver a consolidación, si la copia de la configuración lo admite.
         if (admiteAjusteDe(quien) && rechazoPendiente().isEmpty()) {
-            return List.of(AccionDelProceso.APROBAR_CONTENIDO, AccionDelProceso.AJUSTAR);
+            return revisionAdmiteDevolucion()
+                    ? List.of(
+                            AccionDelProceso.APROBAR_CONTENIDO,
+                            AccionDelProceso.AJUSTAR,
+                            AccionDelProceso.DEVOLVER_CONSOLIDADO)
+                    : List.of(AccionDelProceso.APROBAR_CONTENIDO, AccionDelProceso.AJUSTAR);
         }
         return List.of();
     }

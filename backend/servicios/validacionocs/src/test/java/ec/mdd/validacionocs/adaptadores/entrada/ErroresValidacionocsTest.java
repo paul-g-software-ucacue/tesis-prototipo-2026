@@ -109,6 +109,14 @@ class ErroresValidacionocsTest {
                                 "VALIDACIONOCS_ETAPA_NO_ADMITE_REFORMA",
                                 409),
                         tuple(
+                                ec.mdd.validacionocs.dominio.DevolucionFueraDeLaRevision.class,
+                                "VALIDACIONOCS_DEVOLUCION_FUERA_DE_LA_REVISION",
+                                409),
+                        tuple(
+                                ec.mdd.validacionocs.dominio.RevisionSinDevolucion.class,
+                                "VALIDACIONOCS_REVISION_SIN_DEVOLUCION",
+                                409),
+                        tuple(
                                 ec.mdd.validacionocs.dominio.MotivoDeReformaInvalido.class,
                                 "VALIDACIONOCS_MOTIVO_DE_REFORMA_INVALIDO",
                                 400),
@@ -220,6 +228,13 @@ class ErroresValidacionocsTest {
                 .extracting(DetalleRespuesta::campo, DetalleRespuesta::descripcion)
                 .containsExactly(
                         tuple("carrera", "Revisa la observación de DS: de 10 a 500 caracteres."));
+        // F11-H02: la devolución desde la revisión no nombra carrera.
+        assertThat(detalles(catalogo, ObservacionInvalida.class, new ObservacionInvalida()))
+                .extracting(DetalleRespuesta::campo, DetalleRespuesta::descripcion)
+                .containsExactly(
+                        tuple(
+                                "observacion",
+                                "Escribe qué hay que corregir, de 10 a 500 caracteres."));
         assertThat(detalles(catalogo, CarreraRepetida.class, new CarreraRepetida("DS")))
                 .extracting(DetalleRespuesta::descripcion)
                 .containsExactly("DS está más de una vez.");
