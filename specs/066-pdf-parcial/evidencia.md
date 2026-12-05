@@ -73,3 +73,16 @@ El PDF del parcial de punta a punta: todos los pasos pasan.
 | SC-008 | Cumplido: axe-core sin fallas en la fila del parcial con la descarga, en «Envíos anteriores», con el PDF fallido y en la tarjeta del consolidado |
 | SC-001 | Pendiente: lo mide el autor en la demo (T034) |
 | D-126 y el glosario (T001, T002) | Escritos con la aprobación del autor. El `.md` y el `.docx` del glosario tienen «PDF del parcial»; los originales quedan como `*.antes-F09-H01` |
+
+## El equipo de demostración
+
+Verificado el 2026-12-05 en solo lectura, después de fusionar el #304 (`c904656`). Todo el CI del #304 pasó, también `perfil-consolidado`, que corre `probar_pdf_parcial.sh` en GitHub.
+
+| Comprobación | Resultado |
+|---|---|
+| El despliegue | `mdd-actualizar` desplegó `c904656` a las 02:16 UTC: «Sano en 66 s» en GitHub Deployments (`demostracion`). Los ocho contenedores, en `*-c90465650dec` y sanos |
+| Las migraciones | Firma aplicó V8 y Validación OCS, V10 («pdf del parcial»), con éxito. `firma.generacion_pdf_parcial` y `firma.pdf_parcial` existen y están vacías |
+| 2026-I en la demo | Tiene 8 envíos de parciales, todos anteriores a la historia: ninguno tiene `con_pdf`. Por eso su tarjeta dirá «Este envío no tiene PDF.», sin «Generar el PDF», y Firma responderá 404 si se pide su archivo. Se deduce de la base y de las pruebas (`PdfDelParcial.test.tsx`, `PdfDelParcialServicioTest`); verlo en pantalla exige una sesión |
+| Las rutas públicas | Por Caddy y sin token, la lista, la descarga y «Generar el PDF» responden 401 `SEGURIDAD_NO_AUTENTICADO`: llegan al gateway, como las rutas de Firma que ya existían |
+| La SPA | El paquete desplegado trae «Este envío no tiene PDF.», «Generar el PDF», «Envíos anteriores» y «PDF del parcial: no se pudo generar» |
+| SC-001 y la comprobación del autor | **Pendientes.** Exigen una sesión de la demo, cuyas claves están solo en el equipo, y un envío nuevo: como 2026-I ya está en `EN_CONSOLIDACION`, hay que abrir otro periodo y crear su distributivo, o devolver un parcial de 2026-I y reenviarlo. Después, con `coordinacion.demo`, enviar el parcial y descargar su PDF desde «Oferta y propuesta de docentes», midiendo el tiempo y las acciones |
