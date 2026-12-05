@@ -86,7 +86,15 @@ Ajustar el consolidado de punta a punta: todos los pasos pasan.
 | SC-001 | La API guarda el primer ajuste en 94 ms. Los 2 minutos desde el consolidado los mide el autor en la demo (quickstart §1) |
 | D-127 y el glosario (T001, T002) | Escritos con la aprobación del autor. D-99 y D-100 dicen que D-127 los precisa |
 
-## Pendiente después del pull request
+## El equipo de demostración
 
-- El despliegue en la demo, comprobado en solo lectura.
-- El quickstart, recorrido por el autor en la demo, con el tiempo de SC-001.
+Verificado el 2026-12-05 en solo lectura, después de fusionar el #306 (`c92f751b`). Todo el CI del #306 pasó, también `perfil-consolidado`, que corre `probar_ajuste_revision.sh` en GitHub. Antes se fusionó el #307 (D-128), que destrabó «5 · imágenes» para todos los PR.
+
+| Comprobación | Resultado |
+|---|---|
+| El despliegue | `mdd-actualizar` desplegó `c92f751b` a las 13:00 UTC: «Sano en 61 s» en GitHub Deployments (`demostracion`). Los ocho contenedores, en `*-c92f751bc717` y sanos |
+| La migración | Generación aplicó V13 («ajuste del vicerrector») con éxito. `generacion.ajuste` existe y está vacía |
+| 2026-I en la demo | Está en EN_CONSOLIDACION, con la versión 1 EDITABLE. Por eso nadie tiene `AJUSTAR`: el modo de ajuste no aparece y una operación `/ajustes` con sesión respondería 409 `GENERACION_FUERA_DE_LA_REVISION`. Se deduce de la base y de las pruebas (`AjustarDistributivoServicioTest`, paso 10 del script); verlo en pantalla exige una sesión |
+| Las rutas públicas | Por Caddy y sin token, las cinco formas de `/ajustes` (la lista, la propuesta, su retiro, la actividad de la unidad y la justificación) responden 401 `SEGURIDAD_NO_AUTENTICADO`: llegan al gateway, como las demás rutas de Generación |
+| La SPA | El paquete desplegado trae «Estás ajustando el distributivo en la revisión», «Motivo del ajuste», «Ajuste guardado en la versión», «Ajustes de la revisión», «Ajustar el distributivo», «ajuste del Vicerrector» y «Planificación de las unidades» |
+| SC-001 y el quickstart | **Pendientes.** Exigen una sesión de la demo, cuyas claves están solo en el equipo, y llevar 2026-I a EN_REVISION_VRA: el avance de las unidades, la consolidación, el informe y el envío a revisión, o hacerlo en otro periodo. Después, con `vicerrectorado.demo`, recorrer el quickstart midiendo el tiempo del primer ajuste desde el consolidado |
