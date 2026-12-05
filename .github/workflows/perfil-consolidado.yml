@@ -126,6 +126,12 @@ jobs:
         shell: bash
         run: deploy/probar_devolucion_revision.sh
 
+      # F02-H03, D-130: el estado del periodo arma la vista con las rutas internas de Aprobación,
+      # Firma, Generación y Académico; iguales a sus pantallas, 403 al Coordinador y sin bitácora.
+      - name: Estado del periodo
+        shell: bash
+        run: deploy/probar_estado_periodo.sh
+
       # F09-H01: cada envío de un parcial genera su PDF/A sin firma; veraPDF lo da conforme, la
       # bitácora tiene una entrada por PDF y, con los documentos sin escritura, «Generar el PDF» (D-126).
       - name: PDF del parcial

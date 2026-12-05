@@ -176,3 +176,14 @@ export const PREPARACION_DEL_PERIODO: readonly { funcionalidad: string; tipo: Ti
   { funcionalidad: 'DISTRIBUTIVO', tipo: 'LECTURA' },
   { funcionalidad: 'CARGAS', tipo: 'LECTURA' },
 ];
+
+/**
+ * Quién abre el estado del periodo (F02-H03, D-17, D-130): quien lee el distributivo sobre toda la
+ * institución. El coordinador, que lo lee solo sobre su carrera, no. Lo comparten la ruta y la
+ * entrada del menú.
+ */
+export const ESTADO_DEL_PERIODO: readonly {
+  funcionalidad: string;
+  tipo: TipoDePermiso;
+  sobreTodo: boolean;
+}[] = [{ funcionalidad: 'DISTRIBUTIVO', tipo: 'LECTURA', sobreTodo: true }];

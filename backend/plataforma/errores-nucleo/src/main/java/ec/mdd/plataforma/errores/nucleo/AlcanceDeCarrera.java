@@ -54,6 +54,20 @@ public final class AlcanceDeCarrera {
         return segun(autoridades, List.of(permiso));
     }
 
+    /**
+     * Si el usuario tiene el permiso sobre toda la institución (D-64, D-124, D-130): lo tiene y no
+     * solo sobre lo propio. Para las vistas de toda la institución, como el estado del periodo, que
+     * un coordinador no abre aunque lea el distributivo de su carrera.
+     *
+     * @param autoridades los nombres de sus autoridades
+     * @param permiso el permiso, como {@code DISTRIBUTIVO:LECTURA}
+     * @return verdadero si lo tiene sobre todo
+     */
+    public static boolean sobreTodo(Collection<String> autoridades, String permiso) {
+        return autoridades.contains(PREFIJO_PERMISO + permiso)
+                && !autoridades.contains(PREFIJO_PROPIO + permiso);
+    }
+
     private static Optional<String> segun(Collection<String> autoridades, List<String> permisos) {
         Set<String> suyas = Set.copyOf(autoridades);
         List<String> deLaOferta =

@@ -864,6 +864,45 @@ paths:
           $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
         '500':
           $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
+  /interno/validacionocs/periodos/{periodo}/flujo:
+    parameters:
+      - name: periodo
+        in: path
+        required: true
+        description: Código del periodo académico, el que usa Académico.
+        schema:
+          type: string
+          pattern: '^[A-Za-z0-9._-]{1,20}$'
+        example: 2026-I
+    get:
+      tags: [Interno]
+      operationId: consultarFlujoParaElEstadoDelPeriodo
+      summary: Devuelve la etapa, la versión, el plazo y el estado de cada parcial del distributivo.
+      description: >-
+        Solo entre procesos, con el token de proceso: lo usa el Dashboard para el estado del periodo
+        (F02-H03, D-130, ADR-023). Es el estado del flujo sin acciones, transiciones, observaciones
+        ni el motivo de la reforma.
+      responses:
+        '200':
+          description: El flujo del distributivo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlujoParaElEstadoDelPeriodo'
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '404':
+          description: El periodo no tiene distributivo (VALIDACIONOCS_SIN_DISTRIBUTIVO).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
 components:
   securitySchemes:
     bearer:
@@ -1402,3 +1441,102 @@ components:
         documento:
           type: string
           enum: [CONSOLIDADO, PARCIAL_CARRERA, RESOLUCION_OCS]
+    FlujoParaElEstadoDelPeriodo:
+      description: >-
+        El flujo del distributivo para el estado del periodo (F02-H03, D-130): lo mínimo que muestra
+        el Dashboard.
+      type: object
+      additionalProperties: false
+      required: [periodo, etapa, nombreDeEtapa, version, parciales]
+      properties:
+        periodo:
+          type: string
+          pattern: '^[A-Za-z0-9._-]{1,20}$'
+        etapa:
+          $ref: '#/components/schemas/TipoDeEtapa'
+        nombreDeEtapa:
+          type: string
+        version:
+          type: integer
+          format: int32
+          minimum: 1
+        plazo:
+          $ref: '#/components/schemas/PlazoDeLaEtapa'
+        parciales:
+          type: array
+          items:
+            $ref: '#/components/schemas/ParcialParaElEstadoDelPeriodo'
+        rechazoEnFirma:
+          $ref: '#/components/schemas/RechazoParaElEstadoDelPeriodo'
+        publicacion:
+          $ref: '#/components/schemas/PublicacionParaElEstadoDelPeriodo'
+        reforma:
+          $ref: '#/components/schemas/ReformaParaElEstadoDelPeriodo'
+    ParcialParaElEstadoDelPeriodo:
+      description: >-
+        El parcial de una carrera: ENVIADO si está enviado, DEVUELTO si tiene una devolución vigente
+        y EN_ELABORACION si no.
+      type: object
+      additionalProperties: false
+      required: [carrera, estado]
+      properties:
+        carrera:
+          type: string
+          pattern: '^[0-9A-Z_-]{1,20}$'
+        estado:
+          type: string
+          enum: [EN_ELABORACION, ENVIADO, DEVUELTO]
+    RechazoParaElEstadoDelPeriodo:
+      description: El rechazo en firma (D-105, D-106), sin la observación.
+      type: object
+      additionalProperties: false
+      required: [orden, rol, por, en, versionAnulada]
+      properties:
+        orden:
+          type: integer
+          format: int32
+          minimum: 1
+        rol:
+          type: string
+        por:
+          type: string
+        en:
+          type: string
+          format: date-time
+        versionAnulada:
+          type: integer
+          format: int32
+          minimum: 1
+        versionNueva:
+          type: integer
+          format: int32
+          minimum: 2
+    PublicacionParaElEstadoDelPeriodo:
+      type: object
+      additionalProperties: false
+      required: [version, en]
+      properties:
+        version:
+          type: integer
+          format: int32
+          minimum: 1
+        en:
+          type: string
+          format: date-time
+    ReformaParaElEstadoDelPeriodo:
+      description: La reforma en curso (D-113), sin el motivo ni quién la inició.
+      type: object
+      additionalProperties: false
+      required: [versionPublicada, version, iniciadaEn]
+      properties:
+        versionPublicada:
+          type: integer
+          format: int32
+          minimum: 1
+        version:
+          type: integer
+          format: int32
+          minimum: 1
+        iniciadaEn:
+          type: string
+          format: date-time

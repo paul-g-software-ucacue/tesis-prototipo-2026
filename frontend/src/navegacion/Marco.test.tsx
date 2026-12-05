@@ -295,4 +295,44 @@ describe('Marco', () => {
       expect(screen.queryByText('Acceso no autorizado')).not.toBeInTheDocument();
     });
   });
+
+  describe('la opción «Estado del periodo» (F02-H03, D-130)', () => {
+    function sesionCon(permisos: string[]) {
+      const simulada = instalarApiSimulada();
+      simulada.responder(
+        'GET',
+        '/api/usuarios/sesion',
+        json(200, { usuario: 'demo', roles: [], permisos }),
+      );
+      return simulada;
+    }
+
+    it('aparece con «Distributivo: lectura» sobre todo, después de «Periodos»', async () => {
+      sesionCon(['DISTRIBUTIVO:LECTURA']);
+      montarSpa('/');
+
+      const enlace = await screen.findByRole('link', { name: 'Estado del periodo' });
+      expect(enlace).toHaveAttribute('href', '/estado-del-periodo');
+      const enlaces = screen.getAllByRole('link').map((uno) => uno.textContent);
+      expect(enlaces.indexOf('Estado del periodo')).toBe(enlaces.indexOf('Periodos') + 1);
+    });
+
+    it('no aparece para el coordinador, que solo lee lo propio', async () => {
+      sesionCon(['DISTRIBUTIVO:LECTURA:PROPIO', 'OFERTA:LECTURA:PROPIO']);
+      montarSpa('/');
+
+      expect(await screen.findByRole('link', { name: 'Periodos' })).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Estado del periodo' })).not.toBeInTheDocument();
+    });
+
+    it('la ruta directa le dice al coordinador que no tiene permiso', async () => {
+      sesionCon(['DISTRIBUTIVO:LECTURA:PROPIO']);
+      montarSpa('/estado-del-periodo');
+
+      expect(await screen.findByText('Acceso no autorizado')).toBeInTheDocument();
+      expect(
+        screen.queryByRole('heading', { name: 'Estado del periodo', level: 1 }),
+      ).not.toBeInTheDocument();
+    });
+  });
 });

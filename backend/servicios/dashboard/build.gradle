@@ -10,4 +10,7 @@ dependencies {
     // Lectura del JWT ya validado en la sesión actual (D-39).
     implementation 'org.springframework.security:spring-security-oauth2-resource-server'
     implementation 'org.springframework.security:spring-security-oauth2-jose'
+    // F02-H03, D-130: el estado del periodo, armado con las rutas internas de Aprobación, Firma,
+    // Generación y Académico (ADR-023), con el token de proceso y el plazo de las consultas.
+    implementation project(':plataforma:eventos')
 }

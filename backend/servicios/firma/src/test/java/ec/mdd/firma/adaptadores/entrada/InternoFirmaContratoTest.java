@@ -11,7 +11,11 @@ import ec.mdd.firma.dominio.FirmanteEsperado;
 import ec.mdd.firma.dominio.FirmasDelDocumento;
 import ec.mdd.firma.dominio.PasoDeFirma;
 import ec.mdd.firma.dominio.RechazoDelFirmante;
+import ec.mdd.firma.puertos.entrada.ConsultarDocumentoFirmable;
 import ec.mdd.firma.puertos.entrada.ConsultarFirmasDeLaVersion;
+import ec.mdd.firma.puertos.entrada.EstadoDelDocumento;
+import ec.mdd.firma.puertos.entrada.EstadoDelDocumento.Paso;
+import ec.mdd.firma.puertos.entrada.Solicitante;
 import ec.mdd.plataforma.errores.ErroresAutoConfiguracion;
 import ec.mdd.plataforma.pruebas.ValidadorDeContrato;
 import ec.mdd.plataforma.seguridad.SeguridadProcesoAutoConfiguracion;
@@ -19,6 +23,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
@@ -46,6 +51,8 @@ import org.springframework.test.web.servlet.MvcResult;
 class InternoFirmaContratoTest {
 
     private static final String FIRMAS = "/interno/firma/periodos/%s/versiones/%s/firmas";
+    private static final String DOCUMENTO = "/interno/firma/periodos/%s/documento";
+    private static final AtomicReference<Solicitante> QUIEN = new AtomicReference<>();
     private static final String HASH = "a".repeat(64);
     private static final Instant MOMENTO = Instant.parse("2026-11-18T09:00:00Z");
     private static final List<PasoDeFirma> CADENA =
@@ -175,8 +182,138 @@ class InternoFirmaContratoTest {
                 MOMENTO.plusSeconds(orden));
     }
 
+    @Test
+    void dadoUnDocumentoGeneradoConF1Firmada_cuandoUnProcesoLoPide_entoncesDaLaCadenaConSuEstado()
+            throws Exception {
+        MvcResult resultado = pedir(DOCUMENTO.formatted("2026-I"), deProceso());
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(200);
+        assertThat(resultado.getResponse().getContentAsString())
+                .isEqualTo(
+                        "{\"periodo\":\"2026-I\",\"estado\":\"GENERADO\","
+                                + "\"anulado\":false,\"cadena\":["
+                                + "{\"orden\":1,\"rotulo\":\"Elaborado por\",\"estado\":\"FIRMADO\","
+                                + "\"firmadoEn\":\"2026-11-18T09:00:00Z\",\"firmante\":\"PEREZ ANA\"},"
+                                + "{\"orden\":2,\"rotulo\":\"Revisado por\",\"estado\":\"EN_TURNO\"},"
+                                + "{\"orden\":3,\"rotulo\":\"Aprobado por\","
+                                + "\"estado\":\"PENDIENTE\"}],\"version\":2}");
+        assertThat(QUIEN.get().roles()).isEmpty();
+        contrato.validar(resultado);
+    }
+
+    @Test
+    void dadoUnPeriodoSinPedido_cuandoUnProcesoLoPide_entoncesSinGenerarSinVersion()
+            throws Exception {
+        MvcResult resultado = pedir(DOCUMENTO.formatted("2026-II"), deProceso());
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(200);
+        assertThat(resultado.getResponse().getContentAsString())
+                .isEqualTo(
+                        "{\"periodo\":\"2026-II\",\"estado\":\"SIN_GENERAR\","
+                                + "\"anulado\":false,\"cadena\":[]}");
+        contrato.validar(resultado);
+    }
+
+    @Test
+    void dadaUnaGeneracionFallida_cuandoUnProcesoLaPide_entoncesFallidaSinElMotivo()
+            throws Exception {
+        MvcResult resultado = pedir(DOCUMENTO.formatted("2026-F"), deProceso());
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(200);
+        assertThat(resultado.getResponse().getContentAsString())
+                .contains("\"estado\":\"FALLIDA\"")
+                .doesNotContain("Plantilla");
+        contrato.validar(resultado);
+    }
+
+    @Test
+    void dadasLasFirmasAnuladas_cuandoUnProcesoLasPide_entoncesAnuladoSinCadena() throws Exception {
+        MvcResult resultado = pedir(DOCUMENTO.formatted("2026-A"), deProceso());
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(200);
+        assertThat(resultado.getResponse().getContentAsString())
+                .contains("\"anulado\":true,\"cadena\":[]")
+                .doesNotContain("Versión nueva");
+        contrato.validar(resultado);
+    }
+
+    @Test
+    void dadoUnTokenDeUsuario_cuandoPideElDocumento_entonces403() throws Exception {
+        MvcResult resultado =
+                pedir(
+                        DOCUMENTO.formatted("2026-I"),
+                        jwt().authorities(new SimpleGrantedAuthority("ROLE_VICERRECTOR")));
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(403);
+        contrato.validar(resultado);
+    }
+
     @TestConfiguration(proxyBeanMethods = false)
     static class Dobles {
+
+        @Bean
+        ConsultarDocumentoFirmable consultarDocumentoFirmable() {
+            return (periodo, quien) -> {
+                QUIEN.set(quien);
+                return switch (periodo) {
+                    case "2026-I" ->
+                            new EstadoDelDocumento(
+                                    periodo,
+                                    Optional.of(2),
+                                    EstadoDelDocumento.Estado.GENERADO,
+                                    Optional.empty(),
+                                    Optional.empty(),
+                                    List.of(),
+                                    Optional.empty(),
+                                    List.of(
+                                            new Paso(
+                                                    1,
+                                                    "Elaborado por",
+                                                    Optional.of("PEREZ ANA"),
+                                                    "FIRMADO",
+                                                    Optional.of(MOMENTO)),
+                                            new Paso(
+                                                    2,
+                                                    "Revisado por",
+                                                    Optional.empty(),
+                                                    "EN_TURNO",
+                                                    Optional.empty()),
+                                            new Paso(
+                                                    3,
+                                                    "Aprobado por",
+                                                    Optional.empty(),
+                                                    "PENDIENTE",
+                                                    Optional.empty())));
+                    case "2026-F" ->
+                            new EstadoDelDocumento(
+                                    periodo,
+                                    Optional.of(1),
+                                    EstadoDelDocumento.Estado.FALLIDA,
+                                    Optional.of("Plantilla ilegible"),
+                                    Optional.empty(),
+                                    List.of());
+                    case "2026-A" ->
+                            new EstadoDelDocumento(
+                                    periodo,
+                                    Optional.of(1),
+                                    EstadoDelDocumento.Estado.GENERADO,
+                                    Optional.empty(),
+                                    Optional.empty(),
+                                    List.of(),
+                                    Optional.of(
+                                            new EstadoDelDocumento.Anulacion(
+                                                    "Versión nueva", 1, MOMENTO)));
+                    default ->
+                            new EstadoDelDocumento(
+                                    periodo,
+                                    Optional.empty(),
+                                    EstadoDelDocumento.Estado.SIN_GENERAR,
+                                    Optional.empty(),
+                                    Optional.empty(),
+                                    List.of());
+                };
+            };
+        }
 
         @Bean
         ConsultarFirmasDeLaVersion consultarFirmasDeLaVersion() {

@@ -10,30 +10,59 @@ import ec.mdd.generacion.adaptadores.entrada.api.DatosDelDocenteCongelado;
 import ec.mdd.generacion.adaptadores.entrada.api.Dedicacion;
 import ec.mdd.generacion.adaptadores.entrada.api.DocenteCongelado;
 import ec.mdd.generacion.adaptadores.entrada.api.HorasPorComponente;
+import ec.mdd.generacion.adaptadores.entrada.api.InconsistenciasAbiertasDelPeriodo;
 import ec.mdd.generacion.adaptadores.entrada.api.InconsistenciasAlCongelar;
 import ec.mdd.generacion.adaptadores.entrada.api.InternoApi;
+import ec.mdd.generacion.adaptadores.entrada.api.TotalesDelPanel;
 import ec.mdd.generacion.dominio.CargaCongelada;
 import ec.mdd.generacion.dominio.CargaHoraria;
 import ec.mdd.generacion.dominio.DocenteDeLaVersion;
+import ec.mdd.generacion.dominio.PanelDeInconsistencias;
+import ec.mdd.generacion.dominio.Severidad;
 import ec.mdd.generacion.puertos.entrada.ConsultarContenidoCongelado;
 import ec.mdd.generacion.puertos.entrada.ConsultarContenidoCongelado.CargaDeLaVersion;
+import ec.mdd.generacion.puertos.entrada.ConsultarPanel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Las consultas de Generación entre procesos (F20-H01, D-115, ADR-023). Solo con el token de
- * proceso, por la ruta {@code /interno/**}; el API Gateway no las enruta. Un 404 dice que la
- * versión no existe o no está congelada, o que el docente no está en ella.
+ * Las consultas de Generación entre procesos (F20-H01, D-115, F02-H03, D-130, ADR-023). Solo con el
+ * token de proceso, por la ruta {@code /interno/**}; el API Gateway no las enruta. Un 404 dice que
+ * la versión no existe o no está congelada, o que el docente no está en ella.
  */
 @RestController
 class InternoGeneracionControlador implements InternoApi {
 
     private final ConsultarContenidoCongelado contenido;
+    private final ConsultarPanel panel;
 
-    InternoGeneracionControlador(ConsultarContenidoCongelado contenido) {
+    InternoGeneracionControlador(ConsultarContenidoCongelado contenido, ConsultarPanel panel) {
         this.contenido = contenido;
+        this.panel = panel;
+    }
+
+    /**
+     * La cuenta del panel de inconsistencias, calculada igual que el panel, sin el detalle
+     * (F02-H03, D-130). Un periodo que no existe o sin normativa responde con los códigos del
+     * panel.
+     */
+    @Override
+    public ResponseEntity<InconsistenciasAbiertasDelPeriodo> consultarInconsistenciasAbiertas(
+            String periodo) {
+        PanelDeInconsistencias calculado = panel.panel(periodo);
+        InconsistenciasAbiertasDelPeriodo respuesta =
+                new InconsistenciasAbiertasDelPeriodo(periodo, calculado.creado());
+        if (calculado.creado()) {
+            respuesta
+                    .version(calculado.numero())
+                    .abiertas(
+                            new TotalesDelPanel(
+                                    Math.toIntExact(calculado.abiertas(Severidad.DURA)),
+                                    Math.toIntExact(calculado.abiertas(Severidad.BLANDA))));
+        }
+        return ResponseEntity.ok(respuesta);
     }
 
     @Override

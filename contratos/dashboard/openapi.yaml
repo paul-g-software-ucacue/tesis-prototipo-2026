@@ -1,5 +1,6 @@
-# Contrato de dashboard. En B00-H03 solo tiene la sesión actual, para probar la autenticación de
-# punta a punta (D-39); las operaciones de negocio llegan con sus historias.
+# Contrato de dashboard. En B00-H03, la sesión actual, para probar la autenticación de punta a punta
+# (D-39). Desde F02-H03: el estado del periodo (D-17, D-130), que el Dashboard arma en el momento con
+# las rutas internas de Aprobación, Firma, Generación y Académico, sin guardar nada.
 openapi: 3.0.3
 info:
   title: MDD · dashboard
@@ -11,6 +12,10 @@ security:
 tags:
   - name: Sesion
     description: Sesión actual.
+  - name: EstadoDelPeriodo
+    description: >-
+      El estado del periodo (D-17, D-130): el distributivo por etapa, el parcial de cada carrera, las
+      firmas pendientes y las inconsistencias abiertas.
 paths:
   /api/dashboard/sesion:
     get:
@@ -30,7 +35,256 @@ paths:
           $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
         '503':
           $ref: '../comun/errores.yaml#/components/responses/ServicioNoDisponible'
+  /api/dashboard/periodos/{periodo}/estado:
+    parameters:
+      - name: periodo
+        in: path
+        required: true
+        description: Código del periodo académico, el que usa Académico.
+        schema:
+          type: string
+          pattern: '^[A-Za-z0-9._-]{1,20}$'
+        example: 2026-I
+    get:
+      tags: [EstadoDelPeriodo]
+      operationId: consultarEstadoDelPeriodo
+      summary: El estado del periodo, armado en el momento con los datos de sus dueños.
+      description: >-
+        La etapa del distributivo con su versión y su plazo, el estado del parcial de cada carrera,
+        el documento firmable con su cadena y la cuenta de inconsistencias abiertas (F02-H03, D-130).
+        Lo lee quien tiene «Distributivo: lectura» sobre toda la institución; con el permiso solo
+        sobre lo propio, responde 403. Si otro proceso falla, su sección va en seccionesSinCargar y
+        las demás se responden. Un periodo sin distributivo responde creado en false. Consultar no
+        deja entrada en la bitácora.
+      x-mdd-permiso: DISTRIBUTIVO:LECTURA
+      responses:
+        '200':
+          description: El estado del periodo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EstadoDelPeriodo'
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
 components:
   securitySchemes:
     bearer:
       $ref: '../comun/seguridad.yaml#/components/securitySchemes/bearer'
+  schemas:
+    EstadoDelPeriodo:
+      type: object
+      additionalProperties: false
+      required: [periodo, consultadoEn, creado, seccionesSinCargar]
+      properties:
+        periodo:
+          type: string
+          pattern: '^[A-Za-z0-9._-]{1,20}$'
+        consultadoEn:
+          description: Cuándo se armó la vista.
+          type: string
+          format: date-time
+        creado:
+          description: Falso si el periodo no tiene distributivo; entonces no hay más secciones.
+          type: boolean
+        distributivo:
+          $ref: '#/components/schemas/DistributivoDelPeriodo'
+        firmas:
+          $ref: '#/components/schemas/FirmasDelPeriodo'
+        inconsistencias:
+          $ref: '#/components/schemas/InconsistenciasAbiertas'
+        seccionesSinCargar:
+          description: >-
+            Las secciones que no se pudieron leer de su dueño. Una sección está aquí o tiene datos,
+            nunca las dos.
+          type: array
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Seccion'
+    Seccion:
+      type: string
+      enum: [FLUJO, FIRMAS, INCONSISTENCIAS]
+    DistributivoDelPeriodo:
+      type: object
+      additionalProperties: false
+      required: [etapa, nombreDeEtapa, version, parciales]
+      properties:
+        etapa:
+          description: El tipo de etapa de Aprobación.
+          type: string
+        nombreDeEtapa:
+          type: string
+        version:
+          type: integer
+          format: int32
+          minimum: 1
+        plazo:
+          $ref: '#/components/schemas/PlazoDelPeriodo'
+        parciales:
+          type: array
+          items:
+            $ref: '#/components/schemas/ParcialDeCarrera'
+        rechazoEnFirma:
+          $ref: '#/components/schemas/RechazoEnFirmaDelPeriodo'
+        publicacion:
+          $ref: '#/components/schemas/PublicacionDelPeriodo'
+        reforma:
+          $ref: '#/components/schemas/ReformaDelPeriodo'
+    PlazoDelPeriodo:
+      description: El plazo de la etapa actual (D-114); falta en PUBLICADO.
+      type: object
+      additionalProperties: false
+      required: [fechaLimite, estado]
+      properties:
+        fechaLimite:
+          type: string
+          format: date
+        estado:
+          type: string
+          enum: [A_TIEMPO, VENCE_HOY, VENCIDO]
+    ParcialDeCarrera:
+      type: object
+      additionalProperties: false
+      required: [carrera, nombre, estado]
+      properties:
+        carrera:
+          type: string
+        nombre:
+          description: El nombre de la carrera; su código si no se pudo leer.
+          type: string
+        estado:
+          type: string
+          enum: [EN_ELABORACION, ENVIADO, DEVUELTO]
+    RechazoEnFirmaDelPeriodo:
+      description: El rechazo en firma, desde el rechazo hasta la congelación siguiente (D-106).
+      type: object
+      additionalProperties: false
+      required: [orden, rol, por, en, versionAnulada]
+      properties:
+        orden:
+          type: integer
+          format: int32
+          minimum: 1
+        rol:
+          type: string
+        por:
+          type: string
+        en:
+          type: string
+          format: date-time
+        versionAnulada:
+          type: integer
+          format: int32
+          minimum: 1
+        versionNueva:
+          type: integer
+          format: int32
+          minimum: 2
+    PublicacionDelPeriodo:
+      type: object
+      additionalProperties: false
+      required: [version, en]
+      properties:
+        version:
+          type: integer
+          format: int32
+          minimum: 1
+        en:
+          type: string
+          format: date-time
+    ReformaDelPeriodo:
+      description: >-
+        La reforma en curso (D-113): la versión publicada sigue vigente hasta que se publique la de
+        la reforma.
+      type: object
+      additionalProperties: false
+      required: [versionPublicada, version, iniciadaEn]
+      properties:
+        versionPublicada:
+          type: integer
+          format: int32
+          minimum: 1
+        version:
+          type: integer
+          format: int32
+          minimum: 1
+        iniciadaEn:
+          type: string
+          format: date-time
+    FirmasDelPeriodo:
+      type: object
+      additionalProperties: false
+      required: [documento, anulado, pendientes, cadena]
+      properties:
+        documento:
+          type: string
+          enum: [SIN_GENERAR, EN_CURSO, FALLIDA, GENERADO]
+        version:
+          description: La versión del documento; falta si Aprobación todavía no lo pidió.
+          type: integer
+          format: int32
+          minimum: 1
+        anulado:
+          description: Las firmas del documento se anularon (D-106).
+          type: boolean
+        pendientes:
+          description: Los pasos en turno más los pendientes.
+          type: integer
+          format: int32
+          minimum: 0
+        cadena:
+          description: Solo con GENERADO y sin anulación; vacía en cualquier otro caso.
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/PasoDeFirma'
+    PasoDeFirma:
+      type: object
+      additionalProperties: false
+      required: [orden, rotulo, estado]
+      properties:
+        orden:
+          type: integer
+          format: int32
+          minimum: 1
+        rotulo:
+          type: string
+          maxLength: 60
+        firmante:
+          description: El nombre impreso en el PDF; falta en un documento sin nombres guardados.
+          type: string
+          maxLength: 200
+        estado:
+          type: string
+          enum: [FIRMADO, EN_TURNO, PENDIENTE, RECHAZADO]
+        firmadoEn:
+          description: Solo con FIRMADO.
+          type: string
+          format: date-time
+    InconsistenciasAbiertas:
+      type: object
+      additionalProperties: false
+      required: [version, duras, blandas, total]
+      properties:
+        version:
+          type: integer
+          format: int32
+          minimum: 1
+        duras:
+          type: integer
+          format: int32
+          minimum: 0
+        blandas:
+          description: Las blandas sin justificar.
+          type: integer
+          format: int32
+          minimum: 0
+        total:
+          type: integer
+          format: int32
+          minimum: 0

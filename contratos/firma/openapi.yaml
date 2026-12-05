@@ -579,6 +579,39 @@ paths:
                 $ref: '../comun/errores.yaml#/components/schemas/Error'
         '500':
           $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
+  /interno/firma/periodos/{periodo}/documento:
+    parameters:
+      - name: periodo
+        in: path
+        required: true
+        description: Código del periodo académico, el que usa Académico.
+        schema:
+          type: string
+          pattern: '^[A-Za-z0-9._-]{1,20}$'
+        example: 2026-I
+    get:
+      tags: [Interno]
+      operationId: consultarDocumentoParaElEstadoDelPeriodo
+      summary: Devuelve el estado del documento firmable del periodo y su cadena de firmas.
+      description: >-
+        Solo entre procesos, con el token de proceso: lo usa el Dashboard para el estado del periodo
+        (F02-H03, D-130, ADR-023). Es el estado del documento sin acciones, motivo del fallo, huella
+        ni archivos. Si Aprobación todavía no pidió el documento, responde SIN_GENERAR sin versión.
+      responses:
+        '200':
+          description: El estado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentoParaElEstadoDelPeriodo'
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
 components:
   securitySchemes:
     bearer:
@@ -948,3 +981,31 @@ components:
     AccionDelPdfDelParcial:
       type: string
       enum: [GENERAR]
+    DocumentoParaElEstadoDelPeriodo:
+      description: El documento firmable para el estado del periodo (F02-H03, D-130).
+      type: object
+      additionalProperties: false
+      required: [periodo, estado, anulado, cadena]
+      properties:
+        periodo:
+          type: string
+          pattern: '^[A-Za-z0-9._-]{1,20}$'
+        version:
+          description: La versión congelada; falta si Aprobación todavía no pidió el documento.
+          type: integer
+          format: int32
+          minimum: 1
+        estado:
+          type: string
+          enum: [SIN_GENERAR, EN_CURSO, FALLIDA, GENERADO]
+        anulado:
+          description: Las firmas del documento se anularon (F12-H04, D-106).
+          type: boolean
+        cadena:
+          description: >-
+            Los pasos con su estado, solo con GENERADO y sin anulación; vacía en cualquier otro caso
+            (D-110).
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/PasoConEstado'

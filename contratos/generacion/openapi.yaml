@@ -1822,6 +1822,51 @@ paths:
                 $ref: '../comun/errores.yaml#/components/schemas/Error'
         '500':
           $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
+  /interno/generacion/periodos/{periodo}/inconsistencias/abiertas:
+    parameters:
+      - name: periodo
+        in: path
+        required: true
+        description: Código del periodo académico, el que usa Académico.
+        schema:
+          type: string
+          pattern: '^[A-Za-z0-9._-]{1,20}$'
+        example: 2026-I
+    get:
+      tags: [Interno]
+      operationId: consultarInconsistenciasAbiertas
+      summary: Devuelve cuántas inconsistencias abiertas tiene la versión vigente del periodo.
+      description: >-
+        Solo entre procesos, con el token de proceso: lo usa el Dashboard para el estado del periodo
+        (F02-H03, D-130, ADR-023). Es la cuenta del panel de inconsistencias, calculada igual, sin
+        el detalle de cada una. Un periodo sin distributivo responde 200 con creado en false.
+      responses:
+        '200':
+          description: El estado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InconsistenciasAbiertasDelPeriodo'
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '404':
+          description: El periodo no existe (GENERACION_PERIODO_NO_ENCONTRADO).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '409':
+          description: Sin versión de normativa (GENERACION_PERIODO_SIN_ABRIR).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
 components:
   parameters:
     PeriodoDelAjuste:
@@ -2509,6 +2554,23 @@ components:
           type: array
           items:
             type: string
+    InconsistenciasAbiertasDelPeriodo:
+      description: La cuenta de inconsistencias abiertas para el estado del periodo (F02-H03, D-130).
+      type: object
+      additionalProperties: false
+      required: [periodo, creado]
+      properties:
+        periodo:
+          type: string
+        creado:
+          description: Si el periodo tiene distributivo.
+          type: boolean
+        version:
+          description: La versión evaluada; solo si está creado.
+          type: integer
+          minimum: 1
+        abiertas:
+          $ref: '#/components/schemas/TotalesDelPanel'
     TotalesDelPanel:
       type: object
       required: [duras, blandas]

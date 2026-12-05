@@ -7,6 +7,7 @@ import { FalloDeApi } from '../errores/traducir';
 import { cerrarSesion, marcarActividad, obtenerToken } from '../sesion/almacen';
 import type { paths as rutasDeAcademico } from './generado/academico';
 import type { paths as rutasDeCargas } from './generado/cargas';
+import type { paths as rutasDeDashboard } from './generado/dashboard';
 import type { paths as rutasDeDocentes } from './generado/docentes';
 import type { paths as rutasDeFirma } from './generado/firma';
 import type { paths as rutasDeGeneracion } from './generado/generacion';
@@ -134,3 +135,10 @@ export const apiReporting = createClient<rutasDeReporting>({
   fetch: (peticion) => globalThis.fetch(peticion),
 });
 apiReporting.use(conToken);
+
+/** El cliente del Dashboard (F02-H03, D-130), con el mismo token y la misma actividad. */
+export const apiDashboard = createClient<rutasDeDashboard>({
+  baseUrl: globalThis.location?.origin ?? '',
+  fetch: (peticion) => globalThis.fetch(peticion),
+});
+apiDashboard.use(conToken);
