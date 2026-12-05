@@ -86,7 +86,14 @@ En el mismo perfil, con `distributivo` detenido (Validación OCS, Firma y Genera
 
 ## El equipo de demostración
 
-**Pendiente (T052):** después de fusionar y desplegar, en solo lectura:
+Verificado el 2026-12-05 en solo lectura, después de fusionar el #311 (`36a8388d`). Todo el CI del #311 pasó, también `perfil-consolidado`, que corre `probar_estado_periodo.sh` en GitHub. `test-integracion` falló la primera vez al bajar Spotless, porque Maven Central respondió 429 (demasiadas solicitudes), y pasó al repetirlo.
 
-- sin token, `GET /api/dashboard/periodos/2026-I/estado` por Caddy responde 401;
-- el paquete de la SPA trae «Estado del periodo».
+| Comprobación | Resultado |
+|---|---|
+| El despliegue | `mdd-actualizar` desplegó `36a8388d` a las 20:51 UTC: «Sano en 57 s» en GitHub Deployments (`demostracion`). Los ocho contenedores, en `*-36a8388d2e6c` y sanos |
+| La ruta pública | Por Caddy (`mdd.localhost`) y sin token, `GET /api/dashboard/periodos/2026-I/estado` responde 401 `SEGURIDAD_NO_AUTENTICADO`: llega al gateway, como las demás rutas del Dashboard |
+| Las rutas internas | Por Caddy y sin token, `/interno/validacionocs/periodos/2026-I/flujo` responde 401: el gateway no la deja pasar |
+| La SPA | El paquete desplegado trae «Estado del periodo», la ruta `estado-del-periodo`, la consulta a `/api/dashboard/periodos/`, «Consultado a las», «Estado actualizado» y «No se pudo cargar esta sección. Intenta actualizar.» |
+| 2026-I en la demo | Está en EN_CONSOLIDACION y no tiene documento firmable. Con una sesión, la vista mostraría esa etapa, los parciales enviados y «todavía no hay documento para firmar». Esto se **deduce** de la base y de las pruebas; verlo exige una sesión |
+| La bitácora | No hay entradas del servicio `dashboard` |
+| SC-001 y el quickstart | **Pendientes.** Exigen una sesión de la demo, cuyas claves están solo en el equipo. Con `vicerrectorado.demo`, abrir «Estado del periodo» y medir que la etapa, las firmas que faltan y las inconsistencias abiertas se leen en menos de 30 s. Con `coordinacion.demo`, ver que no tiene la entrada |
