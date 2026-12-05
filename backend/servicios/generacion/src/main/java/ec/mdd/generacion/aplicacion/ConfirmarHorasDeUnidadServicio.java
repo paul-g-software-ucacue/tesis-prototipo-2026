@@ -35,6 +35,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Confirma y quita las horas de los participantes de los proyectos de una unidad, en la
@@ -80,13 +81,22 @@ public final class ConfirmarHorasDeUnidadServicio implements ConfirmarHorasDeUni
 
     @Override
     public ActividadGuardada confirmar(SolicitudDeConfirmacion solicitud) {
+        return confirmar(solicitud, Optional.empty());
+    }
+
+    /**
+     * Confirma con un modo de edición: el de la unidad en su etapa, o el del ajuste del Vicerrector
+     * (D-127), que pasa por las mismas reglas sin exigir BORRADOR_UNIDADES.
+     */
+    ActividadGuardada confirmar(SolicitudDeConfirmacion solicitud, Optional<ModoDeEdicion> ajuste) {
         String periodo = solicitud.periodo();
         String unidad = solicitud.unidad();
         exigirSuUnidad(unidad, solicitud.unidadPropia());
         exigirPeriodoAbierto(periodo);
+        ModoDeEdicion modo = ajuste.orElseGet(() -> deLaUnidad(periodo));
         VersionDistributivo version =
                 distributivos.vigenteDe(periodo).orElseThrow(SinDistributivo::new);
-        version.exigirVersionEditable();
+        modo.exigirAntes(version);
         ActividadDelCatalogo delCatalogo =
                 actividades.catalogo(periodo).orElseThrow(PeriodoSinAbrir::new).stream()
                         .filter(una -> una.codigo().equals(solicitud.actividad()))
@@ -121,21 +131,15 @@ public final class ConfirmarHorasDeUnidadServicio implements ConfirmarHorasDeUni
                         delDocente,
                         datos.ofertaDelPeriodo(periodo).orElse(List.of()),
                         actividades.reglas(periodo).orElseThrow(PeriodoSinAbrir::new));
-        Instant creadoEn = distributivos.creadoEn(periodo).orElseThrow(SinDistributivo::new);
         return transaccion.ejecutar(
                 () -> {
                     VersionDistributivo actual =
                             distributivos
                                     .bloquearVigente(periodo)
                                     .orElseThrow(SinDistributivo::new);
-                    actual.exigirVersionEditable();
-                    exigirLaEtapa(periodo, creadoEn);
+                    modo.exigir(actual);
                     actual.exigirTopeDelProyecto(proyecto, confirmacion);
                     reglas.exigir(actual, actual.conActividad(confirmacion));
-                    if (actual.planificacionDe(unidad).isEmpty()) {
-                        distributivos.agregarPlanificacion(
-                                actual.id(), new PlanificacionDeUnidad(unidad));
-                    }
                     Optional<ActividadNoLectiva> anterior =
                             actual.actividadDeUnidad(
                                     unidad,
@@ -146,20 +150,31 @@ public final class ConfirmarHorasDeUnidadServicio implements ConfirmarHorasDeUni
                     if (anterior.filter(confirmacion::mismasHorasQue).isPresent()) {
                         return new ActividadGuardada(anterior.get());
                     }
-                    distributivos.guardarActividad(actual.id(), confirmacion);
-                    registro.registrar(cambioGuardado(periodo, confirmacion, anterior));
+                    UUID destino = modo.destino(actual);
+                    if (actual.planificacionDe(unidad).isEmpty()) {
+                        distributivos.agregarPlanificacion(
+                                destino, new PlanificacionDeUnidad(unidad));
+                    }
+                    distributivos.guardarActividad(destino, confirmacion);
+                    modo.registrar(cambioGuardado(periodo, confirmacion, anterior));
                     return new ActividadGuardada(confirmacion);
                 });
     }
 
     @Override
     public void quitar(ConfirmacionQuitada quitada) {
+        quitar(quitada, Optional.empty());
+    }
+
+    /** Quita con un modo de edición: el de la unidad, o el del ajuste del Vicerrector (D-127). */
+    void quitar(ConfirmacionQuitada quitada, Optional<ModoDeEdicion> ajuste) {
         String periodo = quitada.periodo();
         exigirSuUnidad(quitada.unidad(), quitada.unidadPropia());
         exigirPeriodoAbierto(periodo);
+        ModoDeEdicion modo = ajuste.orElseGet(() -> deLaUnidad(periodo));
         VersionDistributivo version =
                 distributivos.vigenteDe(periodo).orElseThrow(ActividadNoEncontrada::new);
-        version.exigirVersionEditable();
+        modo.exigirAntes(version);
         ActividadNoLectiva anterior =
                 version.actividadDeUnidad(
                                 quitada.unidad(),
@@ -167,24 +182,23 @@ public final class ConfirmarHorasDeUnidadServicio implements ConfirmarHorasDeUni
                                 quitada.actividad(),
                                 quitada.proyecto())
                         .orElseThrow(ActividadNoEncontrada::new);
-        Instant creadoEn = distributivos.creadoEn(periodo).orElseThrow(SinDistributivo::new);
         Instant ahora = reloj.instant();
         transaccion.ejecutar(
                 () -> {
-                    distributivos
-                            .bloquearVigente(periodo)
-                            .orElseThrow(ActividadNoEncontrada::new)
-                            .exigirVersionEditable();
-                    exigirLaEtapa(periodo, creadoEn);
+                    VersionDistributivo bloqueada =
+                            distributivos
+                                    .bloquearVigente(periodo)
+                                    .orElseThrow(ActividadNoEncontrada::new);
+                    modo.exigir(bloqueada);
                     if (!distributivos.quitarActividadDeUnidad(
-                            version.id(),
+                            modo.destino(bloqueada),
                             quitada.unidad(),
                             quitada.docente(),
                             quitada.actividad(),
                             quitada.proyecto())) {
                         throw new ActividadNoEncontrada();
                     }
-                    registro.registrar(cambioQuitado(quitada, anterior, ahora));
+                    modo.registrar(cambioQuitado(quitada, anterior, ahora));
                     return quitada;
                 });
     }
@@ -205,6 +219,19 @@ public final class ConfirmarHorasDeUnidadServicio implements ConfirmarHorasDeUni
             throw new ProyectoNoValido();
         }
         return proyecto;
+    }
+
+    /** La edición de la unidad: la versión editable y, con ella bloqueada, BORRADOR_UNIDADES. */
+    private ModoDeEdicion deLaUnidad(String periodo) {
+        return new ModoDeLaCarrera(
+                VersionDistributivo::exigirVersionEditable,
+                version -> {
+                    version.exigirVersionEditable();
+                    exigirLaEtapa(
+                            periodo,
+                            distributivos.creadoEn(periodo).orElseThrow(SinDistributivo::new));
+                },
+                registro);
     }
 
     private void exigirLaEtapa(String periodo, Instant creadoEn) {

@@ -1,6 +1,7 @@
 package ec.mdd.generacion.puertos.salida;
 
 import ec.mdd.generacion.dominio.ActividadNoLectiva;
+import ec.mdd.generacion.dominio.Ajuste;
 import ec.mdd.generacion.dominio.EstadoDeVersion;
 import ec.mdd.generacion.dominio.EstadoDelParcial;
 import ec.mdd.generacion.dominio.ParcialCarrera;
@@ -10,6 +11,7 @@ import ec.mdd.generacion.dominio.VersionDistributivo;
 import ec.mdd.generacion.puertos.entrada.DistributivoRepetido;
 import ec.mdd.generacion.puertos.entrada.MotivoDeVersion;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
@@ -107,8 +109,10 @@ public interface RepositorioDistributivos {
 
     /**
      * Crea la siguiente versión con todo el contenido de la vigente, por orden de Aprobación
-     * (F12-H04, D-106). Con el rechazo en firma, la vigente pasa a ANULADA; con la reforma
-     * (F18-H02, D-113), sigue CONGELADA. Se llama dentro de la transacción que la bloqueó.
+     * (F12-H04, D-106), o por el primer ajuste del Vicerrector en una revisión (D-127). Con el
+     * rechazo en firma, la vigente pasa a ANULADA; con la reforma (F18-H02, D-113), sigue
+     * CONGELADA; con el ajuste, sigue EDITABLE. Los ajustes no se copian. Se llama dentro de la
+     * transacción que la bloqueó.
      *
      * @param anulada la versión que se anula, la vigente
      * @param motivo por qué se crea la nueva
@@ -147,4 +151,30 @@ public interface RepositorioDistributivos {
      * @return vacío si el periodo no tiene esa versión
      */
     Optional<VersionDistributivo> version(String periodo, int numero);
+
+    /**
+     * Cuándo se creó una versión del periodo (F11-H01): si es de la revisión en curso.
+     *
+     * @param periodo el código del periodo
+     * @param numero el número de la versión
+     * @return vacío en la versión 1, que no lo guarda, o si no existe
+     */
+    Optional<Instant> creadaEn(String periodo, int numero);
+
+    /**
+     * Guarda un ajuste del Vicerrector en la versión en la que quedó (F11-H01, D-127). Un ajuste no
+     * cambia después.
+     *
+     * @param version la versión
+     * @param ajuste el ajuste
+     */
+    void guardarAjuste(UUID version, Ajuste ajuste);
+
+    /**
+     * Los ajustes de una versión, del más reciente al más viejo (F11-H01, D-127).
+     *
+     * @param version la versión
+     * @return vacío si no tiene
+     */
+    List<Ajuste> ajustesDe(UUID version);
 }

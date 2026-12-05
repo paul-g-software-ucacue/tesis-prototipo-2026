@@ -40,6 +40,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Propone y quita docentes. El puntaje se recalcula aquí: la justificación no depende de lo que
@@ -79,6 +80,14 @@ public final class ProponerDocenteServicio implements ProponerDocente {
 
     @Override
     public ResultadoDePropuesta proponer(SolicitudDePropuesta solicitud) {
+        return proponer(solicitud, Optional.empty());
+    }
+
+    /**
+     * Propone con un modo de edición: el de la carrera, o el del ajuste del Vicerrector (D-127),
+     * que pasa por las mismas reglas.
+     */
+    ResultadoDePropuesta proponer(SolicitudDePropuesta solicitud, Optional<ModoDeEdicion> ajuste) {
         String periodo = solicitud.periodo();
         AsignaturaParalelo uno =
                 paraleloDeSuCarrera(
@@ -89,9 +98,10 @@ public final class ProponerDocenteServicio implements ProponerDocente {
         if (uno.periodoCerrado()) {
             throw new PeriodoCerrado();
         }
+        ModoDeEdicion modo = ajuste.orElseGet(() -> deLaCarrera(uno.carrera()));
         VersionDistributivo version =
                 distributivos.vigenteDe(periodo).orElseThrow(SinDistributivo::new);
-        version.exigirEditable(uno.carrera());
+        modo.exigirAntes(version);
         PesosDelPeriodo pesos = afinidad.pesos(periodo).orElseThrow(PeriodoSinAbrir::new);
         DocenteActivo docente =
                 datos.docentesActivos().stream()
@@ -115,7 +125,7 @@ public final class ProponerDocenteServicio implements ProponerDocente {
                             distributivos
                                     .bloquearVigente(periodo)
                                     .orElseThrow(SinDistributivo::new);
-                    actual.exigirEditable(uno.carrera());
+                    modo.exigir(actual);
                     // Primero las reglas duras: ahí un texto no sirve. Para contar las horas da
                     // igual la justificación, que se decide después.
                     CargaHoraria carga =
@@ -147,10 +157,6 @@ public final class ProponerDocenteServicio implements ProponerDocente {
                                             solicitud.texto()),
                                     solicitud,
                                     ahora);
-                    if (actual.parcialDe(uno.carrera()).isEmpty()) {
-                        distributivos.agregarParcial(
-                                actual.id(), ParcialCarrera.nuevo(uno.carrera()));
-                    }
                     Optional<Propuesta> anterior =
                             actual.propuestaDe(propuesta.asignatura(), propuesta.paralelo());
                     // La misma propuesta no cambia nada: no se guarda ni se registra (D-94).
@@ -158,8 +164,12 @@ public final class ProponerDocenteServicio implements ProponerDocente {
                         return ResultadoDePropuesta.guardada(
                                 new PropuestaVista(anterior.get(), false, reglas.sinExceso(carga)));
                     }
-                    distributivos.guardarPropuesta(actual.id(), propuesta);
-                    registro.registrar(
+                    UUID destino = modo.destino(actual);
+                    if (actual.parcialDe(uno.carrera()).isEmpty()) {
+                        distributivos.agregarParcial(destino, ParcialCarrera.nuevo(uno.carrera()));
+                    }
+                    distributivos.guardarPropuesta(destino, propuesta);
+                    modo.registrar(
                             cambioGuardado(periodo, propuesta, anterior, solicitud.quien(), ahora));
                     return ResultadoDePropuesta.guardada(
                             new PropuestaVista(propuesta, false, reglas.sinExceso(carga)));
@@ -198,13 +208,25 @@ public final class ProponerDocenteServicio implements ProponerDocente {
             String paralelo,
             Optional<String> carrera,
             String quien) {
+        quitar(periodo, asignatura, paralelo, carrera, quien, Optional.empty());
+    }
+
+    /** Quita con un modo de edición: el de la carrera, o el del ajuste del Vicerrector (D-127). */
+    void quitar(
+            String periodo,
+            String asignatura,
+            String paralelo,
+            Optional<String> carrera,
+            String quien,
+            Optional<ModoDeEdicion> ajuste) {
         AsignaturaParalelo uno = paraleloDeSuCarrera(periodo, asignatura, paralelo, carrera);
         if (uno.periodoCerrado()) {
             throw new PeriodoCerrado();
         }
+        ModoDeEdicion modo = ajuste.orElseGet(() -> deLaCarrera(uno.carrera()));
         VersionDistributivo version =
                 distributivos.vigenteDe(periodo).orElseThrow(PropuestaNoEncontrada::new);
-        version.exigirEditable(uno.carrera());
+        modo.exigirAntes(version);
         Propuesta anterior =
                 version.propuestaDe(asignatura, paralelo).orElseThrow(PropuestaNoEncontrada::new);
         Instant ahora = reloj.instant();
@@ -212,26 +234,34 @@ public final class ProponerDocenteServicio implements ProponerDocente {
                 () -> {
                     // F13-H01, research §7: con la versión bloqueada, como proponer; si se congeló
                     // o se envió mientras tanto, no se quita.
-                    distributivos
-                            .bloquearVigente(periodo)
-                            .orElseThrow(PropuestaNoEncontrada::new)
-                            .exigirEditable(uno.carrera());
-                    if (!distributivos.quitarPropuesta(version.id(), asignatura, paralelo)) {
+                    VersionDistributivo bloqueada =
+                            distributivos
+                                    .bloquearVigente(periodo)
+                                    .orElseThrow(PropuestaNoEncontrada::new);
+                    modo.exigir(bloqueada);
+                    if (!distributivos.quitarPropuesta(
+                            modo.destino(bloqueada), asignatura, paralelo)) {
                         throw new PropuestaNoEncontrada();
                     }
-                    registro.registrar(
+                    modo.registrar(
                             new CambioDeDistributivo(
                                     ahora,
                                     quien,
                                     CambioDeDistributivo.Accion.PROPUESTA_QUITADA,
                                     Map.of(
                                             "periodo", periodo,
+                                            "carrera", uno.carrera(),
                                             "asignatura", asignatura,
                                             "paralelo", paralelo),
                                     valores(anterior),
                                     Map.of()));
                     return asignatura;
                 });
+    }
+
+    // La edición de la carrera: su parcial editable, salvo la versión congelada (F13-H01).
+    private ModoDeEdicion deLaCarrera(String carrera) {
+        return ModoDeLaCarrera.exigiendo(version -> version.exigirEditable(carrera), registro);
     }
 
     private AsignaturaParalelo paraleloDeSuCarrera(
@@ -253,6 +283,7 @@ public final class ProponerDocenteServicio implements ProponerDocente {
             Instant ahora) {
         Map<String, Object> detalle = new HashMap<>();
         detalle.put("periodo", periodo);
+        detalle.put("carrera", propuesta.carrera());
         detalle.put("asignatura", propuesta.asignatura());
         detalle.put("paralelo", propuesta.paralelo());
         detalle.put("docente", propuesta.docente());

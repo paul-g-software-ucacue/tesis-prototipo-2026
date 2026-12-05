@@ -858,6 +858,24 @@ public final class ProcesoAprobacion {
     }
 
     /**
+     * Comprueba que {@code quien} puede aprobar el contenido tal como está: además de lo de {@link
+     * #validarAprobacion(Solicitante)}, 0 duras y 0 blandas sin justificar en la versión vigente
+     * (MD-07). Con los ajustes del Vicerrector el contenido cambia durante la revisión, así que lo
+     * que se exigió al enviarla se exige otra vez (F11-H01, D-127).
+     *
+     * @param quien quien aprueba
+     * @param condiciones las del consolidado vigente, de Generación
+     * @throws InconsistenciasAbiertas si quedan duras o blandas sin justificar
+     */
+    public void validarAprobacion(Solicitante quien, CondicionesDeRevision condiciones) {
+        validarAprobacion(quien);
+        if (condiciones.duras() + condiciones.blandas() > 0) {
+            throw new InconsistenciasAbiertas(
+                    Math.toIntExact(condiciones.duras()), Math.toIntExact(condiciones.blandas()));
+        }
+    }
+
+    /**
      * Aprueba el contenido: pasa de EN_REVISION_VRA a la siguiente etapa activa,
      * CONGELADO_EN_FIRMA, que es del esqueleto fijo. La versión ya la congeló Generación por orden
      * de Aprobación (MD-04); la transición lleva su número y su hash, el mismo del envío a revisión
@@ -1062,6 +1080,37 @@ public final class ProcesoAprobacion {
         }
     }
 
+    /**
+     * Si {@code quien} puede ajustar el consolidado ahora (F11-H01, D-127): el distributivo en
+     * EN_REVISION_VRA y el rol de esa etapa en la copia de la configuración.
+     *
+     * @param quien quien ajusta
+     * @return verdadero si puede
+     */
+    public boolean admiteAjusteDe(Solicitante quien) {
+        return estado == TipoDeEtapa.EN_REVISION_VRA
+                && tieneRol(quien, TipoDeEtapa.EN_REVISION_VRA);
+    }
+
+    /**
+     * Cuándo empezó la revisión del Vicerrectorado en curso (F11-H01, D-127): la última transición
+     * que llegó a EN_REVISION_VRA, sea el envío a revisión, el avance desde otra etapa o la vuelta
+     * de un rechazo en firma (D-105). La transición {@code VERSION_NUEVA} no cuenta: es de la misma
+     * revisión.
+     *
+     * @return vacío si el distributivo nunca llegó
+     */
+    public Optional<Instant> inicioDeLaRevision() {
+        for (int i = transiciones.size() - 1; i >= 0; i--) {
+            Transicion una = transiciones.get(i);
+            if (una.hacia() == TipoDeEtapa.EN_REVISION_VRA
+                    && una.tipo() != TipoDeTransicion.VERSION_NUEVA) {
+                return Optional.of(una.momento());
+            }
+        }
+        return Optional.empty();
+    }
+
     /** Lo que {@code quien} puede hacer ahora (FR-014). */
     public List<AccionDelProceso> acciones(Solicitante quien) {
         if (estado == TipoDeEtapa.BORRADOR_CARRERA
@@ -1098,11 +1147,10 @@ public final class ProcesoAprobacion {
         if (estado == TipoDeEtapa.PUBLICADO && tieneRol(quien, TipoDeEtapa.EN_REVISION_VRA)) {
             return List.of(AccionDelProceso.INICIAR_REFORMA);
         }
-        // Con un rechazo en firma pendiente no se aprueba hasta la versión nueva (F14-H04).
-        if (estado == TipoDeEtapa.EN_REVISION_VRA
-                && tieneRol(quien, TipoDeEtapa.EN_REVISION_VRA)
-                && rechazoPendiente().isEmpty()) {
-            return List.of(AccionDelProceso.APROBAR_CONTENIDO);
+        // Con un rechazo en firma pendiente no se aprueba hasta la versión nueva (F14-H04), ni se
+        // ajusta: la vigente sigue congelada. Con ella, aprobar o ajustar (F11-H01, D-127).
+        if (admiteAjusteDe(quien) && rechazoPendiente().isEmpty()) {
+            return List.of(AccionDelProceso.APROBAR_CONTENIDO, AccionDelProceso.AJUSTAR);
         }
         return List.of();
     }

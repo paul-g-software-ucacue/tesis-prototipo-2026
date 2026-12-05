@@ -201,6 +201,17 @@ public record VersionDistributivo(
         }
     }
 
+    /**
+     * Comprueba que la versión admite un ajuste del Vicerrector (F11-H01, D-127). En la revisión
+     * todos los parciales están enviados: no se miran, solo el estado de la versión.
+     *
+     * @throws VersionCongelada si la versión ya se aprobó y está congelada para la firma
+     * @throws ParcialNoEditable si la versión está anulada
+     */
+    public void exigirAjustable() {
+        exigirVersionEditable();
+    }
+
     /** El avance de una carrera frente a la oferta: una retirada no cuenta. */
     public AvanceDelParcial avance(String carrera, List<AsignaturaParalelo> oferta) {
         List<AsignaturaParalelo> ofertadas =

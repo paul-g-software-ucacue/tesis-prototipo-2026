@@ -8,6 +8,7 @@ import ec.mdd.generacion.adaptadores.salida.RepositorioContenidoCongeladoJdbc;
 import ec.mdd.generacion.adaptadores.salida.RepositorioDistributivosJdbc;
 import ec.mdd.generacion.adaptadores.salida.RepositorioJustificacionesJdbc;
 import ec.mdd.generacion.adaptadores.salida.TransaccionSpring;
+import ec.mdd.generacion.aplicacion.AjustarDistributivoServicio;
 import ec.mdd.generacion.aplicacion.AsignarActividadServicio;
 import ec.mdd.generacion.aplicacion.ConfirmarHorasDeUnidadServicio;
 import ec.mdd.generacion.aplicacion.ConsolidarServicio;
@@ -30,8 +31,7 @@ import ec.mdd.generacion.aplicacion.InformeSustentadoServicio;
 import ec.mdd.generacion.aplicacion.JustificarInconsistenciaServicio;
 import ec.mdd.generacion.aplicacion.ParcialesDelDistributivoServicio;
 import ec.mdd.generacion.aplicacion.ProponerDocenteServicio;
-import ec.mdd.generacion.puertos.entrada.AsignarActividad;
-import ec.mdd.generacion.puertos.entrada.ConfirmarHorasDeUnidad;
+import ec.mdd.generacion.puertos.entrada.AjustarDistributivo;
 import ec.mdd.generacion.puertos.entrada.Consolidar;
 import ec.mdd.generacion.puertos.entrada.ConsultarActividades;
 import ec.mdd.generacion.puertos.entrada.ConsultarActividadesPosibles;
@@ -47,9 +47,7 @@ import ec.mdd.generacion.puertos.entrada.ContenidoCongelado;
 import ec.mdd.generacion.puertos.entrada.ContenidoDeParcial;
 import ec.mdd.generacion.puertos.entrada.EnRevision;
 import ec.mdd.generacion.puertos.entrada.GestionarInforme;
-import ec.mdd.generacion.puertos.entrada.JustificarInconsistencia;
 import ec.mdd.generacion.puertos.entrada.ParcialesDelDistributivo;
-import ec.mdd.generacion.puertos.entrada.ProponerDocente;
 import ec.mdd.generacion.puertos.requeridos.EtapaDelConsolidado;
 import ec.mdd.generacion.puertos.salida.AlmacenDeArchivos;
 import ec.mdd.generacion.puertos.salida.DatosParaActividades;
@@ -199,7 +197,7 @@ public class ConfiguracionGeneracion {
 
     /** Proponer y quitar docentes (RF-24). */
     @Bean
-    public ProponerDocente proponerDocente(
+    public ProponerDocenteServicio proponerDocente(
             DatosParaSugerencia datos,
             DatosParaAfinidad afinidad,
             DatosParaActividades actividades,
@@ -218,7 +216,7 @@ public class ConfiguracionGeneracion {
 
     /** Asignar y quitar actividades no lectivas (RF-26). */
     @Bean
-    public AsignarActividad asignarActividad(
+    public AsignarActividadServicio asignarActividad(
             DatosParaSugerencia datos,
             DatosParaActividades actividades,
             RepositorioDistributivos distributivos,
@@ -230,7 +228,7 @@ public class ConfiguracionGeneracion {
 
     /** Confirmar y quitar las horas de los proyectos de una unidad (F08-H02, D-125). */
     @Bean
-    public ConfirmarHorasDeUnidad confirmarHorasDeUnidad(
+    public ConfirmarHorasDeUnidadServicio confirmarHorasDeUnidad(
             DatosParaSugerencia datos,
             DatosParaActividades actividades,
             RepositorioDistributivos distributivos,
@@ -279,7 +277,7 @@ public class ConfiguracionGeneracion {
 
     /** Justificar una inconsistencia global blanda (MD-07). */
     @Bean
-    public JustificarInconsistencia justificarInconsistencia(
+    public JustificarInconsistenciaServicio justificarInconsistencia(
             ConsultarPanel panel,
             RepositorioJustificaciones justificaciones,
             RegistroDeCambios registro,
@@ -287,6 +285,30 @@ public class ConfiguracionGeneracion {
             EnRevision enRevision) {
         return new JustificarInconsistenciaServicio(
                 panel, justificaciones, registro, transaccion, enRevision, Clock.systemUTC());
+    }
+
+    /**
+     * El ajuste del Vicerrector en la revisión (F11-H01, D-127): las operaciones de las carreras
+     * con el modo del ajuste.
+     */
+    @Bean
+    public AjustarDistributivo ajustarDistributivo(
+            ProponerDocenteServicio propuestas,
+            AsignarActividadServicio actividades,
+            ConfirmarHorasDeUnidadServicio unidades,
+            JustificarInconsistenciaServicio justificaciones,
+            RepositorioDistributivos distributivos,
+            RegistroDeCambios registro,
+            EtapaDelConsolidado etapas) {
+        return new AjustarDistributivoServicio(
+                propuestas,
+                actividades,
+                unidades,
+                justificaciones,
+                distributivos,
+                registro,
+                etapas,
+                Clock.systemUTC());
     }
 
     /** Los archivos del negocio, en el volumen (D-88). */

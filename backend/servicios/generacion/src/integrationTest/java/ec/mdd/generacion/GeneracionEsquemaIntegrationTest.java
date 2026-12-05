@@ -119,7 +119,7 @@ class GeneracionEsquemaIntegrationTest {
                                     .query(String.class)
                                     .single())
                     .isEqualTo("REFORMA");
-            assertThatThrownBy(() -> version(jdbc, distributivo, 3, "AJUSTE"))
+            assertThatThrownBy(() -> version(jdbc, distributivo, 3, "OTRO"))
                     .isInstanceOf(DataIntegrityViolationException.class);
         }
     }

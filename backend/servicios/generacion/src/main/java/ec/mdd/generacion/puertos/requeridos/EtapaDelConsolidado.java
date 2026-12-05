@@ -1,6 +1,7 @@
 package ec.mdd.generacion.puertos.requeridos;
 
 import java.time.Instant;
+import java.util.Set;
 
 /**
  * Si el consolidado del periodo todavía admite cambios: consolidar, justificar una blanda y
@@ -31,4 +32,19 @@ public interface EtapaDelConsolidado {
      * @return el nombre de la etapa; BORRADOR_CARRERA sin proceso o con el de otro distributivo
      */
     String etapa(String periodo, Instant distributivoCreadoEn);
+
+    /**
+     * Si quien tiene esos roles puede ajustar el consolidado ahora (F11-H01, D-127): el
+     * distributivo en EN_REVISION_VRA y el rol de esa etapa, en la copia de la configuración, entre
+     * sus roles. Dentro de una transacción, con el mismo bloqueo compartido que {@link
+     * #admiteCambios}, así que una aprobación simultánea espera al ajuste.
+     *
+     * @param periodo el código del periodo
+     * @param distributivoCreadoEn cuándo se creó el distributivo vigente
+     * @param roles los roles de quien ajusta, sin el prefijo del token
+     * @return permitida con el inicio de la revisión en curso; fuera de la revisión con la etapa
+     *     (BORRADOR_CARRERA sin proceso o con el de otro distributivo); o el rol de otra etapa
+     */
+    RevisionParaAjustar revisionParaAjustar(
+            String periodo, Instant distributivoCreadoEn, Set<String> roles);
 }

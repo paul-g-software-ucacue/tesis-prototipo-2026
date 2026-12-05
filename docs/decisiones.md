@@ -8,7 +8,7 @@ Este archivo es la **fuente única** de las decisiones que se toman durante el d
 - **ADR-NNN:** una decisión de arquitectura que afecta a más de una feature (constitución, sección 6, paso 4). Se registra **antes** de implementarla.
 - Los números no se reutilizan. Una decisión que reemplaza a otra la cita en «Modifica a» y la otra cambia su estado.
 - Cada entrada dice quién decidió, de dónde salió, qué cambia y qué documentos hay que poner al día.
-- **Siguiente número libre:** D-129 · ADR-025. D-127 queda para F11-H01 (#306), que se fusiona después.
+- **Siguiente número libre:** D-129 · ADR-025.
 
 ## Índice
 
@@ -125,6 +125,7 @@ Este archivo es la **fuente única** de las decisiones que se toman durante el d
 | D-124 | 2026-12-02 | La unidad del Gestor de investigación o de vinculación: Roles la guarda y el token la lleva; la unidad de un proyecto sale de su tipo (G07 investigación; G06 los demás); Docentes filtra los proyectos con «Proyectos: lectura» de alcance propio | Aceptada | D-16, D-62, D-64, D-73, D-76 |
 | D-125 | 2026-12-02 | La planificación de la unidad: las horas que confirma el Gestor son actividades no lectivas con dueño «unidad» en la versión; `BORRADOR_UNIDADES` activa por defecto; tope común de las horas aprobadas del participante; el hash suma las planificaciones solo si existen | Aceptada | D-89, D-99, D-113, D-119, D-124 |
 | D-126 | 2026-12-04 | El PDF del parcial: lo genera Firma, sin firma, uno por envío; Validación OCS lo pide con un evento en la transacción del envío; se genera solo si la versión y el hash actuales son los del envío; `transicion.con_pdf` marca los envíos con PDF | Aceptada | D-19, D-88, D-95, D-101 |
+| D-127 | 2026-12-05 | El ajuste del Vicerrector: en EN_REVISION_VRA, el rol de la etapa ajusta propuestas, actividades y justificaciones con un motivo; Generación lo guarda en una transacción después de preguntar a Aprobación; el primer ajuste de cada revisión crea una versión `AJUSTE` y la anterior queda como estaba; aprobar exige 0 inconsistencias abiertas (MD-07) | Aceptada | D-99, D-100, D-106 |
 | D-128 | 2026-12-05 | `cloudflared` sube a 2026.12.0 (con menos de dos semanas, como excepción), que resuelve las excepciones de D-96 y D-118; `libssl3t64` espera con una excepción de Grype hasta que Cloudflare reconstruya la imagen | Aceptada | D-54, D-80, D-81, D-96, D-118 |
 | ADR-020 | 2026-10-17 | Sesión por inactividad sin estado: token corto que la SPA renueva mientras hay actividad | Aceptada | ADR-014 (claims `nombre` e `inicio`, operación de renovación) |
 
@@ -1930,6 +1931,7 @@ Con la base de datos de Grype del 2026-11-07, la CI encontró además dos altas 
 - **Estado:** Aceptada · **Fecha:** 2026-11-08 · **Decidido por:** autor de la tesis
 - **Origen:** el defecto #215, encontrado al comprobar F12-H05; aclaraciones de `specs/044-consolidado-en-revision/spec.md` y su plan (`research.md` §1 y §2)
 - **Precisa a:** D-97 (lo que se envía a revisión es el consolidado con su informe y sus justificaciones)
+- **Precisada por:** D-127 (en EN_REVISION_VRA, el rol de la etapa sí ajusta el consolidado, con un motivo)
 - **Relacionadas:** MD-04, D-83, D-95, ADR-012 (interfaces publicadas en el proceso)
 
 **Decisión.**
@@ -1956,6 +1958,7 @@ Con la base de datos de Grype del 2026-11-07, la CI encontró además dos altas 
 
 - **Estado:** Aceptada · **Fecha:** 2026-11-10 · **Decidido por:** autor de la tesis
 - **Origen:** F13-H01 (#60); aclaraciones de `specs/045-congelar-version/spec.md` y su plan (`research.md` §1 a §6)
+- **Precisada por:** D-127 (aprobar exige 0 duras y 0 blandas sin justificar, MD-07)
 - **Relacionadas:** RF-38, RF-40, RF-59, MD-04, D-95, D-99; diseño de firmas §2
 
 **Decisión.**
@@ -3000,12 +3003,49 @@ La raíz del BCE se sacó de la cadena que trae el certificado de firma del auto
 
 **Documentos que hay que poner al día.** El glosario (`sdd/modelo_dominio.md` y su `.docx`), con «PDF del parcial» y «Documento firmable».
 
+---
+
+## D-127. El ajuste del Vicerrector: en EN_REVISION_VRA, el rol de la etapa ajusta propuestas, actividades y justificaciones con un motivo; Generación lo guarda en una transacción después de preguntar a Aprobación; el primer ajuste de cada revisión crea una versión `AJUSTE` y la anterior queda como estaba; aprobar exige 0 inconsistencias abiertas (MD-07)
+
+- **Estado:** Aceptada · **Fecha:** 2026-12-05 · **Decidido por:** autor de la tesis (aprobada al empezar la implementación de F11-H01)
+- **Origen:** F11-H01 (#264); aclaraciones del 2026-12-05 de `specs/067-ajustar-consolidado/spec.md` y su plan (`research.md` §1 a §10)
+- **Precisa a:** D-99 (en la revisión, el rol de la etapa sí cambia el consolidado) y D-100 (aprobar exige MD-07)
+- **Relacionadas:** RF-28, RF-35, MD-01, MD-04, MD-07, D-16, D-83, D-94, D-105, D-106, D-113, D-125; principios I, II, III, V, VII y IX
+
+**Decisión.**
+- **Qué:** con el distributivo en EN_REVISION_VRA, el rol de esa etapa en la configuración del flujo propone, cambia o quita el docente de un paralelo, asigna o quita actividades de carreras y de unidades (D-125), y justifica blandas del panel. Cada ajuste lleva un motivo de 10 a 500 caracteres, sin los espacios de los extremos. Exige «Distributivo: escritura» y, además, el rol de la etapa.
+- **Dónde:** Generación guarda el ajuste en una transacción, con la versión bloqueada (D-83). Antes pregunta a Aprobación por el puerto `EtapaDelConsolidado.revisionParaAjustar`, con el bloqueo compartido de D-99: responde el inicio de la revisión en curso, que está fuera de la revisión, o que el rol no es el de la etapa.
+- **Las reglas:** las mismas que en las carreras (RF-28). Una violación dura no se guarda; una blanda de la propuesta pide su justificación. Un ajuste que no cambia nada no deja rastro (D-94).
+- **La versión:** el primer ajuste de cada revisión llama a `crearVersionNueva` con el motivo `AJUSTE`. La anterior queda en su estado y deja de ser la vigente. Los demás ajustes de la revisión van a la misma versión. Es de la revisión en curso si la vigente es `AJUSTE` y se creó después de la última transición a EN_REVISION_VRA; un rechazo en firma (D-106) abre otra revisión.
+- **El registro:** cada ajuste queda en `generacion.ajuste`, de solo inserción, que no se copia a otra versión, y en la bitácora como `DISTRIBUTIVO_AJUSTADO`. El consolidado muestra la versión y sus ajustes, y no se marca «desactualizado» en una versión `AJUSTE`.
+- **Aprobar:** `aprobarContenido` exige 0 duras y 0 blandas sin justificar en la versión vigente (MD-07); si no, `VALIDACIONOCS_INCONSISTENCIAS_ABIERTAS` (409), sin congelar.
+- **Creación de la versión (MD-04):** en un ajuste no la ordena Aprobación, sino Generación, después de que Aprobación dice que se puede.
+
+**Por qué.**
+- RF-35 pide que el Vicerrector corrija sin devolver, con constancia. La versión y sus asignaciones son de Generación (MD-01), y la etapa y su rol, de Aprobación (MD-04).
+- Reutilizar los servicios de las carreras impide que un ajuste salte una regla.
+- Con ajustes, el contenido cambia entre el envío a revisión y la aprobación, así que MD-07 debe exigirse otra vez.
+
+**Alternativas.**
+- Que Aprobación ordene crear la versión (como D-106): dos transacciones y una compensación.
+- Una versión por ajuste: diez ajustes dejan diez versiones.
+- Un estado nuevo `REEMPLAZADA`, o anular la anterior: ANULADA es de la versión rechazada en firma.
+- Devolver el parcial, editarlo y reenviarlo automáticamente: deja transiciones y PDF del parcial que nadie envió.
+- Un `motivo` opcional en las operaciones de las carreras: mezcla dos permisos y dos reglas.
+
+**Consecuencias.**
+- Generación migra V13: el motivo `AJUSTE`, la tabla `ajuste` y la acción `DISTRIBUTIVO_AJUSTADO`.
+- El puerto `EtapaDelConsolidado` suma un método; sus dobles lo implementan.
+- La SPA suma un modo de ajuste en «Oferta», «Actividades» (con las unidades) y el panel, guiado por la acción `AJUSTAR` del flujo.
+
+**Documentos que hay que poner al día.** El glosario (`sdd/modelo_dominio.md` y su `.docx`): «Ajuste del Vicerrector» y la operación `crearVersionNueva()`.
+
 ## D-128. `cloudflared` sube a 2026.12.0, que resuelve las excepciones de D-96 y D-118; `libssl3t64` espera con una excepción de Grype hasta que Cloudflare reconstruya la imagen
 
 - **Estado:** Aceptada · **Fecha:** 2026-12-05 · **Decidido por:** autor de la tesis
 - **Origen:** el check «5 · imágenes» del PR #306 (F11-H01) falla por nueve CVE altos en `libssl3t64` 3.5.7-1~deb13u3 de la imagen de `cloudflared` 2026.10.7
 - **Sigue a:** D-96 y D-118, la misma situación con `zlib1g` y `libc6`
-- **Número:** D-127 lo tomó F11-H01 (#306), todavía sin fusionar.
+- **Número:** D-127 es de F11-H01 (#306), que se fusionó después.
 
 **Decisión.**
 - `cloudflared` pasa de 2026.10.7 a 2026.12.0, publicada el 2026-12-03, fijada por su digest en `deploy/equipo/compose.demo.yml`. Como en D-81, es una excepción puntual a la regla de usar versiones con al menos dos semanas (D-80); la regla sigue vigente.

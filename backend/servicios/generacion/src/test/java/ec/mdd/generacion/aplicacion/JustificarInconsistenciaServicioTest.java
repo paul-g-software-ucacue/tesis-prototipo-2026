@@ -15,6 +15,7 @@ import ec.mdd.generacion.dominio.EstadoDeVersion;
 import ec.mdd.generacion.dominio.InconsistenciaGlobal;
 import ec.mdd.generacion.dominio.JustificacionDeInconsistencia;
 import ec.mdd.generacion.dominio.JustificacionObligatoria;
+import ec.mdd.generacion.dominio.MotivoDelAjuste;
 import ec.mdd.generacion.dominio.ObjetoAfectado;
 import ec.mdd.generacion.dominio.PanelDeInconsistencias;
 import ec.mdd.generacion.dominio.Severidad;
@@ -29,8 +30,10 @@ import ec.mdd.generacion.puertos.entrada.InconsistenciaNoJustificable;
 import ec.mdd.generacion.puertos.entrada.PeriodoCerrado;
 import ec.mdd.generacion.puertos.entrada.SinDistributivo;
 import ec.mdd.generacion.puertos.entrada.SolicitudDeJustificacion;
+import ec.mdd.generacion.puertos.requeridos.EtapaDelConsolidado;
 import ec.mdd.generacion.puertos.salida.CambioDeDistributivo;
 import ec.mdd.generacion.puertos.salida.RegistroDeCambios;
+import ec.mdd.generacion.puertos.salida.RepositorioDistributivos;
 import ec.mdd.generacion.puertos.salida.RepositorioJustificaciones;
 import ec.mdd.generacion.puertos.salida.Transaccion;
 import java.time.Clock;
@@ -39,6 +42,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
@@ -364,6 +368,33 @@ class JustificarInconsistenciaServicioTest {
                                                 QUIEN)))
                 .isInstanceOf(JustificacionObligatoria.class);
 
+        assertNoGuardoNada();
+    }
+
+    @Test
+    void enAjuste_dadaUnaDura_cuandoSeJustifica_entoncesLaRechazaSinCrearVersionNiAjuste() {
+        // F11-H01, FR-016: el Vicerrector tampoco justifica una dura; no se crea la versión.
+        var distributivos = mock(RepositorioDistributivos.class);
+        var etapas = mock(EtapaDelConsolidado.class);
+        ModoDelAjuste modo =
+                new ModoDelAjuste(
+                        PERIODO,
+                        "vicerrectorado.demo",
+                        Set.of("VICERRECTOR"),
+                        new MotivoDelAjuste(TEXTO),
+                        distributivos,
+                        registro,
+                        etapas,
+                        AHORA);
+
+        assertThatThrownBy(
+                        () ->
+                                servicio.justificar(
+                                        solicitud(TipoDeInconsistencia.SOBRECARGA),
+                                        java.util.Optional.of(modo)))
+                .isInstanceOf(InconsistenciaNoJustificable.class);
+
+        verifyNoInteractions(distributivos, etapas);
         assertNoGuardoNada();
     }
 

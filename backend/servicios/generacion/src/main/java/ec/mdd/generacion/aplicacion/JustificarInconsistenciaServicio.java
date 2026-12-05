@@ -57,6 +57,15 @@ public final class JustificarInconsistenciaServicio implements JustificarInconsi
 
     @Override
     public EntradaDelPanel justificar(SolicitudDeJustificacion solicitud) {
+        return justificar(solicitud, Optional.empty());
+    }
+
+    /**
+     * Justifica como el Responsable de consolidación, antes de la revisión (D-99), o como un ajuste
+     * del Vicerrector en la revisión (D-127), que bloquea la versión y escribe donde el ajuste
+     * diga.
+     */
+    EntradaDelPanel justificar(SolicitudDeJustificacion solicitud, Optional<ModoDelAjuste> ajuste) {
         if (solicitud.tipo() == TipoDeInconsistencia.EXCEPCION_DE_AFINIDAD) {
             throw new InconsistenciaNoJustificable();
         }
@@ -96,12 +105,18 @@ public final class JustificarInconsistenciaServicio implements JustificarInconsi
                 () -> {
                     // #215, D-99: dentro de la transacción, para no quedar después de un envío.
                     // F13-H01, research §4: primero la versión congelada, la causa más fuerte.
-                    ConsolidarServicio.exigirNoCongelada(enRevision, solicitud.periodo());
-                    if (enRevision.enRevision(solicitud.periodo())) {
-                        throw new ConsolidadoEnRevision();
+                    UUID destino;
+                    if (ajuste.isPresent()) {
+                        destino = ajuste.get().destino(ajuste.get().bloquear());
+                    } else {
+                        ConsolidarServicio.exigirNoCongelada(enRevision, solicitud.periodo());
+                        if (enRevision.enRevision(solicitud.periodo())) {
+                            throw new ConsolidadoEnRevision();
+                        }
+                        destino = version;
                     }
-                    justificaciones.guardar(version, justificacion);
-                    registro.registrar(
+                    justificaciones.guardar(destino, justificacion);
+                    CambioDeDistributivo cambio =
                             new CambioDeDistributivo(
                                     ahora,
                                     solicitud.quien(),
@@ -110,8 +125,13 @@ public final class JustificarInconsistenciaServicio implements JustificarInconsi
                                     entrada.justificacion()
                                             .map(JustificarInconsistenciaServicio::valores)
                                             .orElse(Map.of()),
-                                    valores(justificacion)));
-                    return version;
+                                    valores(justificacion));
+                    if (ajuste.isPresent()) {
+                        ajuste.get().registrar(cambio);
+                    } else {
+                        registro.registrar(cambio);
+                    }
+                    return destino;
                 });
         return new EntradaDelPanel(entrada.inconsistencia(), Optional.of(justificacion));
     }

@@ -113,6 +113,12 @@ jobs:
         shell: bash
         run: deploy/probar_rechazo_en_firma.sh
 
+      # F11-H01: el Vicerrector ajusta en la revisión con un motivo; el primer ajuste crea la versión
+      # N+1 y deja la N como estaba; aprobar con una dura no congela, y corregido congela la N+1 (D-127).
+      - name: Ajuste en la revisión
+        shell: bash
+        run: deploy/probar_ajuste_revision.sh
+
       # F09-H01: cada envío de un parcial genera su PDF/A sin firma; veraPDF lo da conforme, la
       # bitácora tiene una entrada por PDF y, con los documentos sin escritura, «Generar el PDF» (D-126).
       - name: PDF del parcial

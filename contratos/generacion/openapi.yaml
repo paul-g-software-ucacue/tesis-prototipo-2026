@@ -43,6 +43,8 @@ tags:
     description: Las actividades no lectivas de cada parcial (RF-26, RN-22, RN-25).
   - name: PlanificacionDeUnidad
     description: La planificación de la unidad del Gestor de investigación o de vinculación (F08-H02, D-125).
+  - name: Ajustes
+    description: Los ajustes del Vicerrector en la revisión del Vicerrectorado (F11-H01, D-127).
   - name: CargaHoraria
     description: Los totales de un docente y su proporción (RF-27, RN-05, D-01, D-82).
   - name: Panel
@@ -1215,6 +1217,458 @@ paths:
           $ref: '../comun/errores.yaml#/components/responses/ServicioNoDisponible'
         '504':
           $ref: '../comun/errores.yaml#/components/responses/ProcesoSinRespuesta'
+  /api/generacion/periodos/{periodo}/ajustes:
+    parameters:
+      - $ref: '#/components/parameters/PeriodoDelAjuste'
+    get:
+      tags: [Ajustes]
+      operationId: consultarAjustes
+      summary: Los ajustes del Vicerrector en la versión vigente (F11-H01, D-127).
+      description: >-
+        La versión vigente, su motivo y sus ajustes, del más reciente al más viejo. Sin ajustes, o
+        si la vigente no es de ajuste, la lista está vacía.
+      x-mdd-permiso: [CONSOLIDACION:LECTURA, DISTRIBUTIVO:LECTURA]
+      responses:
+        '200':
+          description: Los ajustes de la versión vigente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AjustesDeLaVersion'
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '409':
+          description: Sin distributivo (GENERACION_SIN_DISTRIBUTIVO).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
+        '502':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoConError'
+        '503':
+          $ref: '../comun/errores.yaml#/components/responses/ServicioNoDisponible'
+        '504':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoSinRespuesta'
+  /api/generacion/periodos/{periodo}/ajustes/oferta/{asignatura}/{paralelo}/propuesta:
+    parameters:
+      - $ref: '#/components/parameters/PeriodoDelAjuste'
+      - $ref: '#/components/parameters/AsignaturaDelAjuste'
+      - $ref: '#/components/parameters/ParaleloDelAjuste'
+    put:
+      tags: [Ajustes]
+      operationId: ajustarPropuesta
+      summary: En la revisión del Vicerrectorado, propone o cambia el docente de un paralelo con un motivo.
+      description: >-
+        Solo el rol de EN_REVISION_VRA, en esa etapa (D-127). Las mismas reglas que proponerDocente:
+        una regla dura no se guarda, y RN-19 blanda sin texto responde 200 con guardada en falso y
+        la advertencia. El primer ajuste de la revisión crea una versión nueva con el motivo AJUSTE.
+        Con el mismo docente y el mismo texto no cambia nada y no trae ajuste (D-94).
+      x-mdd-permiso: DISTRIBUTIVO:ESCRITURA
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AjusteDePropuesta'
+      responses:
+        '200':
+          description: La propuesta, con el ajuste que quedó.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultadoDelAjusteDePropuesta'
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '404':
+          description: La asignatura-paralelo no está en la oferta (GENERACION_PARALELO_NO_ENCONTRADO).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '409':
+          description: >-
+            Periodo cerrado (GENERACION_PERIODO_CERRADO), sin distributivo
+            (GENERACION_SIN_DISTRIBUTIVO), la versión ya está congelada para la firma
+            (GENERACION_VERSION_CONGELADA), fuera de la revisión (GENERACION_FUERA_DE_LA_REVISION),
+            con la etapa en detalles, retirada (GENERACION_PARALELO_RETIRADO), docente no activo
+            (GENERACION_DOCENTE_NO_ACTIVO), horas excedidas (GENERACION_HORAS_EXCEDIDAS), tope de
+            clase (GENERACION_TOPE_DE_CLASE) o RN-19 dura (GENERACION_AFINIDAD_INSUFICIENTE).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
+        '502':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoConError'
+        '503':
+          $ref: '../comun/errores.yaml#/components/responses/ServicioNoDisponible'
+        '504':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoSinRespuesta'
+  /api/generacion/periodos/{periodo}/ajustes/oferta/{asignatura}/{paralelo}/propuesta/retiro:
+    parameters:
+      - $ref: '#/components/parameters/PeriodoDelAjuste'
+      - $ref: '#/components/parameters/AsignaturaDelAjuste'
+      - $ref: '#/components/parameters/ParaleloDelAjuste'
+    post:
+      tags: [Ajustes]
+      operationId: quitarPropuestaEnAjuste
+      summary: En la revisión del Vicerrectorado, quita la propuesta de un paralelo con un motivo.
+      description: >-
+        Es un POST con cuerpo porque el motivo es obligatorio y OpenAPI 3.0.3 no define un cuerpo
+        en DELETE (D-127). El paralelo queda sin docente: una inconsistencia que bloquea la
+        aprobación hasta que se corrija.
+      x-mdd-permiso: DISTRIBUTIVO:ESCRITURA
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetiroEnAjuste'
+      responses:
+        '200':
+          description: El ajuste que quedó.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AjusteRegistrado'
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '404':
+          description: >-
+            La asignatura-paralelo no está en la oferta (GENERACION_PARALELO_NO_ENCONTRADO) o no
+            tiene propuesta (GENERACION_PROPUESTA_NO_ENCONTRADA).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '409':
+          description: >-
+            Periodo cerrado (GENERACION_PERIODO_CERRADO), la versión ya está congelada para la firma
+            (GENERACION_VERSION_CONGELADA) o fuera de la revisión
+            (GENERACION_FUERA_DE_LA_REVISION), con la etapa en detalles.
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
+        '502':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoConError'
+        '503':
+          $ref: '../comun/errores.yaml#/components/responses/ServicioNoDisponible'
+        '504':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoSinRespuesta'
+  /api/generacion/periodos/{periodo}/ajustes/parciales/{carrera}/docentes/{docente}/actividades/{actividad}:
+    parameters:
+      - $ref: '#/components/parameters/PeriodoDelAjuste'
+      - name: carrera
+        in: path
+        required: true
+        description: Código de la carrera dueña del parcial.
+        schema:
+          type: string
+          pattern: '^[0-9A-Z_-]{1,20}$'
+        example: 550613A01-P-0301
+      - $ref: '#/components/parameters/DocenteDelAjuste'
+      - $ref: '#/components/parameters/ActividadDelAjuste'
+    put:
+      tags: [Ajustes]
+      operationId: ajustarActividadDeCarrera
+      summary: En la revisión del Vicerrectorado, asigna o cambia una actividad del parcial con un motivo.
+      description: >-
+        Las mismas reglas que asignarActividad, sin exigir el parcial editable: se exige la
+        revisión (D-127). Con las mismas horas no cambia nada y no trae ajuste (D-94).
+      x-mdd-permiso: DISTRIBUTIVO:ESCRITURA
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AjusteDeActividad'
+      responses:
+        '200':
+          description: La actividad, con el ajuste que quedó.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActividadAjustada'
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '404':
+          description: La actividad no está en el catálogo (GENERACION_ACTIVIDAD_FUERA_DEL_CATALOGO).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '409':
+          description: >-
+            Periodo cerrado (GENERACION_PERIODO_CERRADO), sin abrir (GENERACION_PERIODO_SIN_ABRIR),
+            sin distributivo (GENERACION_SIN_DISTRIBUTIVO), la versión ya está congelada para la
+            firma (GENERACION_VERSION_CONGELADA), fuera de la revisión
+            (GENERACION_FUERA_DE_LA_REVISION), docente no activo (GENERACION_DOCENTE_NO_ACTIVO),
+            proyecto no válido (GENERACION_PROYECTO_NO_VALIDO), cargo no vigente
+            (GENERACION_CARGO_NO_VIGENTE), horas del proyecto excedidas
+            (GENERACION_HORAS_DEL_PROYECTO_EXCEDIDAS) o reglas duras (GENERACION_HORAS_EXCEDIDAS,
+            GENERACION_TOPE_DE_CLASE).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
+        '502':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoConError'
+        '503':
+          $ref: '../comun/errores.yaml#/components/responses/ServicioNoDisponible'
+        '504':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoSinRespuesta'
+  /api/generacion/periodos/{periodo}/ajustes/parciales/{carrera}/docentes/{docente}/actividades/{actividad}/retiro:
+    parameters:
+      - $ref: '#/components/parameters/PeriodoDelAjuste'
+      - name: carrera
+        in: path
+        required: true
+        description: Código de la carrera dueña del parcial.
+        schema:
+          type: string
+          pattern: '^[0-9A-Z_-]{1,20}$'
+        example: 550613A01-P-0301
+      - $ref: '#/components/parameters/DocenteDelAjuste'
+      - $ref: '#/components/parameters/ActividadDelAjuste'
+    post:
+      tags: [Ajustes]
+      operationId: quitarActividadDeCarreraEnAjuste
+      summary: En la revisión del Vicerrectorado, quita una actividad del parcial con un motivo.
+      x-mdd-permiso: DISTRIBUTIVO:ESCRITURA
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetiroDeActividadEnAjuste'
+      responses:
+        '200':
+          description: El ajuste que quedó.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AjusteRegistrado'
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '404':
+          description: No tiene esa actividad (GENERACION_ACTIVIDAD_NO_ENCONTRADA).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '409':
+          description: >-
+            Periodo cerrado (GENERACION_PERIODO_CERRADO), la versión ya está congelada para la firma
+            (GENERACION_VERSION_CONGELADA) o fuera de la revisión
+            (GENERACION_FUERA_DE_LA_REVISION), con la etapa en detalles.
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
+        '502':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoConError'
+        '503':
+          $ref: '../comun/errores.yaml#/components/responses/ServicioNoDisponible'
+        '504':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoSinRespuesta'
+  /api/generacion/periodos/{periodo}/ajustes/unidades/{unidad}/docentes/{docente}/actividades/{actividad}:
+    parameters:
+      - $ref: '#/components/parameters/PeriodoDelAjuste'
+      - $ref: '#/components/parameters/UnidadDelAjuste'
+      - $ref: '#/components/parameters/DocenteDelAjuste'
+      - $ref: '#/components/parameters/ActividadDelAjuste'
+    put:
+      tags: [Ajustes]
+      operationId: ajustarActividadDeUnidad
+      summary: En la revisión del Vicerrectorado, confirma o cambia las horas de un participante de la unidad con un motivo.
+      description: >-
+        Las mismas reglas que confirmarHorasDeUnidad (el proyecto de la unidad, el participante y el
+        tope común, D-125), sin exigir BORRADOR_UNIDADES: se exige la revisión (D-127).
+      x-mdd-permiso: DISTRIBUTIVO:ESCRITURA
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AjusteDeActividad'
+      responses:
+        '200':
+          description: La actividad de la unidad, con el ajuste que quedó.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActividadAjustada'
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '404':
+          description: La actividad no está en el catálogo (GENERACION_ACTIVIDAD_FUERA_DEL_CATALOGO).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '409':
+          description: >-
+            Periodo cerrado (GENERACION_PERIODO_CERRADO), sin abrir (GENERACION_PERIODO_SIN_ABRIR),
+            sin distributivo (GENERACION_SIN_DISTRIBUTIVO), la versión ya está congelada para la
+            firma (GENERACION_VERSION_CONGELADA), fuera de la revisión
+            (GENERACION_FUERA_DE_LA_REVISION), docente no activo (GENERACION_DOCENTE_NO_ACTIVO),
+            proyecto no válido o de otra unidad (GENERACION_PROYECTO_NO_VALIDO), horas del proyecto
+            excedidas (GENERACION_HORAS_DEL_PROYECTO_EXCEDIDAS) o reglas duras
+            (GENERACION_HORAS_EXCEDIDAS, GENERACION_TOPE_DE_CLASE).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
+        '502':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoConError'
+        '503':
+          $ref: '../comun/errores.yaml#/components/responses/ServicioNoDisponible'
+        '504':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoSinRespuesta'
+  /api/generacion/periodos/{periodo}/ajustes/unidades/{unidad}/docentes/{docente}/actividades/{actividad}/retiro:
+    parameters:
+      - $ref: '#/components/parameters/PeriodoDelAjuste'
+      - $ref: '#/components/parameters/UnidadDelAjuste'
+      - $ref: '#/components/parameters/DocenteDelAjuste'
+      - $ref: '#/components/parameters/ActividadDelAjuste'
+    post:
+      tags: [Ajustes]
+      operationId: quitarActividadDeUnidadEnAjuste
+      summary: En la revisión del Vicerrectorado, quita las horas de un participante de la unidad con un motivo.
+      x-mdd-permiso: DISTRIBUTIVO:ESCRITURA
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetiroDeActividadEnAjuste'
+      responses:
+        '200':
+          description: El ajuste que quedó.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AjusteRegistrado'
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '404':
+          description: No tiene esa actividad (GENERACION_ACTIVIDAD_NO_ENCONTRADA).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '409':
+          description: >-
+            Periodo cerrado (GENERACION_PERIODO_CERRADO), la versión ya está congelada para la firma
+            (GENERACION_VERSION_CONGELADA) o fuera de la revisión
+            (GENERACION_FUERA_DE_LA_REVISION), con la etapa en detalles.
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
+        '502':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoConError'
+        '503':
+          $ref: '../comun/errores.yaml#/components/responses/ServicioNoDisponible'
+        '504':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoSinRespuesta'
+  /api/generacion/periodos/{periodo}/ajustes/inconsistencias/justificacion:
+    parameters:
+      - $ref: '#/components/parameters/PeriodoDelAjuste'
+    put:
+      tags: [Ajustes]
+      operationId: justificarEnAjuste
+      summary: En la revisión del Vicerrectorado, justifica una inconsistencia blanda abierta del panel.
+      description: >-
+        Es un ajuste más (D-127): el texto de la justificación es también el motivo, de 10 a 500
+        caracteres. El mismo texto no cambia nada y no trae ajuste (D-94).
+      x-mdd-permiso: DISTRIBUTIVO:ESCRITURA
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JustificacionNueva'
+      responses:
+        '200':
+          description: La inconsistencia justificada, con el ajuste que quedó.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InconsistenciaAjustada'
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '404':
+          description: El periodo no existe (GENERACION_PERIODO_NO_ENCONTRADO).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '409':
+          description: >-
+            Ya no existe (GENERACION_INCONSISTENCIA_NO_ENCONTRADA), es dura
+            (GENERACION_INCONSISTENCIA_DURA), periodo cerrado (GENERACION_PERIODO_CERRADO), sin
+            distributivo (GENERACION_SIN_DISTRIBUTIVO), la versión ya está congelada para la firma
+            (GENERACION_VERSION_CONGELADA) o fuera de la revisión
+            (GENERACION_FUERA_DE_LA_REVISION), con la etapa en detalles.
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
+        '502':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoConError'
+        '503':
+          $ref: '../comun/errores.yaml#/components/responses/ServicioNoDisponible'
+        '504':
+          $ref: '../comun/errores.yaml#/components/responses/ProcesoSinRespuesta'
   /interno/generacion/periodos/{periodo}/versiones/{numero}/cargas:
     parameters:
       - name: periodo
@@ -1369,6 +1823,60 @@ paths:
         '500':
           $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
 components:
+  parameters:
+    PeriodoDelAjuste:
+      name: periodo
+      in: path
+      required: true
+      description: Código del periodo académico, el que usa Académico.
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9._-]{1,20}$'
+      example: 2026-I
+    AsignaturaDelAjuste:
+      name: asignatura
+      in: path
+      required: true
+      description: Código de la asignatura ofertada, el que usa Académico.
+      schema:
+        type: string
+        pattern: '^[0-9A-Z-]{1,30}$'
+    ParaleloDelAjuste:
+      name: paralelo
+      in: path
+      required: true
+      description: El paralelo de la asignatura en el periodo, el que usa Académico.
+      schema:
+        type: string
+        pattern: '^[0-9A-Z_-]{1,20}$'
+      example: A_NOCTURNA
+    UnidadDelAjuste:
+      name: unidad
+      in: path
+      required: true
+      description: Código de la unidad dueña de la planificación (D-124, D-125).
+      schema:
+        type: string
+        pattern: '^[A-Z0-9_-]{1,20}$'
+      example: G-INV
+    DocenteDelAjuste:
+      name: docente
+      in: path
+      required: true
+      description: Número de identificación del docente, el que usa Docentes.
+      schema:
+        type: string
+        pattern: '^[0-9A-Z]{1,13}$'
+      example: '0109990010'
+    ActividadDelAjuste:
+      name: actividad
+      in: path
+      required: true
+      description: Código de la actividad del catálogo, artículo y literal.
+      schema:
+        type: string
+        pattern: '^14[0-3]-[a-p]$'
+      example: 140-b
   schemas:
     CargasCongeladas:
       description: El hash de una versión congelada y sus docentes (F20-H01, D-115).
@@ -1631,6 +2139,169 @@ components:
     EstadoDelParcial:
       type: string
       enum: [EN_ELABORACION, ENVIADO, DEVUELTO]
+    Motivo:
+      description: >-
+        Por qué se hace el ajuste: de 10 a 500 caracteres, sin contar los espacios de los extremos
+        (D-127). Queda en el consolidado y en la bitácora.
+      type: string
+      minLength: 10
+      maxLength: 500
+    MotivoDeVersion:
+      description: Por qué se creó la versión; la versión 1 no tiene.
+      type: string
+      enum: [RECHAZO_EN_FIRMA, REFORMA, AJUSTE]
+    AjusteDePropuesta:
+      type: object
+      required: [docente, motivo]
+      properties:
+        docente:
+          description: El número de identificación del docente.
+          type: string
+          pattern: '^[0-9A-Z]{1,13}$'
+        texto:
+          description: La justificación de RN-19, no el motivo; solo se conserva en una excepción.
+          type: string
+          maxLength: 500
+        motivo:
+          $ref: '#/components/schemas/Motivo'
+    RetiroEnAjuste:
+      type: object
+      required: [motivo]
+      properties:
+        motivo:
+          $ref: '#/components/schemas/Motivo'
+    AjusteDeActividad:
+      type: object
+      required: [horas, motivo]
+      properties:
+        horas:
+          description: Horas semanales, con hasta dos decimales (D-77).
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 40
+        proyecto:
+          description: Obligatorio en las actividades que exigen un proyecto (RN-25).
+          type: string
+          pattern: '^[0-9A-Z-]{1,30}$'
+        motivo:
+          $ref: '#/components/schemas/Motivo'
+    RetiroDeActividadEnAjuste:
+      type: object
+      required: [motivo]
+      properties:
+        proyecto:
+          description: El proyecto de la actividad, si tiene.
+          type: string
+          pattern: '^[0-9A-Z-]{1,30}$'
+        motivo:
+          $ref: '#/components/schemas/Motivo'
+    AjusteRegistrado:
+      description: El ajuste que quedó y la versión en la que quedó (D-127).
+      type: object
+      required: [id, version, versionCreada]
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          description: El número de la versión en la que quedó.
+          type: integer
+          minimum: 2
+        versionCreada:
+          description: Si este ajuste creó la versión, el primero de la revisión.
+          type: boolean
+    ResultadoDelAjusteDePropuesta:
+      description: >-
+        Lo que pasó al ajustar. Sin ajuste si no se guardó (la advertencia de RN-19) o si no cambió
+        nada (D-94).
+      type: object
+      required: [guardada]
+      properties:
+        guardada:
+          type: boolean
+        propuesta:
+          $ref: '#/components/schemas/Propuesta'
+        advertencia:
+          $ref: '#/components/schemas/Advertencia'
+        ajuste:
+          $ref: '#/components/schemas/AjusteRegistrado'
+    ActividadAjustada:
+      description: La actividad; sin ajuste si no cambió nada (D-94).
+      type: object
+      required: [actividad]
+      properties:
+        actividad:
+          $ref: '#/components/schemas/ActividadAsignada'
+        ajuste:
+          $ref: '#/components/schemas/AjusteRegistrado'
+    InconsistenciaAjustada:
+      description: La inconsistencia justificada; sin ajuste si no cambió nada (D-94).
+      type: object
+      required: [inconsistencia]
+      properties:
+        inconsistencia:
+          $ref: '#/components/schemas/InconsistenciaDelPanel'
+        ajuste:
+          $ref: '#/components/schemas/AjusteRegistrado'
+    TipoDeAjuste:
+      type: string
+      enum: [PROPUESTA_GUARDADA, PROPUESTA_QUITADA, ACTIVIDAD_GUARDADA, ACTIVIDAD_QUITADA, INCONSISTENCIA_JUSTIFICADA]
+    AjustesDeLaVersion:
+      type: object
+      required: [version, ajustes]
+      properties:
+        version:
+          description: El número de la versión vigente.
+          type: integer
+          minimum: 1
+        motivo:
+          $ref: '#/components/schemas/MotivoDeVersion'
+        ajustes:
+          description: Del más reciente al más viejo; vacía si la vigente no es de ajuste.
+          type: array
+          items:
+            $ref: '#/components/schemas/AjusteDelVicerrector'
+    AjusteDelVicerrector:
+      type: object
+      required: [id, tipo, objeto, motivo, por, en]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tipo:
+          $ref: '#/components/schemas/TipoDeAjuste'
+        carrera:
+          type: string
+        unidad:
+          type: string
+        docente:
+          type: string
+        objeto:
+          description: >-
+            Qué se ajustó: asignatura y paralelo, actividad y proyecto, o tipo y objeto de la
+            inconsistencia.
+          type: object
+          additionalProperties:
+            type: string
+        anterior:
+          description: Lo que había; ausente si no había.
+          type: object
+          additionalProperties:
+            type: string
+        nuevo:
+          description: Lo que quedó; ausente si se quitó.
+          type: object
+          additionalProperties:
+            type: string
+        motivo:
+          type: string
+        por:
+          description: Quién lo hizo.
+          type: string
+        en:
+          type: string
+          format: date-time
     PropuestaNueva:
       type: object
       required: [docente]
@@ -1732,6 +2403,8 @@ components:
           description: El número de la versión; solo si está creado.
           type: integer
           minimum: 1
+        motivoDeVersion:
+          $ref: '#/components/schemas/MotivoDeVersion'
         consolidacion:
           $ref: '#/components/schemas/Consolidacion'
         desactualizado:

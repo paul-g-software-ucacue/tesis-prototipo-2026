@@ -32,6 +32,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Asigna y quita actividades no lectivas. Lo que exige cada una lo decide el dominio, con los datos
@@ -66,13 +67,22 @@ public final class AsignarActividadServicio implements AsignarActividad {
 
     @Override
     public ActividadGuardada asignar(SolicitudDeActividad solicitud) {
+        return asignar(solicitud, Optional.empty());
+    }
+
+    /**
+     * Asigna con un modo de edición: el de la carrera, o el del ajuste del Vicerrector (D-127), que
+     * pasa por las mismas reglas.
+     */
+    ActividadGuardada asignar(SolicitudDeActividad solicitud, Optional<ModoDeEdicion> ajuste) {
         String periodo = solicitud.periodo();
         String carrera = solicitud.carrera();
         exigirSuCarrera(carrera, solicitud.carreraPropia());
         exigirPeriodoAbierto(periodo);
+        ModoDeEdicion modo = ajuste.orElseGet(() -> deLaCarrera(carrera));
         VersionDistributivo version =
                 distributivos.vigenteDe(periodo).orElseThrow(SinDistributivo::new);
-        version.exigirEditable(carrera);
+        modo.exigirAntes(version);
         ActividadDelCatalogo delCatalogo =
                 actividades.catalogo(periodo).orElseThrow(PeriodoSinAbrir::new).stream()
                         .filter(una -> una.codigo().equals(solicitud.actividad()))
@@ -115,14 +125,11 @@ public final class AsignarActividadServicio implements AsignarActividad {
                             distributivos
                                     .bloquearVigente(periodo)
                                     .orElseThrow(SinDistributivo::new);
-                    actual.exigirEditable(carrera);
+                    modo.exigir(actual);
                     // F08-H02, D-125: el tope común de las horas aprobadas del participante,
                     // con lo que confirmó la unidad.
                     proyecto.ifPresent(uno -> actual.exigirTopeDelProyecto(uno, actividad));
                     reglas.exigir(actual, actual.conActividad(actividad));
-                    if (actual.parcialDe(carrera).isEmpty()) {
-                        distributivos.agregarParcial(actual.id(), ParcialCarrera.nuevo(carrera));
-                    }
                     Optional<ActividadNoLectiva> anterior =
                             actual.actividadDe(
                                     carrera,
@@ -133,20 +140,30 @@ public final class AsignarActividadServicio implements AsignarActividad {
                     if (anterior.filter(actividad::mismasHorasQue).isPresent()) {
                         return new ActividadGuardada(anterior.get());
                     }
-                    distributivos.guardarActividad(actual.id(), actividad);
-                    registro.registrar(cambioGuardado(periodo, actividad, anterior));
+                    UUID destino = modo.destino(actual);
+                    if (actual.parcialDe(carrera).isEmpty()) {
+                        distributivos.agregarParcial(destino, ParcialCarrera.nuevo(carrera));
+                    }
+                    distributivos.guardarActividad(destino, actividad);
+                    modo.registrar(cambioGuardado(periodo, actividad, anterior));
                     return new ActividadGuardada(actividad);
                 });
     }
 
     @Override
     public void quitar(ActividadQuitada quitada) {
+        quitar(quitada, Optional.empty());
+    }
+
+    /** Quita con un modo de edición: el de la carrera, o el del ajuste del Vicerrector (D-127). */
+    void quitar(ActividadQuitada quitada, Optional<ModoDeEdicion> ajuste) {
         String periodo = quitada.periodo();
         exigirSuCarrera(quitada.carrera(), quitada.carreraPropia());
         exigirPeriodoAbierto(periodo);
+        ModoDeEdicion modo = ajuste.orElseGet(() -> deLaCarrera(quitada.carrera()));
         VersionDistributivo version =
                 distributivos.vigenteDe(periodo).orElseThrow(ActividadNoEncontrada::new);
-        version.exigirEditable(quitada.carrera());
+        modo.exigirAntes(version);
         ActividadNoLectiva anterior =
                 version.actividadDe(
                                 quitada.carrera(),
@@ -159,21 +176,27 @@ public final class AsignarActividadServicio implements AsignarActividad {
                 () -> {
                     // F13-H01, research §7: con la versión bloqueada, como asignar; si se congeló
                     // o se envió mientras tanto, no se quita.
-                    distributivos
-                            .bloquearVigente(periodo)
-                            .orElseThrow(ActividadNoEncontrada::new)
-                            .exigirEditable(quitada.carrera());
+                    VersionDistributivo bloqueada =
+                            distributivos
+                                    .bloquearVigente(periodo)
+                                    .orElseThrow(ActividadNoEncontrada::new);
+                    modo.exigir(bloqueada);
                     if (!distributivos.quitarActividad(
-                            version.id(),
+                            modo.destino(bloqueada),
                             quitada.carrera(),
                             quitada.docente(),
                             quitada.actividad(),
                             quitada.proyecto())) {
                         throw new ActividadNoEncontrada();
                     }
-                    registro.registrar(cambioQuitado(quitada, anterior, ahora));
+                    modo.registrar(cambioQuitado(quitada, anterior, ahora));
                     return quitada;
                 });
+    }
+
+    // La edición de la carrera: su parcial editable, salvo la versión congelada (F13-H01).
+    private ModoDeEdicion deLaCarrera(String carrera) {
+        return ModoDeLaCarrera.exigiendo(version -> version.exigirEditable(carrera), registro);
     }
 
     private static void exigirSuCarrera(String carrera, Optional<String> carreraPropia) {

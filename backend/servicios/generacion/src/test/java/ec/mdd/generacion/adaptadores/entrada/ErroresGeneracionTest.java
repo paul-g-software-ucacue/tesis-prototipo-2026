@@ -7,6 +7,7 @@ import ec.mdd.generacion.dominio.CargoNoVigente;
 import ec.mdd.generacion.dominio.HorasDelProyectoExcedidas;
 import ec.mdd.generacion.dominio.InformeDemasiadoGrande;
 import ec.mdd.generacion.dominio.InformeNoEsPdf;
+import ec.mdd.generacion.dominio.MotivoInvalido;
 import ec.mdd.generacion.dominio.ParcialNoEditable;
 import ec.mdd.generacion.dominio.ProyectoNoValido;
 import ec.mdd.generacion.dominio.VersionCongelada;
@@ -19,6 +20,7 @@ import ec.mdd.generacion.puertos.entrada.DistributivoRepetido;
 import ec.mdd.generacion.puertos.entrada.DocenteNoActivo;
 import ec.mdd.generacion.puertos.entrada.DocenteNoEncontrado;
 import ec.mdd.generacion.puertos.entrada.FueraDeLaEtapaDeUnidades;
+import ec.mdd.generacion.puertos.entrada.FueraDeLaRevision;
 import ec.mdd.generacion.puertos.entrada.HorasExcedidas;
 import ec.mdd.generacion.puertos.entrada.InconsistenciaNoEncontrada;
 import ec.mdd.generacion.puertos.entrada.InconsistenciaNoJustificable;
@@ -111,6 +113,8 @@ class ErroresGeneracionTest {
                                 InformeDemasiadoGrande.class,
                                 "GENERACION_INFORME_DEMASIADO_GRANDE",
                                 413),
+                        tuple(FueraDeLaRevision.class, "GENERACION_FUERA_DE_LA_REVISION", 409),
+                        tuple(MotivoInvalido.class, "GENERACION_MOTIVO_INVALIDO", 400),
                         tuple(InformeNoEncontrado.class, "GENERACION_INFORME_NO_ENCONTRADO", 404),
                         tuple(InformeIlegible.class, "GENERACION_INFORME_ILEGIBLE", 500),
                         tuple(HorasExcedidas.class, "GENERACION_HORAS_EXCEDIDAS", 409),

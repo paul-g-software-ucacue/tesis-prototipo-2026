@@ -34,7 +34,15 @@ import { useSesionActual } from '../../sesion/useSesionActual';
 import { useCarreras } from '../carreras/consultas';
 import { DialogoConfirmar } from '../carreras/DialogosDeCarrera';
 import { NOMBRE_DE_LA_JORNADA, NOMBRE_DE_LA_MODALIDAD, horas } from '../carreras/nombres';
+import {
+  AVISO_DEL_AJUSTE,
+  anuncioDelAjuste,
+  quitarPropuestaEnAjuste,
+  useModoDeAjuste,
+  type AjusteRegistrado,
+} from '../comun/ajustes';
 import { CLAVE_CARGA_HORARIA } from '../comun/cargaHoraria';
+import { DialogoDeRetiroEnAjuste } from '../comun/DialogoDeRetiroEnAjuste';
 import { SELECCION } from '../comun/formulario';
 import { PanelDeCarga } from '../comun/PanelDeCarga';
 import { useUnidades } from '../estructura/consultas';
@@ -90,10 +98,14 @@ export function Oferta() {
   const puedeProponer =
     tieneAlguno(sesion.data?.permisos, ESCRITURA_DE_LA_PROPUESTA) &&
     oferta.data?.estadoDelPeriodo !== 'CERRADO';
+  // F11-H01, D-127: en la revisión, el Vicerrector ajusta todas las carreras con un motivo.
+  const ajustando = useModoDeAjuste(periodo);
+  const [anuncio, setAnuncio] = useState<string | null>(null);
 
   // Un parcial enviado ya no admite propuestas (F12-H02, FR-005).
   const enviado = (carrera: string) =>
     parciales.data?.parciales.find((uno) => uno.carrera === carrera)?.estado === 'ENVIADO';
+  const proponeEn = (carrera: string) => ajustando || (puedeProponer && !enviado(carrera));
   // Con todo lo que se ve ya enviado, el aviso no dice que se propone.
   const todoEnviado =
     Boolean(oferta.data?.carreras.length) &&
@@ -106,8 +118,9 @@ export function Oferta() {
 
   const recargarCargas = () => consultas.invalidateQueries({ queryKey: CLAVE_CARGA_HORARIA });
 
-  const alProponer = async (docente: string) => {
+  const alProponer = async (docente: string, ajuste?: AjusteRegistrado) => {
     setPropuesto({ periodo: periodo ?? '', docente });
+    setAnuncio(ajuste ? anuncioDelAjuste(ajuste) : null);
     await Promise.all([terminar(), recargarCargas()]);
   };
 
@@ -150,6 +163,14 @@ export function Oferta() {
         <AvisoDeError mensaje={traducirError(parciales.error)} />
       )}
       {aviso && <AvisoDeError mensaje={aviso} />}
+      {ajustando && (
+        <Alert severity="info" sx={{ my: 1 }}>
+          {AVISO_DEL_AJUSTE}
+        </Alert>
+      )}
+      <Typography role="status" sx={anuncio ? { my: 1 } : { display: 'contents' }}>
+        {anuncio ?? ''}
+      </Typography>
       {periodos.data && (
         <TextField
           select
@@ -221,7 +242,8 @@ export function Oferta() {
                 parcial={parcial}
                 puedeCambiar={puedeCambiar}
                 puedeVerSugerencia={puedeVerSugerencia}
-                puedeProponer={puedeProponer && !enviado(carrera.carrera)}
+                puedeProponer={proponeEn(carrera.carrera)}
+                ajustando={ajustando}
                 alAbrir={setAbierto}
                 alVolverAOfertar={(una) => void cambiarEstado(una, 'OFERTADA')}
               />
@@ -253,12 +275,33 @@ export function Oferta() {
         <SugerenciaDelParalelo
           periodo={periodo}
           asignaturaParalelo={abierto.asignaturaParalelo}
-          puedeProponer={puedeProponer && !enviado(abierto.asignaturaParalelo.carrera)}
+          puedeProponer={proponeEn(abierto.asignaturaParalelo.carrera)}
+          ajustando={ajustando}
           alCerrar={() => setAbierto(null)}
           alProponer={alProponer}
         />
       )}
-      {abierto?.que === 'quitar' && (
+      {abierto?.que === 'quitar' && ajustando && periodo && (
+        <DialogoDeRetiroEnAjuste
+          id="titulo-quitar-en-ajuste"
+          titulo={`Quitar la propuesta de ${abierto.asignaturaParalelo.asignatura} ${abierto.asignaturaParalelo.paralelo}`}
+          texto="La asignatura-paralelo queda sin docente propuesto. El ajuste queda en el consolidado y en la bitácora, con su motivo."
+          alCerrar={() => setAbierto(null)}
+          alEnviar={(motivo) =>
+            quitarPropuestaEnAjuste(
+              periodo,
+              abierto.asignaturaParalelo.asignatura,
+              abierto.asignaturaParalelo.paralelo,
+              motivo,
+            )
+          }
+          alGuardar={async (ajuste) => {
+            setAnuncio(anuncioDelAjuste(ajuste));
+            await Promise.all([terminar(), recargarCargas()]);
+          }}
+        />
+      )}
+      {abierto?.que === 'quitar' && !ajustando && (
         <DialogoConfirmar
           titulo={`Quitar la propuesta de ${abierto.asignaturaParalelo.asignatura} ${abierto.asignaturaParalelo.paralelo}`}
           texto="La asignatura-paralelo queda sin docente propuesto, y el cambio queda registrado. Puedes volver a proponer."
@@ -288,6 +331,7 @@ function OfertaDeCarrera({
   puedeCambiar,
   puedeVerSugerencia,
   puedeProponer,
+  ajustando,
   alAbrir,
   alVolverAOfertar,
 }: {
@@ -297,6 +341,7 @@ function OfertaDeCarrera({
   puedeCambiar: boolean;
   puedeVerSugerencia: boolean;
   puedeProponer: boolean;
+  ajustando: boolean;
   alAbrir: (abierto: Abierto) => void;
   alVolverAOfertar: (asignaturaParalelo: AsignaturaParalelo) => void;
 }) {
@@ -349,6 +394,7 @@ function OfertaDeCarrera({
                           puedeCambiar={puedeCambiar}
                           puedeVerSugerencia={puedeVerSugerencia}
                           puedeProponer={puedeProponer}
+                          ajustando={ajustando}
                           alAbrir={alAbrir}
                           alVolverAOfertar={alVolverAOfertar}
                         />
@@ -407,6 +453,7 @@ function Paralelo({
   puedeCambiar,
   puedeVerSugerencia,
   puedeProponer,
+  ajustando,
   alAbrir,
   alVolverAOfertar,
 }: {
@@ -415,11 +462,14 @@ function Paralelo({
   puedeCambiar: boolean;
   puedeVerSugerencia: boolean;
   puedeProponer: boolean;
+  ajustando: boolean;
   alAbrir: (abierto: Abierto) => void;
   alVolverAOfertar: (asignaturaParalelo: AsignaturaParalelo) => void;
 }) {
   const retirada = una.estado === 'RETIRADA';
   const puedeQuitar = puedeProponer && Boolean(propuesta);
+  // En el ajuste se ajusta el docente aunque el usuario no lea los docentes por su permiso.
+  const conSugerencia = (puedeVerSugerencia || ajustando) && !retirada;
   const texto = [
     una.paralelo,
     NOMBRE_DE_LA_JORNADA[una.jornada],
@@ -444,15 +494,15 @@ function Paralelo({
         </Typography>
       )}
       {propuesta && <PropuestaDeLaFila propuesta={propuesta} />}
-      {(puedeCambiar || puedeQuitar || (puedeVerSugerencia && !retirada)) && (
+      {(puedeCambiar || puedeQuitar || conSugerencia) && (
         <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>
-          {puedeVerSugerencia && !retirada && (
+          {conSugerencia && (
             <Button
               size="small"
-              aria-label={`Sugerencia de ${una.asignatura} ${una.paralelo}`}
+              aria-label={`${ajustando ? 'Ajustar docente de' : 'Sugerencia de'} ${una.asignatura} ${una.paralelo}`}
               onClick={() => alAbrir({ que: 'sugerencia', asignaturaParalelo: una })}
             >
-              Sugerencia
+              {ajustando ? 'Ajustar docente' : 'Sugerencia'}
             </Button>
           )}
           {puedeQuitar && (

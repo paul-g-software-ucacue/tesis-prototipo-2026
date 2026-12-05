@@ -14,6 +14,7 @@ import ec.mdd.generacion.dominio.InformeSustentado;
 import ec.mdd.generacion.dominio.PanelDeInconsistencias;
 import ec.mdd.generacion.dominio.VersionDistributivo;
 import ec.mdd.generacion.puertos.entrada.ConsultarPanel;
+import ec.mdd.generacion.puertos.entrada.MotivoDeVersion;
 import ec.mdd.generacion.puertos.salida.DatosParaSugerencia;
 import ec.mdd.generacion.puertos.salida.RepositorioConsolidacion;
 import ec.mdd.generacion.puertos.salida.RepositorioDistributivos;
@@ -104,5 +105,15 @@ class ConsultarConsolidadoServicioTest {
 
         assertThat(consolidado.creado()).isTrue();
         assertThat(consolidado.modificable()).isFalse();
+    }
+
+    @Test
+    void dadaUnaVersionDeAjuste_cuandoSePideSuMotivo_entoncesAjuste() {
+        // F11-H01: «desactualizado» no cuenta los ajustes
+        // (RepositorioConsolidacionIntegrationTest).
+        when(distributivos.motivoDe(PERIODO, 2)).thenReturn(Optional.of(MotivoDeVersion.AJUSTE));
+
+        assertThat(servicio.motivoDeLaVersion(PERIODO, 2)).contains(MotivoDeVersion.AJUSTE);
+        assertThat(servicio.motivoDeLaVersion(PERIODO, 1)).isEmpty();
     }
 }

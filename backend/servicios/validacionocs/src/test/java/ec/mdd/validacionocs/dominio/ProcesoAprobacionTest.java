@@ -952,7 +952,7 @@ class ProcesoAprobacionTest {
         ProcesoAprobacion proceso = enRevision(etapas(false));
 
         assertThat(proceso.acciones(VICERRECTOR))
-                .containsExactly(AccionDelProceso.APROBAR_CONTENIDO);
+                .containsExactly(AccionDelProceso.APROBAR_CONTENIDO, AccionDelProceso.AJUSTAR);
         assertThat(proceso.acciones(RESPONSABLE)).isEmpty();
         assertThat(proceso.acciones(RECTOR)).isEmpty();
         assertThat(proceso.acciones(COORDINADOR_DS)).isEmpty();
@@ -1292,7 +1292,7 @@ class ProcesoAprobacionTest {
 
         assertThat(proceso.rechazoPendiente()).isEmpty();
         assertThat(proceso.acciones(VICERRECTOR))
-                .containsExactly(AccionDelProceso.APROBAR_CONTENIDO);
+                .containsExactly(AccionDelProceso.APROBAR_CONTENIDO, AccionDelProceso.AJUSTAR);
         proceso.validarAprobacion(VICERRECTOR);
         List<Transicion> aprobada =
                 proceso.aprobarContenido(VICERRECTOR, 3, HASH_NUEVA, NUEVA.plusSeconds(60));
@@ -1372,7 +1372,7 @@ class ProcesoAprobacionTest {
 
         assertThat(proceso.rechazoVigente()).contains(segundo);
         assertThat(proceso.acciones(VICERRECTOR))
-                .containsExactly(AccionDelProceso.APROBAR_CONTENIDO);
+                .containsExactly(AccionDelProceso.APROBAR_CONTENIDO, AccionDelProceso.AJUSTAR);
     }
 
     @Test
@@ -1896,5 +1896,92 @@ class ProcesoAprobacionTest {
                         new DestinoDeNotificacion("DOCENTE", Optional.empty()),
                         new DestinoDeNotificacion("OPERADOR_DATOS", Optional.empty()),
                         new DestinoDeNotificacion("COORDINADOR_CARRERA", Optional.empty()));
+    }
+
+    // El ajuste del Vicerrector en la revisión (F11-H01, D-127).
+
+    @Test
+    void dadoElEnvioARevision_cuandoSePideElInicio_entoncesEsElDelEnvio() {
+        ProcesoAprobacion proceso = enConsolidacionCon("DS", "TDS");
+        revisar(proceso, LISTO);
+
+        assertThat(proceso.inicioDeLaRevision()).contains(AHORA);
+        assertThat(proceso.admiteAjusteDe(VICERRECTOR)).isTrue();
+        assertThat(proceso.admiteAjusteDe(GESTOR)).isFalse();
+    }
+
+    @Test
+    void dadoUnRechazoEnFirmaConVersionNueva_cuandoSePideElInicio_entoncesEsElDelRechazo() {
+        // D-105: la vuelta de un rechazo empieza otra revisión; la versión nueva no.
+        ProcesoAprobacion proceso = enFirma();
+        proceso.rechazarEnFirma(2, RECHAZO, RECHAZADA);
+        assertThat(proceso.acciones(VICERRECTOR)).isEmpty();
+
+        proceso.registrarVersionNueva(2, 3, HASH_NUEVA, NUEVA);
+
+        assertThat(proceso.inicioDeLaRevision()).contains(RECHAZADA);
+        assertThat(proceso.acciones(VICERRECTOR))
+                .containsExactly(AccionDelProceso.APROBAR_CONTENIDO, AccionDelProceso.AJUSTAR);
+    }
+
+    @Test
+    void dadoUnProcesoQueNuncaLlegoALaRevision_cuandoSePideElInicio_entoncesNoHay() {
+        assertThat(enConsolidacionCon("DS").inicioDeLaRevision()).isEmpty();
+    }
+
+    @Test
+    void dadaLaRevisionDesactivada_cuandoSeEnvia_entoncesNadieAjusta() {
+        // US4 escenario 4: sin EN_REVISION_VRA el distributivo nunca está en esa etapa.
+        ProcesoAprobacion proceso = enConsolidacion(sinRevision());
+        revisar(proceso, LISTO);
+
+        assertThat(proceso.estado()).isNotEqualTo(TipoDeEtapa.EN_REVISION_VRA);
+        assertThat(proceso.admiteAjusteDe(VICERRECTOR)).isFalse();
+        assertThat(proceso.acciones(VICERRECTOR)).doesNotContain(AccionDelProceso.AJUSTAR);
+    }
+
+    @Test
+    void dadoElDistributivoEnOtraEtapa_cuandoSeVenLasAcciones_entoncesNoSeAjusta() {
+        assertThat(enConsolidacionCon("DS").admiteAjusteDe(VICERRECTOR)).isFalse();
+        assertThat(enFirma().acciones(VICERRECTOR)).doesNotContain(AccionDelProceso.AJUSTAR);
+    }
+
+    @Test
+    void dadasInconsistenciasAbiertas_cuandoSeApruebaElContenido_entoncesLoRechaza() {
+        ProcesoAprobacion proceso = enRevision(etapas(false));
+
+        assertThatThrownBy(
+                        () ->
+                                proceso.validarAprobacion(
+                                        VICERRECTOR,
+                                        new CondicionesDeRevision(
+                                                true, false, Optional.of("c".repeat(64)), 1, 2)))
+                .isInstanceOfSatisfying(
+                        InconsistenciasAbiertas.class,
+                        error -> {
+                            assertThat(error.duras()).isEqualTo(1);
+                            assertThat(error.blandas()).isEqualTo(2);
+                        });
+        assertThatThrownBy(
+                        () ->
+                                proceso.validarAprobacion(
+                                        VICERRECTOR,
+                                        new CondicionesDeRevision(
+                                                true, false, Optional.of("c".repeat(64)), 0, 1)))
+                .isInstanceOf(InconsistenciasAbiertas.class);
+        proceso.validarAprobacion(VICERRECTOR, LISTO);
+    }
+
+    @Test
+    void dadoOtroRol_cuandoSeApruebaConInconsistencias_entoncesPrimeroElRol() {
+        ProcesoAprobacion proceso = enRevision(etapas(false));
+
+        assertThatThrownBy(
+                        () ->
+                                proceso.validarAprobacion(
+                                        GESTOR,
+                                        new CondicionesDeRevision(
+                                                true, false, Optional.empty(), 1, 0)))
+                .isNotInstanceOf(InconsistenciasAbiertas.class);
     }
 }

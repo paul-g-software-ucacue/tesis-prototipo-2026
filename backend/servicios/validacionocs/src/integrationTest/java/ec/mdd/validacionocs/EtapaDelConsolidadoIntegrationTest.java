@@ -2,6 +2,7 @@ package ec.mdd.validacionocs;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ec.mdd.generacion.puertos.requeridos.RevisionParaAjustar;
 import ec.mdd.validacionocs.adaptadores.entrada.EtapaParaGeneracion;
 import ec.mdd.validacionocs.adaptadores.salida.LectorYaml;
 import ec.mdd.validacionocs.adaptadores.salida.RepositorioConfiguracionJdbc;
@@ -112,6 +113,30 @@ class EtapaDelConsolidadoIntegrationTest {
         assertThat(etapa.admiteCambios(periodo, CREADO)).isFalse();
         assertThat(etapa.admiteCambios(periodo, Instant.parse("2026-12-01T15:00:00Z"))).isTrue();
         assertThat(etapa.admiteCambios("SIN-PROCESO", CREADO)).isTrue();
+    }
+
+    // F11-H01, D-127: el ajuste, con el rol de la etapa y el inicio de la revisión, leídos de la
+    // copia de la configuración y de las transiciones guardadas.
+    @Test
+    void dadoElProcesoEnRevision_cuandoGeneracionPreguntaPorElAjuste_entoncesSoloConElRol() {
+        String periodo = enConsolidacion();
+        assertThat(etapa.revisionParaAjustar(periodo, CREADO, Set.of("VICERRECTOR")))
+                .isEqualTo(new RevisionParaAjustar.FueraDeLaRevision("EN_CONSOLIDACION"));
+        Instant antes = Instant.now();
+
+        servicio.enviarARevision(periodo, RESPONSABLE);
+
+        assertThat(etapa.revisionParaAjustar(periodo, CREADO, Set.of("VICERRECTOR")))
+                .isInstanceOfSatisfying(
+                        RevisionParaAjustar.Permitida.class,
+                        permitida ->
+                                assertThat(permitida.inicio())
+                                        .isAfterOrEqualTo(antes.minusSeconds(1))
+                                        .isBeforeOrEqualTo(Instant.now()));
+        assertThat(etapa.revisionParaAjustar(periodo, CREADO, Set.of("RESPONSABLE_CONSOLIDACION")))
+                .isEqualTo(new RevisionParaAjustar.RolDeOtraEtapa());
+        assertThat(etapa.revisionParaAjustar("SIN-PROCESO", CREADO, Set.of("VICERRECTOR")))
+                .isEqualTo(new RevisionParaAjustar.FueraDeLaRevision("BORRADOR_CARRERA"));
     }
 
     // SC-004: una operación de Generación que pregunta dentro de su transacción hace esperar al

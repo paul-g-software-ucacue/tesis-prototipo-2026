@@ -20,6 +20,7 @@ import { Link as RouterLink } from 'react-router';
 import { AvisoDeError } from '../../errores/AvisoDeError';
 import { traducirError, type MensajeDeError } from '../../errores/traducir';
 import { useTitulo } from '../../navegacion/useTitulo';
+import { AVISO_DEL_AJUSTE, NOMBRE_DEL_MOTIVO, useModoDeAjuste } from '../comun/ajustes';
 import { EstadoDelFlujoDelPeriodo } from '../comun/EstadoDelFlujo';
 import { useFlujo } from '../comun/flujo';
 import { ESCRITURA_DEL_PANEL } from '../../sesion/funcionalidades';
@@ -28,6 +29,7 @@ import { useSesionActual } from '../../sesion/useSesionActual';
 import { useCarreras } from '../carreras/consultas';
 import { horas } from '../carreras/nombres';
 import { porComponente } from '../comun/cargaHoraria';
+import { AjustesDeLaRevision } from './AjustesDeLaRevision';
 import { SELECCION } from '../comun/formulario';
 import { useEnvio } from '../comun/useEnvio';
 import { usePeriodos } from '../periodos/consultas';
@@ -261,6 +263,9 @@ export function Consolidado() {
     Boolean(datos?.creado && datos.modificable && !datos.enRevision && !datos.versionCongelada);
   const nombreDe = (codigo: string) =>
     carreras.data?.find((carrera) => carrera.codigo === codigo)?.nombre ?? codigo;
+  // F11-H01, D-127: con AJUSTAR, los enlaces a las pantallas donde se ajusta.
+  const ajustando = useModoDeAjuste(datos?.creado ? periodo : undefined);
+  const conPeriodo = (ruta: string) => `${ruta}?periodo=${encodeURIComponent(periodo ?? '')}`;
 
   return (
     <>
@@ -307,12 +312,32 @@ export function Consolidado() {
             <Alert severity="info" role="status" sx={{ my: 2 }}>
               {`La versión ${String(datos.version ?? '')} está ${publicada ? 'publicada' : 'congelada'}: ya no cambia.`}
             </Alert>
+          ) : ajustando ? (
+            <Alert severity="info" sx={{ my: 2 }}>
+              {AVISO_DEL_AJUSTE}
+            </Alert>
           ) : (
             datos.enRevision && (
               <Alert severity="info" role="status" sx={{ my: 2 }}>
                 El distributivo está en revisión del Vicerrectorado: el consolidado ya no cambia.
               </Alert>
             )
+          )}
+          {datos.version !== undefined && (
+            <Typography sx={{ mt: 1, fontWeight: 'bold' }}>
+              {`Versión ${String(datos.version)}${datos.motivoDeVersion ? ` · ${NOMBRE_DEL_MOTIVO[datos.motivoDeVersion]}` : ''}`}
+            </Typography>
+          )}
+          {ajustando && (
+            <nav aria-label="Ajustar el distributivo">
+              <Stack direction="row" spacing={2} sx={{ my: 1, flexWrap: 'wrap' }}>
+                <RouterLink to={conPeriodo('/oferta')}>Ajustar propuestas</RouterLink>
+                <RouterLink to={conPeriodo('/actividades')}>Ajustar actividades</RouterLink>
+                <RouterLink to={conPeriodo('/inconsistencias')}>
+                  Justificar inconsistencias
+                </RouterLink>
+              </Stack>
+            </nav>
           )}
           <Typography sx={{ mt: 1 }}>
             {datos.consolidacion
@@ -344,6 +369,9 @@ export function Consolidado() {
             {abiertas(datos.abiertas)}{' '}
             <RouterLink to="/inconsistencias">Ir al panel de inconsistencias</RouterLink>
           </Typography>
+          {datos.motivoDeVersion === 'AJUSTE' && (
+            <AjustesDeLaRevision periodo={periodo} fecha={fecha} nombreDe={nombreDe} />
+          )}
           <Typography component="h2" variant="h5" sx={{ mt: 2 }} gutterBottom>
             Carreras
           </Typography>

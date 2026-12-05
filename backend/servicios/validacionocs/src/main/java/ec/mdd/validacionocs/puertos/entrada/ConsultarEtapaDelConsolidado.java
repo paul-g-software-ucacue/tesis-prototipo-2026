@@ -1,6 +1,7 @@
 package ec.mdd.validacionocs.puertos.entrada;
 
 import java.time.Instant;
+import java.util.Set;
 
 /**
  * Caso de uso: si el consolidado del distributivo todavía admite cambios, según su etapa (#215,
@@ -26,4 +27,16 @@ public interface ConsultarEtapaDelConsolidado {
      * @return el nombre de la etapa; BORRADOR_CARRERA sin proceso o con el de otro distributivo
      */
     String etapa(String periodo, Instant distributivoCreadoEn);
+
+    /**
+     * Si quien tiene esos roles puede ajustar el consolidado ahora (F11-H01, D-127). Con el mismo
+     * bloqueo compartido que {@link #admiteCambios}.
+     *
+     * @param periodo el código del periodo
+     * @param distributivoCreadoEn cuándo se creó el distributivo vigente
+     * @param roles los roles de quien ajusta
+     * @return la etapa, si tiene el rol de EN_REVISION_VRA y el inicio de la revisión en curso
+     */
+    PermisoDeAjuste revisionParaAjustar(
+            String periodo, Instant distributivoCreadoEn, Set<String> roles);
 }

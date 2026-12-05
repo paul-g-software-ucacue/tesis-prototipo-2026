@@ -10,6 +10,7 @@ import { montarSpa } from '../../pruebas/montarSpa';
 import { cerrarSesion, iniciarSesion } from '../../sesion/almacen';
 import { CARRERAS } from '../carreras/datosDePrueba';
 import { RESUMENES } from '../docentes/datosDePrueba';
+import { UNIDADES } from '../estructura/datosDePrueba';
 import { PERIODOS } from '../periodos/datosDePrueba';
 import { literal } from './consultas';
 import {
@@ -639,6 +640,156 @@ describe('Actividades no lectivas', () => {
         await screen.findByRole('heading', { level: 2, name: 'DESARROLLO DE SOFTWARE' }),
       ).toBeVisible();
       expect(screen.getByRole('heading', { level: 2, name: 'OTRA-CARRERA' })).toBeVisible();
+    });
+  });
+  describe('ajuste del Vicerrector (F11-H01)', () => {
+    const RUTA_FLUJO = '/api/validacionocs/periodos/2026-2/flujo';
+    const UNIDAD = 'CC-DS';
+    const RUTA_AJUSTE_CARRERA = `/api/generacion/periodos/2026-2/ajustes/parciales/${CARRERA}/docentes/${DOCENTE}/actividades/140-b`;
+    const RUTA_RETIRO_UNIDAD = `/api/generacion/periodos/2026-2/ajustes/unidades/${UNIDAD}/docentes/${DOCENTE}/actividades/141-a/retiro`;
+    const MOTIVO = 'Corrección pedida por el Consejo Académico';
+    const AJUSTE = { id: '0f8b5a8e-3c43-4f39-9a3d-6c1f8b7a2e10', version: 3, versionCreada: true };
+    const CON_UNIDADES = {
+      ...ACTIVIDADES,
+      unidades: [
+        {
+          unidad: UNIDAD,
+          docentes: [
+            {
+              docente: DOCENTE,
+              nombreDocente: 'PERALTA MALDONADO JUAN ANDRES',
+              actividades: [
+                {
+                  actividad: '141-a',
+                  nombre: 'Diseñar y ejecutar proyectos de investigación',
+                  componente: 'INVESTIGACION',
+                  horas: 3,
+                  proyecto: 'INV-2025-01',
+                  nombreProyecto: 'Monitoreo de hatos',
+                },
+              ],
+              totales: {
+                clase: 8,
+                otrasDocencia: 7.25,
+                investigacion: 9,
+                vinculacion: 0,
+                gestion: 0,
+              },
+            },
+          ],
+        },
+      ],
+    };
+
+    function conFlujo(acciones: string[]) {
+      simulada.responder('GET', '/api/academico/unidades', json(200, UNIDADES));
+      simulada.responder('GET', RUTA, json(200, CON_UNIDADES));
+      simulada.responder(
+        'GET',
+        RUTA_FLUJO,
+        json(200, {
+          periodo: '2026-2',
+          etapa: 'EN_REVISION_VRA',
+          nombreDeEtapa: 'Revisión del Vicerrectorado',
+          version: 2,
+          parciales: [{ carrera: CARRERA, enviado: true, pendienteDeConfirmar: false }],
+          acciones,
+          transiciones: [],
+        }),
+      );
+    }
+
+    async function seccionDeUnidades() {
+      return screen.findByRole('region', { name: 'Planificación de las unidades' });
+    }
+
+    it('sin AJUSTAR, las unidades son de solo lectura y no hay aviso (FR-019)', async () => {
+      conFlujo(['APROBAR_CONTENIDO']);
+      sesionCon(simulada, VICERRECTOR);
+      montarSpa('/actividades');
+
+      const unidades = await seccionDeUnidades();
+      expect(
+        within(unidades).getByRole('heading', {
+          name: 'Coordinación de la carrera de Desarrollo de Software',
+        }),
+      ).toBeInTheDocument();
+      expect(within(unidades).getByText(/Proyecto: Monitoreo de hatos/)).toBeInTheDocument();
+      expect(within(unidades).queryByRole('button')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Asignar actividad' })).not.toBeInTheDocument();
+      expect(screen.queryByText(/Estás ajustando/)).not.toBeInTheDocument();
+    });
+
+    it('con AJUSTAR asigna en una carrera enviada con el motivo y anuncia la versión', async () => {
+      conFlujo(['APROBAR_CONTENIDO', 'AJUSTAR']);
+      simulada.responder('PUT', RUTA_AJUSTE_CARRERA, json(200, { ...GUARDADA, ajuste: AJUSTE }));
+      sesionCon(simulada, VICERRECTOR);
+      montarSpa('/actividades');
+
+      expect(
+        await screen.findByText(
+          'Estás ajustando el distributivo en la revisión. Cada cambio pide un motivo.',
+        ),
+      ).toBeInTheDocument();
+      await userEvent.click(await screen.findByRole('button', { name: 'Asignar actividad' }));
+      const dialogo = await screen.findByRole('dialog', { name: 'Asignar actividad' });
+      await elegirEscribiendo(
+        userEvent.setup(),
+        within(dialogo).getByRole('combobox', { name: 'Docente' }),
+        DOCENTE,
+      );
+      await waitFor(() =>
+        expect(within(dialogo).getByRole('combobox', { name: 'Actividad' })).toBeEnabled(),
+      );
+      await elegir(dialogo, '140-b');
+      await userEvent.type(within(dialogo).getByLabelText('Horas semanales'), '5');
+
+      await userEvent.click(within(dialogo).getByRole('button', { name: 'Asignar' }));
+      expect(within(dialogo).getByRole('textbox', { name: /Motivo del ajuste/ })).toHaveAttribute(
+        'aria-invalid',
+        'true',
+      );
+      expect(simulada.peticiones.some((peticion) => peticion.method === 'PUT')).toBe(false);
+
+      await userEvent.type(
+        within(dialogo).getByRole('textbox', { name: /Motivo del ajuste/ }),
+        MOTIVO,
+      );
+      await userEvent.click(within(dialogo).getByRole('button', { name: 'Asignar' }));
+
+      expect(await screen.findByText('Ajuste guardado en la versión 3.')).toBeInTheDocument();
+      expect(await cuerpoDe(simulada, 'PUT', RUTA_AJUSTE_CARRERA)).toEqual({
+        horas: 5,
+        motivo: MOTIVO,
+      });
+    });
+
+    it('con AJUSTAR quita una actividad de una unidad con su proyecto y el motivo', async () => {
+      conFlujo(['APROBAR_CONTENIDO', 'AJUSTAR']);
+      simulada.responder('POST', RUTA_RETIRO_UNIDAD, json(200, AJUSTE));
+      sesionCon(simulada, VICERRECTOR);
+      montarSpa('/actividades');
+
+      const unidades = await seccionDeUnidades();
+      await userEvent.click(
+        await within(unidades).findByRole('button', {
+          name: 'Quitar 141-a de PERALTA MALDONADO JUAN ANDRES',
+        }),
+      );
+      const dialogo = await screen.findByRole('dialog', {
+        name: 'Quitar 141-a de PERALTA MALDONADO JUAN ANDRES',
+      });
+      await userEvent.type(
+        within(dialogo).getByRole('textbox', { name: /Motivo del ajuste/ }),
+        MOTIVO,
+      );
+      await userEvent.click(within(dialogo).getByRole('button', { name: 'Quitar' }));
+
+      expect(await screen.findByText('Ajuste guardado en la versión 3.')).toBeInTheDocument();
+      expect(await cuerpoDe(simulada, 'POST', RUTA_RETIRO_UNIDAD)).toEqual({
+        motivo: MOTIVO,
+        proyecto: 'INV-2025-01',
+      });
     });
   });
 });

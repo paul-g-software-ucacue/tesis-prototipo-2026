@@ -439,11 +439,27 @@ class FlujoContratoTest {
         MvcResult vicerrector = pedir(get(FLUJO.formatted(PERIODO)), "VICERRECTOR", null);
         assertThat(cuerpo(vicerrector).get("acciones"))
                 .extracting(JsonNode::asString)
-                .containsExactly("APROBAR_CONTENIDO");
+                .containsExactly("APROBAR_CONTENIDO", "AJUSTAR");
         assertThat(cuerpo(vicerrector).has("congelacion")).isFalse();
         contrato.validar(vicerrector);
         assertThat(cuerpo(pedir(get(FLUJO.formatted(PERIODO)), "RECTOR", null)).get("acciones"))
                 .isEmpty();
+    }
+
+    // F11-H01, D-127: MD-07 otra vez al aprobar, con cuántas quedan.
+    @Test
+    void dadasInconsistenciasAbiertas_cuandoSeAprueba_entonces409ConCuantasQuedan()
+            throws Exception {
+        enRevision(PERIODO);
+        MEMORIA.condiciones(new CondicionesDeRevision(true, false, Optional.of(HUELLA), 0, 2));
+
+        MvcResult resultado = aprobar(PERIODO, "VICERRECTOR");
+
+        assertCodigo(resultado, 409, "VALIDACIONOCS_INCONSISTENCIAS_ABIERTAS");
+        JsonNode detalle = cuerpo(resultado).get("detalles").get(0);
+        assertThat(detalle.get("campo").asString()).isEqualTo("inconsistencias");
+        contrato.validar(resultado);
+        MEMORIA.condiciones(new CondicionesDeRevision(true, false, Optional.of(HUELLA), 0, 0));
     }
 
     @Test
@@ -557,7 +573,7 @@ class FlujoContratoTest {
                 .isEqualTo("Falta la carga de un docente de Software.");
         assertThat(cuerpo.get("acciones"))
                 .extracting(JsonNode::asString)
-                .containsExactly("APROBAR_CONTENIDO");
+                .containsExactly("APROBAR_CONTENIDO", "AJUSTAR");
         JsonNode transiciones = cuerpo.get("transiciones");
         JsonNode ultima = transiciones.get(transiciones.size() - 1);
         assertThat(ultima.get("tipo").asString()).isEqualTo("VERSION_NUEVA");

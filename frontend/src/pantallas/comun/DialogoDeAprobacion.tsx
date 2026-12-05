@@ -7,7 +7,9 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogContentText from '@mui/material/DialogContentText';
 import DialogTitle from '@mui/material/DialogTitle';
+import Typography from '@mui/material/Typography';
 import { useCallback, useState } from 'react';
+import { Link as RouterLink } from 'react-router';
 import { AvisoDeError } from '../../errores/AvisoDeError';
 import { traducirError, type MensajeDeError } from '../../errores/traducir';
 import { aprobarContenido } from './flujo';
@@ -58,7 +60,23 @@ export function DialogoDeAprobacion({
         <DialogContentText id="texto-aprobar">
           {`La versión ${String(version)} queda congelada: es la que se firmará. Todo cambio posterior exigirá una versión nueva.`}
         </DialogContentText>
-        {aviso && <AvisoDeError mensaje={aviso} />}
+        {/* F11-H01: con inconsistencias abiertas no se aprueba; dice cuántas y lleva al panel. */}
+        {aviso && (
+          <AvisoDeError mensaje={aviso}>
+            {aviso.detalles.map((detalle) => (
+              <Typography variant="body2" key={detalle.campo + detalle.descripcion}>
+                {detalle.descripcion}
+              </Typography>
+            ))}
+            {aviso.detalles.some((detalle) => detalle.campo === 'inconsistencias') && (
+              <Typography variant="body2" sx={{ mt: 1 }}>
+                <RouterLink to={`/inconsistencias?periodo=${encodeURIComponent(periodo)}`}>
+                  Ir al panel de inconsistencias
+                </RouterLink>
+              </Typography>
+            )}
+          </AvisoDeError>
+        )}
       </DialogContent>
       <DialogActions>
         <Button ref={enfocar} onClick={alCerrar} disabled={enviando}>

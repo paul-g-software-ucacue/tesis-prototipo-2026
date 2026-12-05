@@ -140,6 +140,9 @@ class RepositorioConsolidacionIntegrationTest {
                 periodo,
                 CambioDeDistributivo.Accion.DISTRIBUTIVO_CONSOLIDADO,
                 MOMENTO.plusSeconds(3));
+        // F11-H01, D-127: un ajuste del Vicerrector no deja el consolidado desactualizado.
+        registrar(
+                periodo, CambioDeDistributivo.Accion.DISTRIBUTIVO_AJUSTADO, MOMENTO.plusSeconds(4));
 
         assertThat(repositorio.ultimoCambioDeAsignaciones(periodo)).contains(MOMENTO);
     }

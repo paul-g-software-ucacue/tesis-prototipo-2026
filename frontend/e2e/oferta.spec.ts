@@ -733,3 +733,77 @@ test('con el PDF fallido, el coordinador lo genera otra vez y es accesible', asy
   await expect(estado.getByRole('alert')).toHaveCount(0);
   await sinFallas(page);
 });
+
+// F11-H01, D-127: en la revisión, el Vicerrector ajusta el docente de cualquier carrera con un
+// motivo; el ajuste dice en qué versión quedó.
+const FLUJO_EN_REVISION = {
+  periodo: '2026-2',
+  etapa: 'EN_REVISION_VRA',
+  nombreDeEtapa: 'Revisión del Vicerrectorado',
+  version: 2,
+  parciales: [{ carrera: DS.codigo, enviado: true, pendienteDeConfirmar: false }],
+  acciones: ['APROBAR_CONTENIDO', 'AJUSTAR'],
+  transiciones: [],
+};
+
+test('el Vicerrector ajusta el docente con un motivo y ve en qué versión quedó', async ({
+  page,
+}) => {
+  const motivos: string[] = [];
+  await page.route('**/api/validacionocs/periodos/*/flujo', (ruta) =>
+    ruta.fulfill({ json: FLUJO_EN_REVISION }),
+  );
+  await page.route('**/api/generacion/periodos/*/oferta/*/*/sugerencia', (ruta) =>
+    ruta.fulfill({ json: SUGERENCIA }),
+  );
+  await page.route('**/api/generacion/periodos/*/ajustes/oferta/*/*/propuesta', async (ruta) => {
+    const { docente, motivo } = ruta.request().postDataJSON() as {
+      docente: string;
+      motivo: string;
+    };
+    motivos.push(motivo);
+    await ruta.fulfill({
+      json: {
+        guardada: true,
+        propuesta: {
+          asignatura: POO.codigo,
+          paralelo: 'A_NOCTURNA',
+          docente,
+          nombreDocente: 'PROPUESTO DEL SERVIDOR',
+          justificacion: 'AFINIDAD',
+          retirada: false,
+          horasSuficientes: true,
+        },
+        ajuste: { id: '0f8b5a8e-3c43-4f39-9a3d-6c1f8b7a2e10', version: 3, versionCreada: true },
+      },
+    });
+  });
+  await abrirOferta(page, [nocturna('A_NOCTURNA')]);
+
+  await expect(
+    page.getByText('Estás ajustando el distributivo en la revisión. Cada cambio pide un motivo.'),
+  ).toBeVisible();
+  const abrir = page.getByRole('button', { name: `Ajustar docente de ${POO.codigo} A_NOCTURNA` });
+  await abrir.click();
+  const dialogo = page.getByRole('dialog', { name: /^Docentes sugeridos para/ });
+  await expect(page.locator('.MuiDialog-container')).toHaveCSS('opacity', '1');
+  const motivo = dialogo.getByRole('textbox', { name: /Motivo del ajuste/ });
+  await motivo.fill('corto');
+  await dialogo.getByRole('button', { name: /^Ajustar a PERALTA/ }).click();
+
+  await expect(motivo).toHaveAttribute('aria-invalid', 'true');
+  await expect(dialogo.getByText(/^Escribe el motivo del ajuste/)).toBeVisible();
+  expect(motivos).toEqual([]);
+  await sinFallas(page);
+
+  await motivo.fill('Corrección pedida por el Consejo Académico');
+  await dialogo.getByRole('button', { name: /^Ajustar a PERALTA/ }).click();
+
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('status').filter({ hasText: 'Ajuste guardado' })).toHaveText(
+    'Ajuste guardado en la versión 3.',
+  );
+  expect(motivos).toEqual(['Corrección pedida por el Consejo Académico']);
+  await expect(abrir).toBeFocused();
+  await sinFallas(page);
+});
