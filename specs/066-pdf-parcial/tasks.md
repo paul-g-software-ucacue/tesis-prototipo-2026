@@ -256,10 +256,10 @@ description: "Tareas de F09-H01: generar el PDF del parcial al enviarlo"
   - shellcheck y Gitleaks.
 
   Commit, push y PR en borrador con `Refs #263`; marcarlo listo cuando el CI pase.
-- [ ] T034 Fusionar solo con la aprobación del autor. Después:
-  - verificar el despliegue en el equipo de demostración (2026-I muestra «Este envío no tiene PDF.»);
-  - la comprobación del autor (enviar un parcial en un periodo nuevo, descargar el PDF y medir SC-001);
-  - el PR de evidencia con `Closes #263`.
+- [X] T034 Fusionar solo con la aprobación del autor (fusionado el #304). Después:
+  - [X] verificar el despliegue en el equipo de demostración (2026-I muestra «Este envío no tiene PDF.»);
+  - [ ] la comprobación del autor (enviar un parcial en un periodo nuevo, descargar el PDF y medir SC-001);
+  - [X] el PR de evidencia con `Closes #263`.
 
 ---
 
