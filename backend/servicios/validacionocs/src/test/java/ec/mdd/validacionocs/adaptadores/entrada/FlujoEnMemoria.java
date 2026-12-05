@@ -64,6 +64,7 @@ final class FlujoEnMemoria {
 
     private CondicionesDeRevision condiciones = listo();
     private boolean sinDevolucion;
+    private boolean sinDevolucionEnRevision;
 
     /** Un consolidado que cumple todo lo que pide enviar a revisión (F10-H03). */
     static CondicionesDeRevision listo() {
@@ -81,6 +82,11 @@ final class FlujoEnMemoria {
      */
     void sinDevolucion() {
         sinDevolucion = true;
+    }
+
+    /** F11-H02: EN_REVISION_VRA con {@code admite_devolucion: false} en el periodo de prueba. */
+    void sinDevolucionEnRevision() {
+        sinDevolucionEnRevision = true;
     }
 
     /** Lo que Generación dirá del consolidado en el próximo envío a revisión. */
@@ -208,6 +214,7 @@ final class FlujoEnMemoria {
         resoluciones.clear();
         condiciones = listo();
         sinDevolucion = false;
+        sinDevolucionEnRevision = false;
         for (String periodo : List.of(PERIODO, CERRADO)) {
             Map<String, Boolean> carreras = new LinkedHashMap<>();
             carreras.put(DS, false);
@@ -381,6 +388,13 @@ final class FlujoEnMemoria {
                                 "(EN_CONSOLIDACION:(?:\\s*\\n\\s*\\w+:.*){4}\\s*\\n\\s*admite_devolucion:)"
                                         + " true",
                                 "$1 false");
+        String sinDevolverEnRevision =
+                new PlantillaSinUnidades()
+                        .texto()
+                        .replaceFirst(
+                                "(EN_REVISION_VRA:(?:\\s*\\n\\s*\\w+:.*){4}\\s*\\n\\s*admite_devolucion:)"
+                                        + " true",
+                                "$1 false");
         return new RepositorioConfiguracion() {
             @Override
             public void guardar(
@@ -399,6 +413,10 @@ final class FlujoEnMemoria {
 
             @Override
             public Optional<CargaGuardada> vigenteEn(String periodo, Instant instante) {
+                if (sinDevolucionEnRevision && PERIODO.equals(periodo)) {
+                    return Optional.of(
+                            new CargaGuardada(1, sinDevolverEnRevision, "admin.demo", CREADO));
+                }
                 if (sinDevolucion && PERIODO.equals(periodo)) {
                     return Optional.of(
                             new CargaGuardada(1, sinDevolverEnConsolidacion, "admin.demo", CREADO));

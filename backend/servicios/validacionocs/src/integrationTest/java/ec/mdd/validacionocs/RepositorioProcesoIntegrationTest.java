@@ -546,6 +546,44 @@ class RepositorioProcesoIntegrationTest {
                 .hasSize(1);
     }
 
+    // F11-H02, D-129: la devolución desde la revisión se guarda con su observación y se lee igual.
+    @Test
+    void dadaUnaDevolucionDesdeLaRevision_cuandoSeGuarda_entoncesSeLeeConSuObservacion() {
+        String periodo = periodo();
+        repositorio.crear(
+                ProcesoAprobacion.de(
+                        periodo,
+                        etapas().stream()
+                                .map(
+                                        una ->
+                                                una.tipo() == TipoDeEtapa.EN_REVISION_VRA
+                                                        ? new EtapaDelProceso(
+                                                                una.tipo(),
+                                                                true,
+                                                                una.nombre(),
+                                                                una.rol(),
+                                                                true)
+                                                        : una)
+                                .toList(),
+                        TipoDeEtapa.EN_REVISION_VRA,
+                        CREADO,
+                        java.util.Map.of("DS", EstadoDeEnvio.ENVIADO),
+                        List.of()),
+                AHORA);
+        ProcesoAprobacion proceso = repositorio.de(periodo).orElseThrow();
+
+        List<Transicion> nuevas =
+                proceso.devolverDeRevision(
+                        VICERRECTOR_EN_REVISION, MOTIVO, 1, HASH, AHORA.plusSeconds(60));
+        repositorio.guardar(proceso, nuevas);
+
+        ProcesoAprobacion leido = repositorio.de(periodo).orElseThrow();
+        assertThat(leido.estado()).isEqualTo(TipoDeEtapa.EN_CONSOLIDACION);
+        assertThat(leido.devolucionDeRevisionVigente()).contains(nuevas.getFirst());
+        assertThat(leido.devolucionDeRevisionVigente().orElseThrow().observacionDeRevision())
+                .contains(MOTIVO);
+    }
+
     // En las etapas de esta prueba, EN_REVISION_VRA es del VICERRECTOR.
     private static final Solicitante VICERRECTOR_EN_REVISION =
             new Solicitante("vicerrectorado.demo", Set.of("VICERRECTOR"), Optional.empty());

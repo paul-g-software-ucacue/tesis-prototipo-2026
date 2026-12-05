@@ -243,6 +243,18 @@ public final class RepositorioProcesoJdbc implements RepositorioProceso {
                                         .param("publicada", reforma.versionPublicada())
                                         .param("motivo", reforma.motivo().texto())
                                         .update());
+        // La observación de una devolución desde la revisión (F11-H02, D-129), solo de inserción.
+        transicion
+                .observacionDeRevision()
+                .ifPresent(
+                        observacion ->
+                                jdbc.sql(
+                                                "INSERT INTO validacionocs.devolucion_de_revision"
+                                                        + " (transicion_id, observacion) VALUES"
+                                                        + " (:id, :observacion)")
+                                        .param("id", id)
+                                        .param("observacion", observacion.texto())
+                                        .update());
     }
 
     private Optional<ProcesoAprobacion> leer(String consulta, String periodo) {
@@ -288,6 +300,7 @@ public final class RepositorioProcesoJdbc implements RepositorioProceso {
         Map<UUID, RechazoDelFirmante> rechazos = rechazos(periodo);
         Map<UUID, ResolucionOcs> resoluciones = resoluciones(periodo);
         Map<UUID, Reforma> reformas = reformas(periodo);
+        Map<UUID, Observacion> deRevision = devolucionesDeRevision(periodo);
         // El orden de inserción dentro de un mismo momento: el envío antes que su paso de etapa.
         return jdbc.sql(
                         "SELECT id, tipo, desde, hacia, carrera, version, hash, quien, momento"
@@ -313,8 +326,27 @@ public final class RepositorioProcesoJdbc implements RepositorioProceso {
                                         Optional.ofNullable(
                                                 resoluciones.get(fila.getObject("id", UUID.class))),
                                         Optional.ofNullable(
-                                                reformas.get(fila.getObject("id", UUID.class)))))
+                                                reformas.get(fila.getObject("id", UUID.class))),
+                                        Optional.ofNullable(
+                                                deRevision.get(fila.getObject("id", UUID.class)))))
                 .list();
+    }
+
+    private Map<UUID, Observacion> devolucionesDeRevision(String periodo) {
+        Map<UUID, Observacion> porTransicion = new HashMap<>();
+        jdbc.sql(
+                        "SELECT d.transicion_id, d.observacion"
+                                + " FROM validacionocs.devolucion_de_revision d"
+                                + " JOIN validacionocs.transicion t ON t.id = d.transicion_id"
+                                + " WHERE t.periodo = :periodo")
+                .param("periodo", periodo)
+                .query(
+                        (fila, numero) ->
+                                porTransicion.put(
+                                        fila.getObject("transicion_id", UUID.class),
+                                        new Observacion(fila.getString("observacion"))))
+                .list();
+        return porTransicion;
     }
 
     private Map<UUID, Reforma> reformas(String periodo) {

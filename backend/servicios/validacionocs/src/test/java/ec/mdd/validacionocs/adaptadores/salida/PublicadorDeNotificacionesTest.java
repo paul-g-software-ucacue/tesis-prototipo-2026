@@ -114,6 +114,31 @@ class PublicadorDeNotificacionesTest {
                 .isEqualTo(Map.of("rol", "COORDINADOR_CARRERA", "carrera", "DS"));
     }
 
+    // F11-H02, D-129: un mensaje al rol de EN_CONSOLIDACION, sin carrera ni consulta a Académico.
+    @Test
+    void dadaUnaDevolucionDesdeLaRevision_cuandoSeNotifica_entoncesUnMensajeSinCarrera() {
+        Transicion devolucion =
+                Transicion.devolucionDeRevision(
+                        1,
+                        HASH,
+                        "vicerrectorado.demo",
+                        MOMENTO,
+                        new Observacion("Rehaz la justificación de Software."));
+
+        publicador.notificar(proceso(), List.of(devolucion));
+
+        assertThat(consultas).hasValue(0);
+        EventoEntreProcesos evento = (EventoEntreProcesos) publicados.getFirst();
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> mensajes =
+                (List<Map<String, Object>>) evento.contenido().get("mensajes");
+        assertThat(mensajes).hasSize(1);
+        assertThat(mensajes.getFirst().get("destino"))
+                .isEqualTo(Map.of("rol", "RESPONSABLE_CONSOLIDACION"));
+        assertThat(mensajes.getFirst().get("detalle"))
+                .isEqualTo("Observación: «Rehaz la justificación de Software.»");
+    }
+
     @Test
     void dadasDosTransiciones_cuandoSeNotifican_entoncesUnEventoPorCadaUna() {
         Transicion envio =

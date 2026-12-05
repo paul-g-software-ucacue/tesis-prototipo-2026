@@ -9,6 +9,7 @@ import ec.mdd.validacionocs.dominio.ArchivoIlegible;
 import ec.mdd.validacionocs.dominio.CarreraRepetida;
 import ec.mdd.validacionocs.dominio.ConsolidadoDesactualizado;
 import ec.mdd.validacionocs.dominio.DevolucionDesactivada;
+import ec.mdd.validacionocs.dominio.DevolucionFueraDeLaRevision;
 import ec.mdd.validacionocs.dominio.EtapaConOperacionPropia;
 import ec.mdd.validacionocs.dominio.EtapaNoAdmiteAprobacion;
 import ec.mdd.validacionocs.dominio.EtapaNoAdmiteDevolucion;
@@ -30,6 +31,7 @@ import ec.mdd.validacionocs.dominio.RequiereVersionNueva;
 import ec.mdd.validacionocs.dominio.ResolucionDemasiadoGrande;
 import ec.mdd.validacionocs.dominio.ResolucionFueraDeRango;
 import ec.mdd.validacionocs.dominio.ResolucionNoEsPdf;
+import ec.mdd.validacionocs.dominio.RevisionSinDevolucion;
 import ec.mdd.validacionocs.dominio.SinConsolidar;
 import ec.mdd.validacionocs.dominio.SinInforme;
 import ec.mdd.validacionocs.puertos.entrada.ConfiguracionInvalida;
@@ -208,6 +210,22 @@ class ErroresValidacionocs implements CatalogoDeErrores {
                         409,
                         "Etapa sin reforma",
                         "Solo se reforma un distributivo publicado."),
+                // Devolver desde la revisión fuera de EN_REVISION_VRA o sin que la configuración lo
+                // admita (F11-H02, D-129).
+                EntradaCatalogo.de(
+                        DevolucionFueraDeLaRevision.class,
+                        "VALIDACIONOCS_DEVOLUCION_FUERA_DE_LA_REVISION",
+                        409,
+                        "Fuera de la revisión",
+                        "El distributivo no está en revisión del Vicerrectorado: no se puede devolver"
+                                + " desde ahí. Recarga el estado del flujo."),
+                EntradaCatalogo.de(
+                        RevisionSinDevolucion.class,
+                        "VALIDACIONOCS_REVISION_SIN_DEVOLUCION",
+                        409,
+                        "Devolución desactivada",
+                        "La configuración del flujo de este distributivo no admite devolver desde la"
+                                + " revisión a la consolidación."),
                 EntradaCatalogo.de(
                         MotivoDeReformaInvalido.class,
                         "VALIDACIONOCS_MOTIVO_DE_REFORMA_INVALIDO",
@@ -300,15 +318,28 @@ class ErroresValidacionocs implements CatalogoDeErrores {
                                 "VALIDACIONOCS_OBSERVACION_INVALIDA",
                                 400,
                                 "Observación no válida",
-                                "Cada carrera devuelta lleva una observación de 10 a 500"
+                                "La observación de una devolución tiene de 10 a 500"
                                         + " caracteres."),
+                        // F11-H02: la devolución desde la revisión no nombra carrera.
                         error ->
                                 List.of(
-                                        new DetalleRespuesta(
-                                                "carrera",
-                                                "Revisa la observación de "
-                                                        + error.carrera()
-                                                        + ": de 10 a 500 caracteres."))),
+                                        error.carrera()
+                                                .map(
+                                                        carrera ->
+                                                                new DetalleRespuesta(
+                                                                        "carrera",
+                                                                        "Revisa la observación de "
+                                                                                + carrera
+                                                                                + ": de 10 a 500"
+                                                                                + " caracteres."))
+                                                .orElseGet(
+                                                        () ->
+                                                                new DetalleRespuesta(
+                                                                        "observacion",
+                                                                        "Escribe qué hay que"
+                                                                                + " corregir, de 10"
+                                                                                + " a 500"
+                                                                                + " caracteres.")))),
                 EntradaCatalogo.conDetalles(
                         ParcialNoEnviado.class,
                         new DefinicionDeCodigo(

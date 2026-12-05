@@ -21,7 +21,7 @@ class ObservacionTest {
         assertThatThrownBy(() -> DevolucionDeParcial.de("DS", "a".repeat(9)))
                 .isInstanceOf(ObservacionInvalida.class)
                 .extracting(error -> ((ObservacionInvalida) error).carrera())
-                .isEqualTo("DS");
+                .isEqualTo(java.util.Optional.of("DS"));
         assertThatThrownBy(() -> DevolucionDeParcial.de("DS", "   " + "a".repeat(9) + "   "))
                 .isInstanceOf(ObservacionInvalida.class);
         assertThatThrownBy(() -> DevolucionDeParcial.de("DS", " ".repeat(20)))

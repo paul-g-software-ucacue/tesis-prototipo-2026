@@ -511,7 +511,7 @@ solo_el_vicerrector() {
     [[ $(pasos_de_aprobacion) == 0 ]] || return 1
     iniciar "$VICERRECTOR"
     pedir GET "$FLUJO" "Bearer $token"
-    [[ $(jq -c '.acciones' <<<"$cuerpo") == '["APROBAR_CONTENIDO","AJUSTAR"]' && $(jq -r '.congelacion // empty' <<<"$cuerpo") == '' ]]
+    [[ $(jq -c '.acciones' <<<"$cuerpo") == '["APROBAR_CONTENIDO","AJUSTAR","DEVOLVER_CONSOLIDADO"]' && $(jq -r '.congelacion // empty' <<<"$cuerpo") == '' ]]
 }
 
 # --- 3. El Vicerrector aprueba: CONGELADO_EN_FIRMA, la versión congelada con el hash del envío ---

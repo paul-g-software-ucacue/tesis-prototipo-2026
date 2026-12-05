@@ -114,6 +114,22 @@ export function iniciarReforma(periodo: string, motivo: string) {
 }
 
 export type ReformaDelDistributivo = components['schemas']['ReformaDelDistributivo'];
+
+/**
+ * Devuelve el consolidado desde la revisión del Vicerrectorado a consolidación (F11-H02, D-129),
+ * con una observación de 10 a 500 caracteres. La versión y sus ajustes se conservan. El servidor
+ * exige el permiso y el rol de la revisión.
+ */
+export function devolverDesdeLaRevision(periodo: string, observacion: string) {
+  return llamar(
+    apiValidacionocs.POST('/api/validacionocs/periodos/{periodo}/devolucion-de-revision', {
+      params: { path: { periodo } },
+      body: { observacion },
+    }),
+  );
+}
+
+export type DevolucionDeRevisionDelFlujo = components['schemas']['DevolucionDeRevisionDelFlujo'];
 // F12-H03 (D-114): el plazo de la etapa actual y las etapas activas.
 export type PlazoDeLaEtapa = components['schemas']['PlazoDeLaEtapa'];
 export type EtapaDelDistributivo = components['schemas']['EtapaDelDistributivo'];

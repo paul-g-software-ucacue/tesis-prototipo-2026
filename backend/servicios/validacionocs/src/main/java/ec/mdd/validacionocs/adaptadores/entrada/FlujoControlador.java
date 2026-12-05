@@ -5,6 +5,7 @@ import ec.mdd.plataforma.errores.nucleo.CarreraSinIndicar;
 import ec.mdd.validacionocs.adaptadores.entrada.api.AccionDelFlujo;
 import ec.mdd.validacionocs.adaptadores.entrada.api.AprobacionApi;
 import ec.mdd.validacionocs.adaptadores.entrada.api.CongelacionDeLaVersion;
+import ec.mdd.validacionocs.adaptadores.entrada.api.DevolucionDeRevisionDelFlujo;
 import ec.mdd.validacionocs.adaptadores.entrada.api.DevolucionDelParcial;
 import ec.mdd.validacionocs.adaptadores.entrada.api.EstadoDelFlujo;
 import ec.mdd.validacionocs.adaptadores.entrada.api.EtapaDelDistributivo;
@@ -15,11 +16,14 @@ import ec.mdd.validacionocs.adaptadores.entrada.api.RechazoEnFirmaDelFlujo;
 import ec.mdd.validacionocs.adaptadores.entrada.api.ReformaDelDistributivo;
 import ec.mdd.validacionocs.adaptadores.entrada.api.ResolucionDelOcs;
 import ec.mdd.validacionocs.adaptadores.entrada.api.SolicitudDeDevolucion;
+import ec.mdd.validacionocs.adaptadores.entrada.api.SolicitudDeDevolucionDeRevision;
 import ec.mdd.validacionocs.adaptadores.entrada.api.SolicitudDeReforma;
 import ec.mdd.validacionocs.adaptadores.entrada.api.TipoDeEtapa;
 import ec.mdd.validacionocs.adaptadores.entrada.api.TransicionDelFlujo;
 import ec.mdd.validacionocs.adaptadores.entrada.api.UltimoEnvio;
 import ec.mdd.validacionocs.dominio.DevolucionDeParcial;
+import ec.mdd.validacionocs.dominio.Observacion;
+import ec.mdd.validacionocs.dominio.ObservacionInvalida;
 import ec.mdd.validacionocs.dominio.ParcialDeOtraCarrera;
 import ec.mdd.validacionocs.dominio.RolDeOtraEtapa;
 import ec.mdd.validacionocs.dominio.Solicitante;
@@ -28,6 +32,7 @@ import ec.mdd.validacionocs.puertos.entrada.AprobarContenido;
 import ec.mdd.validacionocs.puertos.entrada.AvanzarEtapa;
 import ec.mdd.validacionocs.puertos.entrada.ConsultarFlujo;
 import ec.mdd.validacionocs.puertos.entrada.DescargarResolucion;
+import ec.mdd.validacionocs.puertos.entrada.DevolverDesdeLaRevision;
 import ec.mdd.validacionocs.puertos.entrada.DevolverParciales;
 import ec.mdd.validacionocs.puertos.entrada.EnviarARevision;
 import ec.mdd.validacionocs.puertos.entrada.EnviarParcial;
@@ -72,6 +77,7 @@ class FlujoControlador implements AprobacionApi {
     private final DescargarResolucion descargar;
     private final PublicarDistributivo publicar;
     private final IniciarReforma reformar;
+    private final DevolverDesdeLaRevision devolverDesdeLaRevision;
 
     FlujoControlador(
             ConsultarFlujo consultar,
@@ -83,7 +89,8 @@ class FlujoControlador implements AprobacionApi {
             RegistrarResolucion registrar,
             DescargarResolucion descargar,
             PublicarDistributivo publicar,
-            IniciarReforma reformar) {
+            IniciarReforma reformar,
+            DevolverDesdeLaRevision devolverDesdeLaRevision) {
         this.consultar = consultar;
         this.enviar = enviar;
         this.avanzar = avanzar;
@@ -94,6 +101,7 @@ class FlujoControlador implements AprobacionApi {
         this.descargar = descargar;
         this.publicar = publicar;
         this.reformar = reformar;
+        this.devolverDesdeLaRevision = devolverDesdeLaRevision;
     }
 
     @Override
@@ -200,6 +208,27 @@ class FlujoControlador implements AprobacionApi {
         return ResponseEntity.ok(
                 respuesta(
                         sinPermiso(() -> reformar.iniciar(periodo, solicitud.getMotivo(), quien))));
+    }
+
+    // F11-H02, D-129: el permiso de la matriz D-16 y, en el dominio, el rol de EN_REVISION_VRA. La
+    // observación se valida al armarla, antes del dominio, como en la devolución de parciales.
+    @Override
+    @PreAuthorize("hasAuthority('PERMISO_DISTRIBUTIVO:APROBACION')")
+    public ResponseEntity<EstadoDelFlujo> devolverDesdeLaRevision(
+            String periodo, SolicitudDeDevolucionDeRevision solicitud) {
+        Solicitante quien = solicitante(true);
+        Observacion observacion;
+        try {
+            observacion = new Observacion(solicitud.getObservacion());
+        } catch (IllegalArgumentException invalida) {
+            throw new ObservacionInvalida();
+        }
+        return ResponseEntity.ok(
+                respuesta(
+                        sinPermiso(
+                                () ->
+                                        devolverDesdeLaRevision.devolverDesdeLaRevision(
+                                                periodo, observacion, quien))));
     }
 
     // F15-H01: con el permiso de leer la resolución (D-16, D-107), el PDF con su nombre.
@@ -322,6 +351,15 @@ class FlujoControlador implements AprobacionApi {
                                                 una.motivo(),
                                                 una.iniciadaPor(),
                                                 una.iniciadaEn().atOffset(ZoneOffset.UTC))));
+        // F11-H02, D-129: la observación del Vicerrector, para todo el que lee el flujo.
+        flujo.devolucionDeRevision()
+                .ifPresent(
+                        una ->
+                                respuesta.devolucionDeRevision(
+                                        new DevolucionDeRevisionDelFlujo(
+                                                una.por(),
+                                                una.en().atOffset(ZoneOffset.UTC),
+                                                una.observacion())));
         // F12-H03: el plazo de la etapa actual y las etapas activas, para todo el que lee el flujo.
         flujo.plazo()
                 .ifPresent(
@@ -389,6 +427,11 @@ class FlujoControlador implements AprobacionApi {
                         transicion.quien(),
                         transicion.momento().atOffset(ZoneOffset.UTC));
         transicion.carrera().ifPresent(respuesta::carrera);
+        // F11-H02: la observación de la devolución desde la revisión queda en el historial.
+        transicion
+                .observacionDeRevision()
+                .map(Observacion::texto)
+                .ifPresent(respuesta::observacion);
         return respuesta;
     }
 }

@@ -119,6 +119,13 @@ jobs:
         shell: bash
         run: deploy/probar_ajuste_revision.sh
 
+      # F11-H02: el Vicerrector devuelve el consolidado desde la revisión con una observación (D-129):
+      # la observación inválida, los demás roles, la transición, la bitácora, la notificación y el
+      # nuevo envío a revisión.
+      - name: Devolución desde la revisión
+        shell: bash
+        run: deploy/probar_devolucion_revision.sh
+
       # F09-H01: cada envío de un parcial genera su PDF/A sin firma; veraPDF lo da conforme, la
       # bitácora tiene una entrada por PDF y, con los documentos sin escritura, «Generar el PDF» (D-126).
       - name: PDF del parcial

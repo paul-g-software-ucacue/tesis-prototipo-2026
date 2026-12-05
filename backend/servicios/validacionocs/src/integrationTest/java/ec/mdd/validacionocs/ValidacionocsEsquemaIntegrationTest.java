@@ -196,6 +196,72 @@ class ValidacionocsEsquemaIntegrationTest {
                 .update();
     }
 
+    // F11-H02, V11: la devolución desde la revisión, con su observación recortada de 10 a 500.
+    @Test
+    void
+            dadaUnaDevolucionDeRevision_cuandoSeGuardaConSuTransicion_entoncesQuedaYSuObservacionSeExige() {
+        try (PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.7-alpine")) {
+            postgres.start();
+            DataSource dataSource =
+                    new DriverManagerDataSource(
+                            postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
+            new ValidacionocsFlywayConfig().flywayValidacionocs(dataSource).migrate();
+            JdbcClient jdbc = JdbcClient.create(dataSource);
+            jdbc.sql(
+                            "insert into validacionocs.proceso_aprobacion (periodo, estado, etapas,"
+                                    + " distributivo_creado_en, creado_en) values ('2026-I',"
+                                    + " 'EN_CONSOLIDACION', '[]'::jsonb, now(), now())")
+                    .update();
+
+            UUID transicion = transicionDeDevolucionDeRevision(jdbc);
+            devolucionDeRevision(jdbc, transicion, "Rehaz la justificación de Software.");
+
+            assertThat(
+                            jdbc.sql(
+                                            "select observacion from"
+                                                    + " validacionocs.devolucion_de_revision"
+                                                    + " where transicion_id = :id")
+                                    .param("id", transicion)
+                                    .query(String.class)
+                                    .single())
+                    .isEqualTo("Rehaz la justificación de Software.");
+            assertThatThrownBy(
+                            () ->
+                                    devolucionDeRevision(
+                                            jdbc,
+                                            transicionDeDevolucionDeRevision(jdbc),
+                                            "   corta   "))
+                    .isInstanceOf(DataAccessException.class);
+            assertThatThrownBy(
+                            () ->
+                                    devolucionDeRevision(
+                                            jdbc, transicion, "Otra observación con su largo."))
+                    .isInstanceOf(DataAccessException.class);
+        }
+    }
+
+    private static UUID transicionDeDevolucionDeRevision(JdbcClient jdbc) {
+        UUID id = UUID.randomUUID();
+        jdbc.sql(
+                        "insert into validacionocs.transicion (id, periodo, tipo, desde, hacia,"
+                                + " version, hash, quien, momento) values (:id, '2026-I',"
+                                + " 'DEVOLUCION_DE_REVISION', 'EN_REVISION_VRA',"
+                                + " 'EN_CONSOLIDACION', 2, :hash, 'vicerrectorado.demo', now())")
+                .param("id", id)
+                .param("hash", "d".repeat(64))
+                .update();
+        return id;
+    }
+
+    private static void devolucionDeRevision(JdbcClient jdbc, UUID transicion, String observacion) {
+        jdbc.sql(
+                        "insert into validacionocs.devolucion_de_revision (transicion_id,"
+                                + " observacion) values (:id, :observacion)")
+                .param("id", transicion)
+                .param("observacion", observacion)
+                .update();
+    }
+
     // F12-H03, V9: un vencimiento por llegada a la etapa, y la advertencia con la carga.
     @Test
     void dadoUnVencimiento_cuandoSeGuarda_entoncesQuedaUnoPorLlegadaYSusReglasSeExigen() {

@@ -24,5 +24,11 @@ public enum TipoDeTransicion {
     VERSION_NUEVA,
 
     /** El Vicerrector inició una reforma del distributivo publicado (F18-H02, D-113). */
-    REFORMA
+    REFORMA,
+
+    /**
+     * El rol de EN_REVISION_VRA devolvió el distributivo a EN_CONSOLIDACION con una observación
+     * sobre el consolidado, sin versión nueva (F11-H02, D-129).
+     */
+    DEVOLUCION_DE_REVISION
 }

@@ -52,8 +52,15 @@ class PermisosValidacionocsTest {
     void dadoElContrato_cuandoSeVerificaCadaOperacion_entoncesExigeSuPermiso() {
         assertThat(verificador.operaciones())
                 .extracting(VerificadorDePermisos.OperacionProtegida::toString)
-                // F18-H02: iniciar la reforma, con DISTRIBUTIVO:APROBACION (D-113).
-                .hasSize(12)
+                // F18-H02: iniciar la reforma, con DISTRIBUTIVO:APROBACION (D-113). F11-H02:
+                // devolver
+                // desde la revisión, con el mismo permiso (D-129).
+                .hasSize(13)
+                .anySatisfy(
+                        operacion ->
+                                assertThat(operacion)
+                                        .contains("/devolucion-de-revision")
+                                        .contains("DISTRIBUTIVO:APROBACION"))
                 .anySatisfy(
                         operacion ->
                                 assertThat(operacion)
@@ -105,6 +112,7 @@ class PermisosValidacionocsTest {
             when(servicio.enviarARevision(anyString(), any())).thenReturn(fijo);
             when(servicio.devolver(anyString(), any(), any())).thenReturn(fijo);
             when(servicio.aprobarContenido(anyString(), any())).thenReturn(fijo);
+            when(servicio.devolverDesdeLaRevision(anyString(), any(), any())).thenReturn(fijo);
             return servicio;
         }
 

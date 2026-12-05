@@ -32,6 +32,8 @@ import java.util.OptionalInt;
  * @param reforma la reforma en curso, si la hay (F18-H02)
  * @param plazo el plazo de la etapa actual, salvo en PUBLICADO (F12-H03)
  * @param etapas las etapas activas de la configuración del distributivo, en orden (F12-H03)
+ * @param devolucionDeRevision la última devolución desde la revisión, hasta que el distributivo
+ *     vuelve a EN_REVISION_VRA (F11-H02, D-129)
  */
 public record FlujoDelDistributivo(
         String periodo,
@@ -47,10 +49,12 @@ public record FlujoDelDistributivo(
         Optional<Publicacion> publicacion,
         Optional<ReformaEnCurso> reforma,
         Optional<PlazoDeLaEtapa> plazo,
-        List<EtapaDelDistributivo> etapas) {
+        List<EtapaDelDistributivo> etapas,
+        Optional<Devolucion> devolucionDeRevision) {
 
     /** Exige los datos y copia las listas. */
     public FlujoDelDistributivo {
+        Objects.requireNonNull(devolucionDeRevision, "devolucionDeRevision");
         Objects.requireNonNull(periodo, "periodo");
         Objects.requireNonNull(etapa, "etapa");
         Objects.requireNonNull(congelacion, "congelacion");
@@ -63,6 +67,40 @@ public record FlujoDelDistributivo(
         parciales = List.copyOf(parciales);
         acciones = List.copyOf(acciones);
         transiciones = List.copyOf(transiciones);
+    }
+
+    /** Un flujo sin devolución desde la revisión, como antes de F11-H02. */
+    public FlujoDelDistributivo(
+            String periodo,
+            TipoDeEtapa etapa,
+            String nombreDeEtapa,
+            int version,
+            List<Parcial> parciales,
+            List<AccionDelProceso> acciones,
+            List<Transicion> transiciones,
+            Optional<Congelacion> congelacion,
+            Optional<RechazoEnFirma> rechazoEnFirma,
+            Optional<Resolucion> resolucion,
+            Optional<Publicacion> publicacion,
+            Optional<ReformaEnCurso> reforma,
+            Optional<PlazoDeLaEtapa> plazo,
+            List<EtapaDelDistributivo> etapas) {
+        this(
+                periodo,
+                etapa,
+                nombreDeEtapa,
+                version,
+                parciales,
+                acciones,
+                transiciones,
+                congelacion,
+                rechazoEnFirma,
+                resolucion,
+                publicacion,
+                reforma,
+                plazo,
+                etapas,
+                Optional.empty());
     }
 
     /** Un flujo sin su plazo ni sus etapas, como antes de F12-H03. */
@@ -312,7 +350,8 @@ public record FlujoDelDistributivo(
     public record UltimoEnvio(java.util.UUID id, boolean conPdf) {}
 
     /**
-     * La última devolución de un parcial (F12-H05, FR-015).
+     * La última devolución de un parcial (F12-H05, FR-015), o la devolución desde la revisión
+     * vigente (F11-H02, D-129).
      *
      * @param por quién lo devolvió
      * @param en cuándo

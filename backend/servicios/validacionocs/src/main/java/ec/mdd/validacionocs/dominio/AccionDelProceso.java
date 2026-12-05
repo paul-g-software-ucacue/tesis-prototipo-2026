@@ -19,5 +19,10 @@ public enum AccionDelProceso {
     /** Iniciar una reforma del distributivo publicado, desde PUBLICADO (F18-H02). */
     INICIAR_REFORMA,
     /** Ajustar el consolidado con un motivo, en EN_REVISION_VRA (F11-H01, D-127). */
-    AJUSTAR
+    AJUSTAR,
+    /**
+     * Devolver el distributivo a EN_CONSOLIDACION con una observación, desde EN_REVISION_VRA
+     * (F11-H02, D-129).
+     */
+    DEVOLVER_CONSOLIDADO
 }

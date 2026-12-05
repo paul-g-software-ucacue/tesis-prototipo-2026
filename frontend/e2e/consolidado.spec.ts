@@ -957,3 +957,99 @@ test('el Vicerrector ve los ajustes de la revisión y no aprueba con inconsisten
     page.getByRole('heading', { level: 1, name: 'Panel de inconsistencias' }),
   ).toBeVisible();
 });
+
+// F11-H02, D-129: el Vicerrector devuelve el consolidado a consolidación con una observación, con
+// el teclado; una corta muestra el error junto al campo. axe-core con el diálogo abierto, con el
+// error y con el aviso de la observación en la tarjeta (SC-008).
+test('el Vicerrector devuelve el consolidado con una observación y es accesible', async ({
+  page,
+}) => {
+  const OBSERVACION = 'Rehaz la justificación de Software.';
+  let devuelto = false;
+  let cuerpo = '';
+  const flujo = () => ({
+    periodo: '2026-2',
+    etapa: devuelto ? 'EN_CONSOLIDACION' : 'EN_REVISION_VRA',
+    nombreDeEtapa: devuelto ? 'Consolidación' : 'Revisión del Vicerrectorado',
+    version: 1,
+    parciales: [{ carrera: 'TDS', enviado: true, pendienteDeConfirmar: false }],
+    acciones: devuelto ? [] : ['APROBAR_CONTENIDO', 'DEVOLVER_CONSOLIDADO'],
+    transiciones: [],
+    ...(devuelto
+      ? {
+          devolucionDeRevision: {
+            por: 'vicerrectorado.demo',
+            en: '2026-11-21T15:30:00Z',
+            observacion: OBSERVACION,
+          },
+        }
+      : {}),
+  });
+  await page.route('**/api/validacionocs/periodos/*/flujo', (ruta) =>
+    ruta.fulfill({ json: flujo() }),
+  );
+  await page.route('**/api/validacionocs/periodos/*/devolucion-de-revision', async (ruta) => {
+    cuerpo = ruta.request().postData() ?? '';
+    devuelto = true;
+    await ruta.fulfill({ json: flujo() });
+  });
+  await page.route('**/api/generacion/periodos/*/ajustes', (ruta) =>
+    ruta.fulfill({ json: { version: 1, ajustes: [] } }),
+  );
+  await abrirConsolidado(
+    page,
+    () => ({
+      periodo: '2026-2',
+      creado: true,
+      modificable: true,
+      enRevision: !devuelto,
+      version: 1,
+      desactualizado: false,
+      carreras: [
+        {
+          carrera: 'TDS',
+          estado: 'ENVIADO',
+          paralelos: 3,
+          propuestos: 3,
+          completo: true,
+          horas: HORAS,
+        },
+      ],
+      totales: HORAS,
+      abiertas: { duras: 0, blandas: 0 },
+      consolidacion: { por: 'consolidacion.demo', en: '2026-11-02T15:00:00Z' },
+    }),
+    VICERRECTORADO,
+  );
+  const estado = page.getByRole('region', { name: 'Estado del distributivo' });
+  await expect(estado).toContainText('Revisión del Vicerrectorado · versión 1');
+
+  await page.getByRole('button', { name: 'Devolver a consolidación' }).focus();
+  await page.keyboard.press('Enter');
+  const dialogo = page.getByRole('dialog', { name: 'Devolver a consolidación' });
+  await expect(dialogo.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+  await expect(page.locator('.MuiDialog-container')).toHaveCSS('opacity', '1');
+  await sinFallas(page);
+  // Con el teclado: de «Cancelar» a la observación; una corta deja el error junto al campo.
+  await page.keyboard.press('Shift+Tab');
+  const campo = dialogo.getByLabel(/Observación/);
+  await expect(campo).toBeFocused();
+  await page.keyboard.type('corta');
+  await expect(campo).toHaveAttribute('aria-invalid', 'true');
+  await expect(dialogo).toContainText('Escribe qué hay que corregir, de 10 a 500 caracteres.');
+  await expect(dialogo.getByRole('button', { name: 'Devolver' })).toBeDisabled();
+  await sinFallas(page);
+  await campo.fill(OBSERVACION);
+  await dialogo.getByRole('button', { name: 'Devolver' }).focus();
+  await page.keyboard.press('Enter');
+
+  await expect(estado).toContainText('Consolidación · versión 1');
+  await expect(
+    estado.getByRole('note', {
+      name: 'Devuelto desde la revisión por vicerrectorado.demo el 21/11/26, 10:30',
+    }),
+  ).toContainText(OBSERVACION);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(JSON.parse(cuerpo)).toEqual({ observacion: OBSERVACION });
+  await sinFallas(page);
+});

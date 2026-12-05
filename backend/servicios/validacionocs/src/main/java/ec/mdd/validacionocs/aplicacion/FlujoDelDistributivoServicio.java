@@ -5,6 +5,7 @@ import ec.mdd.validacionocs.dominio.DevolucionDeParcial;
 import ec.mdd.validacionocs.dominio.EstadoDeEnvio;
 import ec.mdd.validacionocs.dominio.EstadoDelPeriodo;
 import ec.mdd.validacionocs.dominio.EtapaDelProceso;
+import ec.mdd.validacionocs.dominio.Observacion;
 import ec.mdd.validacionocs.dominio.ParcialesPendientes;
 import ec.mdd.validacionocs.dominio.Plazo;
 import ec.mdd.validacionocs.dominio.PlazosDeEtapas;
@@ -16,6 +17,7 @@ import ec.mdd.validacionocs.dominio.Transicion;
 import ec.mdd.validacionocs.puertos.entrada.AprobarContenido;
 import ec.mdd.validacionocs.puertos.entrada.AvanzarEtapa;
 import ec.mdd.validacionocs.puertos.entrada.ConsultarFlujo;
+import ec.mdd.validacionocs.puertos.entrada.DevolverDesdeLaRevision;
 import ec.mdd.validacionocs.puertos.entrada.DevolverParciales;
 import ec.mdd.validacionocs.puertos.entrada.EnviarARevision;
 import ec.mdd.validacionocs.puertos.entrada.EnviarParcial;
@@ -62,6 +64,7 @@ public final class FlujoDelDistributivoServicio
                 AvanzarEtapa,
                 EnviarARevision,
                 DevolverParciales,
+                DevolverDesdeLaRevision,
                 AprobarContenido {
 
     private final Distributivo distributivo;
@@ -298,6 +301,41 @@ public final class FlujoDelDistributivoServicio
         return vista(proceso, actual, quien);
     }
 
+    // F11-H02, D-129: sin orden a Generación, porque no hay versión nueva ni parciales que marcar.
+    // Primero el dominio sin bloqueo, para que un intento rechazado no lea el hash. Después, con
+    // el proceso bloqueado (D-83), el agregado comprueba otra vez: de dos operaciones simultáneas,
+    // la segunda encuentra el distributivo fuera de la revisión.
+    @Override
+    public FlujoDelDistributivo devolverDesdeLaRevision(
+            String periodo, Observacion observacion, Solicitante quien) {
+        exigirAbierto(periodo);
+        DistributivoActual actual = actual(periodo);
+        transaccion
+                .ejecutar(() -> proceso(periodo, actual, false))
+                .validarDevolucionDeRevision(quien);
+        String hashDelDistributivo = distributivo.hash(periodo);
+        ProcesoAprobacion proceso =
+                transaccion.ejecutar(
+                        () -> {
+                            ProcesoAprobacion bloqueado = proceso(periodo, actual, true);
+                            List<Transicion> nuevas =
+                                    bloqueado.devolverDeRevision(
+                                            quien,
+                                            observacion,
+                                            actual.version(),
+                                            hashDelDistributivo,
+                                            reloj.instant());
+                            procesos.guardar(bloqueado, nuevas);
+                            notificacion.notificar(bloqueado, nuevas);
+                            nuevas.forEach(
+                                    una ->
+                                            registro.registrar(
+                                                    cambio(periodo, una, Optional.empty())));
+                            return bloqueado;
+                        });
+        return vista(proceso, actual, quien);
+    }
+
     // F13-H01, D-100: todo paso hacia CONGELADO_EN_FIRMA congela antes la versión; el hash es el
     // mismo del distributivo.
     private String hashAlAvanzar(String periodo, ProcesoAprobacion leido) {
@@ -400,6 +438,17 @@ public final class FlujoDelDistributivoServicio
                     detalle,
                     Map.of("estado", transicion.desde().name(), "parcial", "PENDIENTE"),
                     Map.of("estado", transicion.hacia().name(), "parcial", "ENVIADO"));
+        }
+        // F11-H02, D-129: la devolución desde la revisión, con su observación (D-95).
+        if (transicion.tipo() == TipoDeTransicion.DEVOLUCION_DE_REVISION) {
+            detalle.put("observacion", transicion.observacionDeRevision().orElseThrow().texto());
+            return new CambioDeFlujo(
+                    transicion.momento(),
+                    transicion.quien(),
+                    CambioDeFlujo.Accion.DISTRIBUTIVO_DEVUELTO,
+                    detalle,
+                    Map.of("estado", transicion.desde().name()),
+                    Map.of("estado", transicion.hacia().name()));
         }
         if (transicion.tipo() == TipoDeTransicion.DEVOLUCION) {
             Map<String, Object> devueltos = new LinkedHashMap<>();
@@ -610,7 +659,19 @@ public final class FlujoDelDistributivoServicio
                                                                         transicion.quien(),
                                                                         transicion.momento()))),
                 plazo(proceso, plazos),
-                etapasDelDistributivo(proceso, plazos));
+                etapasDelDistributivo(proceso, plazos),
+                // F11-H02, D-129: la observación del Vicerrector, hasta que vuelve a la revisión.
+                proceso.devolucionDeRevisionVigente()
+                        .flatMap(
+                                transicion ->
+                                        transicion
+                                                .observacionDeRevision()
+                                                .map(
+                                                        observacion ->
+                                                                new FlujoDelDistributivo.Devolucion(
+                                                                        transicion.quien(),
+                                                                        transicion.momento(),
+                                                                        observacion.texto()))));
     }
 
     // F12-H03, D-114: el plazo de la etapa actual con el mismo reloj que la revisión diaria, para
