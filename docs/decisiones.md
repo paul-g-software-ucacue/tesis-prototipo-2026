@@ -8,7 +8,7 @@ Este archivo es la **fuente única** de las decisiones que se toman durante el d
 - **ADR-NNN:** una decisión de arquitectura que afecta a más de una feature (constitución, sección 6, paso 4). Se registra **antes** de implementarla.
 - Los números no se reutilizan. Una decisión que reemplaza a otra la cita en «Modifica a» y la otra cambia su estado.
 - Cada entrada dice quién decidió, de dónde salió, qué cambia y qué documentos hay que poner al día.
-- **Siguiente número libre:** D-127 · ADR-025.
+- **Siguiente número libre:** D-129 · ADR-025. D-127 queda para F11-H01 (#306), que se fusiona después.
 
 ## Índice
 
@@ -125,6 +125,7 @@ Este archivo es la **fuente única** de las decisiones que se toman durante el d
 | D-124 | 2026-12-02 | La unidad del Gestor de investigación o de vinculación: Roles la guarda y el token la lleva; la unidad de un proyecto sale de su tipo (G07 investigación; G06 los demás); Docentes filtra los proyectos con «Proyectos: lectura» de alcance propio | Aceptada | D-16, D-62, D-64, D-73, D-76 |
 | D-125 | 2026-12-02 | La planificación de la unidad: las horas que confirma el Gestor son actividades no lectivas con dueño «unidad» en la versión; `BORRADOR_UNIDADES` activa por defecto; tope común de las horas aprobadas del participante; el hash suma las planificaciones solo si existen | Aceptada | D-89, D-99, D-113, D-119, D-124 |
 | D-126 | 2026-12-04 | El PDF del parcial: lo genera Firma, sin firma, uno por envío; Validación OCS lo pide con un evento en la transacción del envío; se genera solo si la versión y el hash actuales son los del envío; `transicion.con_pdf` marca los envíos con PDF | Aceptada | D-19, D-88, D-95, D-101 |
+| D-128 | 2026-12-05 | `cloudflared` sube a 2026.12.0 (con menos de dos semanas, como excepción), que resuelve las excepciones de D-96 y D-118; `libssl3t64` espera con una excepción de Grype hasta que Cloudflare reconstruya la imagen | Aceptada | D-54, D-80, D-81, D-96, D-118 |
 | ADR-020 | 2026-10-17 | Sesión por inactividad sin estado: token corto que la SPA renueva mientras hay actividad | Aceptada | ADR-014 (claims `nombre` e `inicio`, operación de renovación) |
 
 ---
@@ -2998,3 +2999,31 @@ La raíz del BCE se sacó de la cadena que trae el certificado de firma del auto
 - El anexo del consolidado con los hashes de los PDF parciales (diseño de firmas §7) queda para después.
 
 **Documentos que hay que poner al día.** El glosario (`sdd/modelo_dominio.md` y su `.docx`), con «PDF del parcial» y «Documento firmable».
+
+## D-128. `cloudflared` sube a 2026.12.0, que resuelve las excepciones de D-96 y D-118; `libssl3t64` espera con una excepción de Grype hasta que Cloudflare reconstruya la imagen
+
+- **Estado:** Aceptada · **Fecha:** 2026-12-05 · **Decidido por:** autor de la tesis
+- **Origen:** el check «5 · imágenes» del PR #306 (F11-H01) falla por nueve CVE altos en `libssl3t64` 3.5.7-1~deb13u3 de la imagen de `cloudflared` 2026.10.7
+- **Sigue a:** D-96 y D-118, la misma situación con `zlib1g` y `libc6`
+- **Número:** D-127 lo tomó F11-H01 (#306), todavía sin fusionar.
+
+**Decisión.**
+- `cloudflared` pasa de 2026.10.7 a 2026.12.0, publicada el 2026-12-03, fijada por su digest en `deploy/equipo/compose.demo.yml`. Como en D-81, es una excepción puntual a la regla de usar versiones con al menos dos semanas (D-80); la regla sigue vigente.
+- La 2026.12.0 trae `libc6` 2.41-12+deb13u5 y `zlib1g` 1:1.3.dfsg+really1.3.1-1+deb13u1, con los arreglos. `.grype.yaml` quita las dos excepciones de D-96 y las dos de D-118.
+- `.grype.yaml` agrega nueve excepciones según D-54, una por CVE, solo para `libssl3t64` 3.5.9-1~deb13u1 de Debian, que es la versión de la 2026.12.0: CVE-2026-124709, CVE-2026-107494, CVE-2026-95692, CVE-2026-107496, CVE-2026-121482, CVE-2026-84786, CVE-2026-95691, CVE-2026-88823 y CVE-2026-107493. Rigen desde el 2026-12-05 y vencen el 2027-01-04. Cuando Cloudflare publique una imagen con el arreglo (3.5.10-1~deb13u1), se sube su digest y se quitan.
+
+**Por qué.** Las nueve vulnerabilidades se publicaron después del último despliegue, y Debian ya tiene el arreglo. Actualizar no alcanza: la imagen oficial más reciente, la 2026.12.0, trae `libssl3t64` 3.5.9, y Grype v0.120.1 reporta las mismas nueve altas. Sí resuelve las de `libc6` y `zlib1g`, así que subir deja menos excepciones que quedarse. El binario `cloudflared` es Go enlazado estáticamente, sin intérprete dinámico ni sección dinámica (comprobado con `file` y `readelf` en la 2026.12.0): usa el TLS de Go y no carga la libssl del sistema. Además, el túnel sigue apagado (D-81). Mientras tanto, «5 · imágenes» bloquea `main` y todos los PR.
+
+**Alternativas.**
+- Quedarse en 2026.10.7 con las nueve excepciones nuevas: quedan también las cuatro de D-96 y D-118, y las de `zlib1g` vencen el 2026-12-08.
+- Esperar a Cloudflare sin excepción: no se fusiona nada durante días.
+- Construir una imagen propia de `cloudflared` o quitarla de la demo: las mismas razones de D-96.
+
+**Consecuencias.**
+- Las excepciones solo cubren esa versión de `libssl3t64`. Si otra imagen la trae, Grype la sigue reportando.
+- Queda sin arreglo, y no bloquea, CVE-2026-84243 (alta) de `libc6` 2.41-12+deb13u5.
+- Al vencer, `deploy/sca/excepciones.sh` las quita y el check vuelve a fallar si la imagen no cambió.
+- Antes de encender el túnel, la imagen tiene que estar sin esta excepción.
+- El equipo de demostración no cambia mientras el túnel siga apagado: el perfil `tunel` no corre.
+
+**Documentos que hay que poner al día.** Ninguno.
