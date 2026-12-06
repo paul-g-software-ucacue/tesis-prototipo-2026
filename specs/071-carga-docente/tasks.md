@@ -75,7 +75,7 @@ description: "Tareas de la historia 3 del tablero: Carga docente (D-131, D-134)"
 - [X] T022 SPA en `node:24-bookworm-slim` (prettier, `tsc -b`, eslint, vitest) y Playwright entero. `git checkout -- frontend/*.tsbuildinfo`.
 - [X] T023 Todos los `deploy/probar_*.sh` del workflow en un perfil aislado `COMPOSE_PROJECT_NAME=mdd071prueba`, bajado con `down -v` solo con el visto bueno del autor. Nunca sobre el perfil local del autor ni sobre `/opt/mdd`.
 - [X] T024 Gitleaks sobre los cambios y `specs/071-carga-docente/evidencia.md`, con las horas reales frente a las 12 h de D-134.
-- [ ] T025 El PR «Tablero · Carga docente» (sin `Closes`), cuando el autor lo pida; fusionar **solo con su aprobación**; después del despliegue y con su aprobación, el PR de evidencia.
+- [X] T025 El PR «Tablero · Carga docente» (sin `Closes`), cuando el autor lo pida; fusionar **solo con su aprobación**; después del despliegue y con su aprobación, el PR de evidencia.
 
 ---
 
