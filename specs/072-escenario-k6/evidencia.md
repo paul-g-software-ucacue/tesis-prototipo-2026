@@ -98,6 +98,53 @@ Para saber si el p95 de la validación es un problema de CPU o de código, se re
   
   La decisión es del autor: fijar la meta con 2 vCPU en el p50, o recomendar 4 vCPU para el pico de inicio de periodo.
 
+## El cierre en el runner (T020)
+
+Se lanzó `gh workflow run cierre-ola.yml --ref 072-escenario-k6` dos veces, en el runner `ubuntu-latest` (4 CPU, 15,3 GiB, Linux 7.0 en AWS). El sistema queda en las CPU 0 y 1 y k6 en las CPU 2 y 3. En la rama, el job `evidencia` se omite: solo publica la release con un tag.
+
+### Primer cierre ([run 47670473239](https://github.com/paul-g-software-ucacue/tesis-prototipo-2026/actions/runs/47670473239)): medición inválida
+
+- El job terminó en verde, con la población completa: 1.000 docentes en 1,1 s.
+- Pero el **79 % de las peticiones del pico dieron 5xx o tiempo agotado**. Fallaron todas las acciones de `datos` y `distributivo` (parciales, sugerencia, inconsistencias, consolidado, estado de las cargas y docentes), el 96 % de las veces y con una mediana de 8 ms. Las del Dashboard dieron 200 porque marca `seccionesSinCargar` en lugar de fallar.
+- Fallas tan rápidas son de un proceso que no acepta conexiones, no de uno lento. `compose.yaml` no tiene política de reinicio, así que un proceso que muere se queda caído.
+- El run no guardaba el estado de los contenedores. Por eso `medir.sh` ahora lo agrega al informe, y si un contenedor cayó guarda su registro y deja un aviso.
+- **Deducido**, no comprobado: `datos` o `distributivo` se quedaron sin memoria al principio del pico. El segundo cierre lo hace muy probable, porque los dos terminan casi en su tope.
+
+### Segundo cierre ([run 47673427050](https://github.com/paul-g-software-ucacue/tesis-prototipo-2026/actions/runs/47673427050)): la medición del runner
+
+| Meta | Runner | Equipo del autor |
+|---|---|---|
+| Validación en línea, p95 < 1000 ms | 1633 ms, **no cumplida** | 1574 ms, **no cumplida** |
+| Importación de 1.000 docentes < 60000 ms | 2655 ms, cumplida | 1717 ms, cumplida |
+| Usuarios simultáneos ≥ 50 | 50, cumplida | 50, cumplida |
+| Errores < 1 % | 0,00 % de 6.572, cumplida | 0,00 % de 6.566, cumplida |
+| Checks > 99 % | 100 %, cumplida | 100 %, cumplida |
+
+La mediana de la validación es de 432 ms. El número se repite en otro hardware: el p95 de 1,6 s es del sistema con 2 CPU, no del equipo.
+
+**Los contenedores al terminar**, todos en marcha, sin OOM y sin reinicios:
+
+| Contenedor | Memoria al terminar | Tope (R-19) |
+|---|---|---|
+| datos | 490 MiB | 512 MiB (**96 %**) |
+| distributivo | 501 MiB | 512 MiB (**98 %**) |
+| identidad | 530 MiB | 768 MiB |
+| salida | 262 MiB | 512 MiB |
+| gateway | 230 MiB | 384 MiB |
+| postgres | 168 MiB | 512 MiB |
+| frontend | 5 MiB | 64 MiB |
+
+**Lo que dice para la tesis (D-15, R-19):** `datos` y `distributivo` llegan al pico con menos de 25 MiB libres de 512. Así se explica el primer cierre, y es un riesgo para el pico de inicio de periodo en la VM objetivo. Darles más memoria toca el reparto de R-19 (3 264 MiB en total, en una VM de 4 GB) y es una decisión del autor.
+
+**Los tiempos (SC-006):**
+- todo el job, 20 min;
+- el perfil, 3,4 min;
+- k6, 7,3 min, con la población y la descarga de la imagen;
+- ZAP de la SPA, 2,6 min;
+- ZAP de la API, 6,5 min.
+
+Frente a los 150 min del job, sobra margen.
+
 ## Los casos de quickstart §2 (T016)
 
 | Caso | Resultado |
@@ -123,7 +170,8 @@ Para saber si el p95 de la validación es un problema de CPU o de código, se re
 
 ## Pendiente
 
-- **El cierre en el runner (T020):** espera el visto bueno del autor, porque hace push de la rama y lanza `cierre-ola` en GitHub. Con él se completa SC-001 y SC-006.
+- **La release con el informe:** llega con el próximo tag `ola-*`; en la rama, el artefacto `zap-k6` ya trae `k6/`.
+- **La memoria de `datos` y `distributivo`:** al 96 y 98 % de su tope en el pico. Es decisión del autor.
 - **Los perfiles de prueba:** `mdd072prueba` y `mdd072completa` se bajaron con `down -v`, con el visto bueno del autor. No queda ningún volumen `mdd072*`; la demo siguió con sus 8 contenedores.
 - **La meta de la validación:** la decisión de D-15 está en «Lo que dice la medición».
 
@@ -137,9 +185,9 @@ Para saber si el p95 de la validación es un problema de CPU o de código, se re
 
 | Criterio | Estado |
 |---|---|
-| SC-001: el cierre trae el informe de carga | Pendiente de T020 |
+| SC-001: el cierre trae el informe de carga | Cumplido en la rama: el artefacto `zap-k6` trae `k6/`, y el informe va al resumen del run. La release, con el próximo tag |
 | SC-002: al menos 50 usuarios en el tramo sostenido | Cumplido: 50 |
 | SC-003: el p95 de la validación, frente a 1 s | Cumplido como medición: 1.574 ms, marcado «no cumplida» |
 | SC-004: la importación, frente a 60 s | Cumplido: 1,7 s |
 | SC-005: cada meta dice si se cumplió, y la ola no queda sin evidencia | Cumplido: el informe y el código 0 con aviso |
-| SC-006: cabe en el cierre | **Deducido:** la población tarda 14 s y el pico unos 7 min, frente a 150 min. Se confirma en T020 |
+| SC-006: cabe en el cierre | Cumplido: 20 min en total, de ellos 7,3 min de k6, frente a 150 min |

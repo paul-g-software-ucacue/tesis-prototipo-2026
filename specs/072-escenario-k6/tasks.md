@@ -210,7 +210,7 @@ description: "Tareas del escenario de carga del cierre de ola (D-15, D-19, D-135
   - los criterios SC-001 a SC-006.
   
   La corrida del cierre en el runner queda pendiente hasta T020.
-- [ ] T020 Solo con el visto bueno del autor, porque publica en GitHub: hacer push de la rama y correr `gh workflow run cierre-ola.yml --ref 072-escenario-k6` (quickstart §3). Cuando termine:
+- [X] T020 Solo con el visto bueno del autor, porque publica en GitHub: hacer push de la rama y correr `gh workflow run cierre-ola.yml --ref 072-escenario-k6` (quickstart §3). Cuando termine:
   - bajar el artefacto `zap-k6`;
   - comprobar que k6 corrió antes que ZAP, el resumen del run y `k6/`;
   - completar `evidencia.md` con la corrida en el runner de 4 vCPU.
