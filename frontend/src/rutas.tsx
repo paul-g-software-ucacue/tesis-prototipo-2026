@@ -4,7 +4,7 @@ import { Acuses } from './pantallas/acuses/Acuses';
 import type { RouteObject } from 'react-router';
 import { Marco } from './navegacion/Marco';
 import { IniciarSesion } from './pantallas/IniciarSesion';
-import { Inicio } from './pantallas/Inicio';
+import { InicioSegunPermisos } from './pantallas/InicioSegunPermisos';
 import { NoEncontrada } from './pantallas/NoEncontrada';
 import { Normativa } from './pantallas/normativa/Normativa';
 import { Carreras } from './pantallas/carreras/Carreras';
@@ -19,6 +19,7 @@ import { FirmasPendientes } from './pantallas/firmas/FirmasPendientes';
 import { Flujo } from './pantallas/flujo/Flujo';
 import { Resolucion } from './pantallas/resolucion/Resolucion';
 import { EstadoDelPeriodo } from './pantallas/estado-del-periodo/EstadoDelPeriodo';
+import { TableroDiferido } from './pantallas/tablero/TableroDiferido';
 import { Inconsistencias } from './pantallas/inconsistencias/Inconsistencias';
 import { Oferta } from './pantallas/oferta/Oferta';
 import { Plantillas } from './pantallas/plantillas/Plantillas';
@@ -54,7 +55,7 @@ export const rutasDeLaSpa: RouteObject[] = [
       </RutaProtegida>
     ),
     children: [
-      { index: true, element: <Inicio /> },
+      { index: true, element: <InicioSegunPermisos /> },
       {
         path: 'roles',
         element: (
@@ -84,6 +85,14 @@ export const rutasDeLaSpa: RouteObject[] = [
         element: (
           <RutaConPermiso cualquieraDe={ESTADO_DEL_PERIODO}>
             <EstadoDelPeriodo />
+          </RutaConPermiso>
+        ),
+      },
+      {
+        path: 'tablero',
+        element: (
+          <RutaConPermiso cualquieraDe={ESTADO_DEL_PERIODO}>
+            <TableroDiferido />
           </RutaConPermiso>
         ),
       },

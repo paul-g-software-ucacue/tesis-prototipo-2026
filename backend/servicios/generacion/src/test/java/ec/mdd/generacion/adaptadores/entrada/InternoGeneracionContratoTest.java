@@ -15,6 +15,7 @@ import ec.mdd.generacion.dominio.DocenteDeLaVersion;
 import ec.mdd.generacion.dominio.EntradaDelPanel;
 import ec.mdd.generacion.dominio.InconsistenciaGlobal;
 import ec.mdd.generacion.dominio.InconsistenciasAlCongelar;
+import ec.mdd.generacion.dominio.InconsistenciasPorCarrera;
 import ec.mdd.generacion.dominio.JustificacionDeInconsistencia;
 import ec.mdd.generacion.dominio.ObjetoAfectado;
 import ec.mdd.generacion.dominio.PanelDeInconsistencias;
@@ -22,6 +23,7 @@ import ec.mdd.generacion.dominio.Severidad;
 import ec.mdd.generacion.dominio.TipoDeIdentificacion;
 import ec.mdd.generacion.dominio.TipoDeInconsistencia;
 import ec.mdd.generacion.puertos.entrada.ConsultarContenidoCongelado;
+import ec.mdd.generacion.puertos.entrada.ConsultarInconsistenciasPorCarrera;
 import ec.mdd.generacion.puertos.entrada.ConsultarPanel;
 import ec.mdd.generacion.puertos.entrada.PeriodoNoEncontrado;
 import ec.mdd.plataforma.errores.ErroresAutoConfiguracion;
@@ -60,6 +62,8 @@ class InternoGeneracionContratoTest {
     private static final String HASH = "a".repeat(64);
     private static final String ABIERTAS =
             "/interno/generacion/periodos/%s/inconsistencias/abiertas";
+    private static final String POR_CARRERA =
+            "/interno/generacion/periodos/%s/inconsistencias/por-carrera";
     private static final String ANA = "0109990010";
 
     private final ValidadorDeContrato contrato = ValidadorDeContrato.para("generacion");
@@ -218,6 +222,47 @@ class InternoGeneracionContratoTest {
         contrato.validar(resultado);
     }
 
+    @Test
+    void dadoUnPanelRepartido_cuandoUnProcesoPideLasDeCadaCarrera_entoncesSinCarreraSinElCampo()
+            throws Exception {
+        MvcResult resultado = pedir(POR_CARRERA.formatted("2026-I"), deProceso());
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(200);
+        assertThat(resultado.getResponse().getContentAsString())
+                .isEqualTo(
+                        "{\"periodo\":\"2026-I\",\"creado\":true,\"carreras\":["
+                                + "{\"duras\":2,\"blandas\":1,\"justificadas\":0,\"carrera\":\"TDS\"},"
+                                + "{\"duras\":0,\"blandas\":1,\"justificadas\":1}],\"version\":3}");
+        contrato.validar(resultado);
+    }
+
+    @Test
+    void dadoUnPeriodoSinDistributivo_cuandoUnProcesoPideLasDeCadaCarrera_entoncesCreadoFalso()
+            throws Exception {
+        MvcResult resultado = pedir(POR_CARRERA.formatted("2026-II"), deProceso());
+
+        assertThat(resultado.getResponse().getContentAsString())
+                .isEqualTo("{\"periodo\":\"2026-II\",\"creado\":false}");
+        contrato.validar(resultado);
+    }
+
+    @Test
+    void dadoUnPeriodoQueNoExisteOUnTokenDeUsuario_cuandoPideLasDeCadaCarrera_entonces404O403()
+            throws Exception {
+        MvcResult noExiste = pedir(POR_CARRERA.formatted("2030-I"), deProceso());
+        MvcResult deUsuario =
+                pedir(
+                        POR_CARRERA.formatted("2026-I"),
+                        jwt().authorities(
+                                        new SimpleGrantedAuthority(
+                                                "PERMISO_CONSOLIDACION:LECTURA")));
+
+        assertThat(noExiste.getResponse().getStatus()).isEqualTo(404);
+        assertThat(deUsuario.getResponse().getStatus()).isEqualTo(403);
+        contrato.validar(noExiste);
+        contrato.validar(deUsuario);
+    }
+
     private MvcResult pedir(String ruta, JwtRequestPostProcessor token) throws Exception {
         return mvc.perform(get(ruta).with(token)).andReturn();
     }
@@ -229,6 +274,24 @@ class InternoGeneracionContratoTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class Dobles {
+
+        @Bean
+        ConsultarInconsistenciasPorCarrera consultarInconsistenciasPorCarrera() {
+            return periodo ->
+                    switch (periodo) {
+                        case "2026-I" ->
+                                Optional.of(
+                                        new InconsistenciasPorCarrera(
+                                                3,
+                                                List.of(
+                                                        new InconsistenciasPorCarrera.DeCarrera(
+                                                                Optional.of("TDS"), 2, 1, 0),
+                                                        new InconsistenciasPorCarrera.DeCarrera(
+                                                                Optional.empty(), 0, 1, 1))));
+                        case "2026-II" -> Optional.empty();
+                        default -> throw new PeriodoNoEncontrado();
+                    };
+        }
 
         // Una dura, una blanda abierta y una blanda justificada: la justificada no cuenta.
         @Bean

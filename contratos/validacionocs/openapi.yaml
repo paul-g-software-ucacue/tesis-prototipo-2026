@@ -903,6 +903,45 @@ paths:
                 $ref: '../comun/errores.yaml#/components/schemas/Error'
         '500':
           $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
+  /interno/validacionocs/periodos/{periodo}/recorrido:
+    parameters:
+      - name: periodo
+        in: path
+        required: true
+        description: Código del periodo académico, el que usa Académico.
+        schema:
+          type: string
+          pattern: '^[A-Za-z0-9._-]{1,20}$'
+        example: 2026-I
+    get:
+      tags: [Interno]
+      operationId: consultarRecorridoDelProceso
+      summary: Devuelve los tramos de cada etapa con su plazo y los eventos con el rol de quien actuó.
+      description: >-
+        Solo entre procesos, con el token de proceso: lo usa el Dashboard para el tablero (historia 1
+        de D-131, D-132). Cada plazo lo evalúa Validación OCS, al día de la salida del tramo o a hoy
+        en el tramo en curso.
+      responses:
+        '200':
+          description: El recorrido del distributivo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecorridoDelProceso'
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '404':
+          description: El periodo no tiene distributivo (VALIDACIONOCS_SIN_DISTRIBUTIVO).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
 components:
   securitySchemes:
     bearer:
@@ -1472,6 +1511,127 @@ components:
           $ref: '#/components/schemas/PublicacionParaElEstadoDelPeriodo'
         reforma:
           $ref: '#/components/schemas/ReformaParaElEstadoDelPeriodo'
+    RecorridoDelProceso:
+      description: >-
+        El recorrido del distributivo por las etapas (D-132): los tramos en orden de llegada, solo el
+        último en curso, y los eventos en el orden de las transiciones. Una devolución de varios
+        parciales da un evento por carrera.
+      type: object
+      additionalProperties: false
+      required: [periodo, etapas, tramos, eventos]
+      properties:
+        periodo:
+          type: string
+          pattern: '^[A-Za-z0-9._-]{1,20}$'
+        etapas:
+          description: Las etapas activas del periodo, en orden, para mostrar las que faltan.
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/EtapaActivaDelProceso'
+        tramos:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/TramoDelProceso'
+        eventos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventoDelProceso'
+    EtapaActivaDelProceso:
+      description: >-
+        Una etapa activa del periodo, con sus días según la configuración que regía al crear el
+        distributivo. PUBLICADO no tiene plazo.
+      type: object
+      additionalProperties: false
+      required: [etapa, nombre]
+      properties:
+        etapa:
+          $ref: '#/components/schemas/TipoDeEtapa'
+        nombre:
+          type: string
+          minLength: 1
+        plazoDias:
+          type: integer
+          format: int32
+          minimum: 1
+    TramoDelProceso:
+      description: Una estadía en una etapa. Sin salida, es el tramo en curso.
+      type: object
+      additionalProperties: false
+      required: [etapa, nombreDeEtapa, version, llegada]
+      properties:
+        etapa:
+          $ref: '#/components/schemas/TipoDeEtapa'
+        nombreDeEtapa:
+          type: string
+        version:
+          type: integer
+          format: int32
+          minimum: 1
+        llegada:
+          type: string
+          format: date-time
+        salida:
+          type: string
+          format: date-time
+        plazo:
+          $ref: '#/components/schemas/PlazoDelTramo'
+    PlazoDelTramo:
+      description: >-
+        El plazo del tramo, evaluado al día de su salida, o a hoy si está en curso. Ausente en
+        PUBLICADO.
+      type: object
+      additionalProperties: false
+      required: [dias, fechaLimite, estado, diasVencidos]
+      properties:
+        dias:
+          type: integer
+          format: int32
+          minimum: 1
+        fechaLimite:
+          type: string
+          format: date
+        estado:
+          type: string
+          enum: [A_TIEMPO, VENCE_HOY, VENCIDO]
+        diasVencidos:
+          type: integer
+          format: int32
+          minimum: 0
+    EventoDelProceso:
+      description: Una transición del flujo con el rol con el que actuó quien la hizo.
+      type: object
+      additionalProperties: false
+      required: [tipo, desde, hacia, version, quien, momento]
+      properties:
+        tipo:
+          type: string
+          enum: [ENVIO_PARCIAL, PASO_DE_ETAPA, DEVOLUCION, RECHAZO_EN_FIRMA, VERSION_NUEVA, REFORMA,
+                 DEVOLUCION_DE_REVISION]
+        desde:
+          $ref: '#/components/schemas/TipoDeEtapa'
+        hacia:
+          $ref: '#/components/schemas/TipoDeEtapa'
+        carrera:
+          type: string
+          pattern: '^[0-9A-Z_-]{1,20}$'
+        version:
+          type: integer
+          format: int32
+          minimum: 1
+        quien:
+          description: La cuenta, o «sistema»; en un rechazo en firma, el firmante que rechazó.
+          type: string
+        rol:
+          description: El rol con el que actuó, según la copia de la configuración; ausente si fue el sistema.
+          type: string
+        momento:
+          type: string
+          format: date-time
+        observacion:
+          type: string
+          maxLength: 500
     ParcialParaElEstadoDelPeriodo:
       description: >-
         El parcial de una carrera: ENVIADO si está enviado, DEVUELTO si tiene una devolución vigente

@@ -1,6 +1,7 @@
 # Contrato de dashboard. En B00-H03, la sesión actual, para probar la autenticación de punta a punta
 # (D-39). Desde F02-H03: el estado del periodo (D-17, D-130), que el Dashboard arma en el momento con
-# las rutas internas de Aprobación, Firma, Generación y Académico, sin guardar nada.
+# las rutas internas de Aprobación, Firma, Generación y Académico, sin guardar nada. Desde la
+# historia 1 del tablero (D-131, D-132): el recorrido del periodo por las etapas.
 openapi: 3.0.3
 info:
   title: MDD · dashboard
@@ -16,6 +17,10 @@ tags:
     description: >-
       El estado del periodo (D-17, D-130): el distributivo por etapa, el parcial de cada carrera, las
       firmas pendientes y las inconsistencias abiertas.
+  - name: Tablero
+    description: >-
+      El tablero visual del distributivo (RF-49, D-131): el recorrido del periodo por las etapas
+      (D-132).
 paths:
   /api/dashboard/sesion:
     get:
@@ -64,6 +69,79 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EstadoDelPeriodo'
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
+  /api/dashboard/periodos/{periodo}/recorrido:
+    parameters:
+      - name: periodo
+        in: path
+        required: true
+        description: Código del periodo académico, el que usa Académico.
+        schema:
+          type: string
+          pattern: '^[A-Za-z0-9._-]{1,20}$'
+        example: 2026-I
+    get:
+      tags: [Tablero]
+      operationId: consultarRecorridoDelPeriodo
+      summary: El recorrido del periodo por las etapas, para el tablero.
+      description: >-
+        Los tramos de cada etapa con su plazo, los eventos con quién actuó, su nombre y su rol, las
+        carreras con su sede y las firmas de cada versión que llegó a firma (historia 1 del tablero,
+        D-131, D-132). El mismo permiso que el estado del periodo: «Distributivo: lectura» sobre
+        toda la institución. Si el recorrido o las firmas no se pueden leer, su sección va en
+        seccionesSinCargar; si fallan los nombres o las carreras, van la cuenta y el código. Un
+        periodo sin distributivo responde creado en false. Consultar no deja entrada en la bitácora.
+      x-mdd-permiso: DISTRIBUTIVO:LECTURA
+      responses:
+        '200':
+          description: El recorrido del periodo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecorridoDelPeriodo'
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
+  /api/dashboard/periodos/{periodo}/avance:
+    parameters:
+      - name: periodo
+        in: path
+        required: true
+        description: Código del periodo académico, el que usa Académico.
+        schema:
+          type: string
+          pattern: '^[A-Za-z0-9._-]{1,20}$'
+        example: 2026-I
+    get:
+      tags: [Tablero]
+      operationId: consultarAvanceDelPeriodo
+      summary: El avance de cada carrera, para el tablero.
+      description: >-
+        El estado del parcial de cada carrera, de Aprobación, y las inconsistencias de la versión
+        vigente repartidas por carrera, de Generación (historia 2 del tablero, D-131, D-133). El
+        mismo permiso que el recorrido: «Distributivo: lectura» sobre toda la institución. Si una
+        de las dos fuentes no se puede leer, su sección va en seccionesSinCargar. Un periodo sin
+        distributivo responde creado en false. Consultar no deja entrada en la bitácora.
+      x-mdd-permiso: DISTRIBUTIVO:LECTURA
+      responses:
+        '200':
+          description: El avance por carrera.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvanceDelPeriodo'
         '400':
           $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
         '401':
@@ -288,3 +366,243 @@ components:
           type: integer
           format: int32
           minimum: 0
+    RecorridoDelPeriodo:
+      description: >-
+        El recorrido del periodo (D-132). Sin distributivo, creado en false y nada más. Una sección
+        está en seccionesSinCargar o tiene datos, nunca las dos.
+      type: object
+      additionalProperties: false
+      required: [periodo, consultadoEn, creado, seccionesSinCargar]
+      properties:
+        periodo:
+          type: string
+          pattern: '^[A-Za-z0-9._-]{1,20}$'
+        consultadoEn:
+          type: string
+          format: date-time
+        creado:
+          type: boolean
+        seccionesSinCargar:
+          type: array
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/SeccionDelRecorrido'
+        carreras:
+          type: array
+          items:
+            $ref: '#/components/schemas/CarreraDelRecorrido'
+        etapas:
+          description: Las etapas activas del periodo, en orden; las que faltan son las de después del último tramo.
+          type: array
+          items:
+            $ref: '#/components/schemas/EtapaDelTablero'
+        tramos:
+          type: array
+          items:
+            $ref: '#/components/schemas/TramoDelRecorrido'
+        eventos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventoDelRecorrido'
+        firmas:
+          type: array
+          items:
+            $ref: '#/components/schemas/FirmasDeVersion'
+    AvanceDelPeriodo:
+      description: >-
+        El avance por carrera (D-133). Sin distributivo, creado en false y nada más. Una sección
+        está en seccionesSinCargar o tiene datos, nunca las dos.
+      type: object
+      additionalProperties: false
+      required: [periodo, consultadoEn, creado, seccionesSinCargar]
+      properties:
+        periodo:
+          type: string
+          pattern: '^[A-Za-z0-9._-]{1,20}$'
+        consultadoEn:
+          type: string
+          format: date-time
+        creado:
+          type: boolean
+        seccionesSinCargar:
+          type: array
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/SeccionDelAvance'
+        parciales:
+          description: El parcial de cada carrera, con su código como nombre.
+          type: array
+          items:
+            $ref: '#/components/schemas/ParcialDeCarrera'
+        inconsistencias:
+          $ref: '#/components/schemas/InconsistenciasPorCarrera'
+    SeccionDelAvance:
+      type: string
+      enum: [PARCIALES, INCONSISTENCIAS]
+    InconsistenciasPorCarrera:
+      description: >-
+        Las inconsistencias de la versión vigente por carrera, como las reparte Generación: de la
+        que tiene más abiertas a la que tiene menos, con «Sin carrera» (sin el campo carrera) al
+        final. La suma es el total del panel.
+      type: object
+      additionalProperties: false
+      required: [version, carreras]
+      properties:
+        version:
+          type: integer
+          format: int32
+          minimum: 1
+        carreras:
+          type: array
+          items:
+            $ref: '#/components/schemas/InconsistenciasDeCarrera'
+    InconsistenciasDeCarrera:
+      type: object
+      additionalProperties: false
+      required: [duras, blandas, justificadas]
+      properties:
+        carrera:
+          description: El código de la carrera; sin el campo, «Sin carrera».
+          type: string
+        duras:
+          type: integer
+          format: int32
+          minimum: 0
+        blandas:
+          type: integer
+          format: int32
+          minimum: 0
+        justificadas:
+          type: integer
+          format: int32
+          minimum: 0
+    EtapaDelTablero:
+      type: object
+      additionalProperties: false
+      required: [etapa, nombre]
+      properties:
+        etapa:
+          type: string
+          minLength: 1
+        nombre:
+          type: string
+          minLength: 1
+        plazoDias:
+          description: Sus días según la configuración del periodo; ausente en PUBLICADO.
+          type: integer
+          format: int32
+          minimum: 1
+    SeccionDelRecorrido:
+      type: string
+      enum: [RECORRIDO, FIRMAS]
+    CarreraDelRecorrido:
+      type: object
+      additionalProperties: false
+      required: [codigo, nombre]
+      properties:
+        codigo:
+          type: string
+        nombre:
+          description: El de Académico, o el código si no se pudo leer.
+          type: string
+        sede:
+          description: La unidad orgánica de la carrera, con la que filtra el tablero.
+          type: string
+        nombreDeSede:
+          type: string
+    TramoDelRecorrido:
+      description: Una estadía en una etapa; sin salida, es la actual.
+      type: object
+      additionalProperties: false
+      required: [etapa, nombreDeEtapa, version, llegada]
+      properties:
+        etapa:
+          description: El tipo de etapa de Aprobación.
+          type: string
+        nombreDeEtapa:
+          type: string
+        version:
+          type: integer
+          format: int32
+          minimum: 1
+        llegada:
+          type: string
+          format: date-time
+        salida:
+          type: string
+          format: date-time
+        plazo:
+          $ref: '#/components/schemas/PlazoDelTramo'
+    PlazoDelTramo:
+      description: >-
+        El plazo, evaluado por Aprobación al día de la salida o a hoy en el tramo actual. Ausente en
+        PUBLICADO.
+      type: object
+      additionalProperties: false
+      required: [dias, fechaLimite, estado, diasVencidos]
+      properties:
+        dias:
+          type: integer
+          format: int32
+          minimum: 1
+        fechaLimite:
+          type: string
+          format: date
+        estado:
+          type: string
+          enum: [A_TIEMPO, VENCE_HOY, VENCIDO]
+        diasVencidos:
+          type: integer
+          format: int32
+          minimum: 0
+    EventoDelRecorrido:
+      type: object
+      additionalProperties: false
+      required: [tipo, desde, hacia, version, quien, nombre, momento]
+      properties:
+        tipo:
+          type: string
+          enum: [ENVIO_PARCIAL, PASO_DE_ETAPA, DEVOLUCION, RECHAZO_EN_FIRMA, VERSION_NUEVA, REFORMA,
+                 DEVOLUCION_DE_REVISION]
+        desde:
+          type: string
+        hacia:
+          type: string
+        carrera:
+          type: string
+        version:
+          type: integer
+          format: int32
+          minimum: 1
+        quien:
+          description: La cuenta, o «sistema».
+          type: string
+        nombre:
+          description: El nombre de la cuenta; la cuenta si no se pudo leer; «Sistema» para el sistema.
+          type: string
+        rol:
+          type: string
+        momento:
+          type: string
+          format: date-time
+        observacion:
+          type: string
+          maxLength: 500
+    FirmasDeVersion:
+      description: Las firmas de una versión que llegó a firma, también si se anularon (D-106).
+      type: object
+      additionalProperties: false
+      required: [version, anulada, rechazada, pasos]
+      properties:
+        version:
+          type: integer
+          format: int32
+          minimum: 1
+        anulada:
+          type: boolean
+        rechazada:
+          type: boolean
+        pasos:
+          type: array
+          items:
+            $ref: '#/components/schemas/PasoDeFirma'

@@ -24,7 +24,7 @@ final class Lectura {
         try {
             return lectura.get();
         } catch (ProcesoConError | ProcesoSinRespuesta falla) {
-            throw new FuenteNoDisponible(dueno + " no respondió el estado del periodo", falla);
+            throw new FuenteNoDisponible(dueno + " no respondió", falla);
         } catch (IllegalArgumentException | NullPointerException | IllegalStateException invalida) {
             throw new FuenteNoDisponible(dueno + " respondió algo fuera de su esquema", invalida);
         }

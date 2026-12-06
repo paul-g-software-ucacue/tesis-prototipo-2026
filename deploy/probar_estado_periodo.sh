@@ -13,6 +13,13 @@
 # faltan 2, sin secciones sin cargar; la etapa, la versión, los pasos y las inconsistencias abiertas
 # son los del flujo, el documento firmable y el panel (SC-002, SC-003); el Rector ve lo mismo; el
 # Coordinador recibe 403 y sin token, 401; y las consultas no dejan entradas en la bitácora (FR-010).
+# Después, el recorrido del tablero (D-132; specs/070-tablero-visual/contracts/demostracion.md):
+# 2026-II sin distributivo; los tramos de 2026-I en orden, solo el último sin salida; los eventos
+# iguales a las transiciones del flujo, con el rol del coordinador en cada envío y el nombre del
+# Vicerrector en lugar de su cuenta; las firmas de la versión 1; el Coordinador, 403, y sin token,
+# 401; y tampoco dejan entradas en la bitácora. Al final, el avance por carrera (D-133): 2026-II sin
+# distributivo; los parciales iguales a los del flujo; las inconsistencias por carrera, que suman las
+# abiertas del panel; el Coordinador, 403, y sin token, 401; y sin entradas en la bitácora.
 # Si la base ya tiene alguno de esos datos, falla sin tocar nada. Al terminar, aunque un paso falle,
 # borra lo que creó (también los archivos del volumen), salvo las entradas de la bitácora, que no se
 # pueden borrar. Termina con 0 si todos los pasos pasan y con 1 si alguno falla. Nunca imprime una
@@ -41,6 +48,9 @@ readonly RECTOR=rectorado.demo
 # F02-H03: la vista del Dashboard, de 2026-I y de un periodo sin distributivo.
 readonly ESTADO="$GATEWAY/api/dashboard/periodos/$PERIODO/estado"
 readonly SIN_DISTRIBUTIVO=2026-II
+# D-132: el recorrido del tablero.
+readonly RECORRIDO="$GATEWAY/api/dashboard/periodos/$PERIODO/recorrido"
+readonly AVANCE="$GATEWAY/api/dashboard/periodos/$PERIODO/avance"
 # La firma de prueba (F14-H02): la imagen con la que se compilan los procesos, los certificados
 # ficticios de la CA de prueba y su contraseña ficticia (ca-prueba/generar.sh).
 readonly TEMURIN=eclipse-temurin:25-jdk
@@ -722,6 +732,119 @@ sin_bitacora() {
     hay_entradas 0 "servicio = 'dashboard'"
 }
 
+# --- El recorrido del tablero (D-132) ---
+# recorrido <usuario> [periodo]: el recorrido, con su token; deja el estado en $estado y el cuerpo en
+# $cuerpo.
+recorrido() {
+    iniciar "$1"
+    pedir GET "$GATEWAY/api/dashboard/periodos/${2:-$PERIODO}/recorrido" "Bearer $token"
+}
+
+# --- 9. Un periodo sin distributivo: creado en false, sin tramos ni secciones ---
+recorrido_sin_distributivo() {
+    recorrido "$VICERRECTOR" "$SIN_DISTRIBUTIVO"
+    [[ $estado == 200 ]] \
+        && [[ $(jq -c '[.creado, .seccionesSinCargar, has("tramos")]' <<<"$cuerpo") == '[false,[],false]' ]]
+}
+
+# --- 10. Los tramos en orden, solo el último sin salida ---
+recorrido_del_issue=''
+tramos_en_orden() {
+    recorrido "$VICERRECTOR"
+    [[ $estado == 200 ]] || return 1
+    recorrido_del_issue=$cuerpo
+    [[ $(jq -c '[.creado, .seccionesSinCargar, [.tramos[].etapa], [.tramos[] | has("salida")]]' <<<"$cuerpo") \
+        == '[true,[],["BORRADOR_CARRERA","BORRADOR_UNIDADES","EN_CONSOLIDACION","EN_REVISION_VRA","CONGELADO_EN_FIRMA"],[true,true,true,true,false]]' ]] \
+        || { echo "       tramos: $(jq -c '[.seccionesSinCargar, [.tramos[] | [.etapa, has("salida")]]]' <<<"$cuerpo" 2>/dev/null)" >&2; return 1; }
+}
+
+# --- 11. Los eventos, iguales a las transiciones del flujo ---
+# Una devolución del flujo es un evento por carrera: se comparan los distintos [tipo, quién, momento],
+# con el momento al segundo.
+eventos_del_flujo() {
+    iniciar "$VICERRECTOR"
+    pedir GET "$FLUJO" "Bearer $token"
+    [[ $estado == 200 ]] || return 1
+    local del_flujo del_recorrido
+    del_flujo=$(jq -c '[.transiciones[] | [.tipo, .quien, .momento[0:19]]] | unique' <<<"$cuerpo")
+    del_recorrido=$(jq -c '[.eventos[] | [.tipo, .quien, .momento[0:19]]] | unique' <<<"$recorrido_del_issue")
+    [[ $del_flujo == "$del_recorrido" ]] \
+        || { echo "       flujo: $del_flujo; recorrido: $del_recorrido" >&2; return 1; }
+    # Cada envío de una carrera lleva el rol del coordinador.
+    [[ $(jq -c '[.eventos[] | select(.tipo == "ENVIO_PARCIAL") | .rol] | unique' <<<"$recorrido_del_issue") \
+        == '["COORDINADOR_CARRERA"]' ]] || return 1
+    # El Vicerrector, con su nombre y no con la cuenta.
+    jq -e --arg cuenta "$VICERRECTOR" \
+        'any(.eventos[]; .quien == $cuenta and .nombre != $cuenta and .rol == "VICERRECTOR")' \
+        <<<"$recorrido_del_issue" >/dev/null
+}
+
+# --- 12. Las firmas de la versión 1: F1 firmada con firmante y fecha, F2 en turno, F3 pendiente ---
+firmas_de_la_version() {
+    if [[ $(jq -c '[.firmas[] | select(.version == 1) | .pasos[] | [.orden, .estado, has("firmadoEn")]]' \
+        <<<"$recorrido_del_issue") != '[[1,"FIRMADO",true],[2,"EN_TURNO",false],[3,"PENDIENTE",false]]' ]]; then
+        echo "       firmas: $(jq -c '[.firmas[] | [.version, [.pasos[].estado]]]' <<<"$recorrido_del_issue" 2>/dev/null)" >&2
+        return 1
+    fi
+    jq -e '.firmas[] | select(.version == 1) | .pasos[0].firmante | length > 0' <<<"$recorrido_del_issue" >/dev/null
+}
+
+# --- 13. El Coordinador, 403, y sin token, 401 ---
+recorrido_sin_permiso() {
+    recorrido "$COORDINADOR"
+    es_codigo 403 SEGURIDAD_ACCESO_NO_AUTORIZADO || return 1
+    pedir GET "$RECORRIDO"
+    [[ $estado == 401 ]]
+}
+
+# --- El avance por carrera del tablero (D-133) ---
+# avance <usuario> [periodo]: el avance, con su token; deja el estado en $estado y el cuerpo en $cuerpo.
+avance() {
+    iniciar "$1"
+    pedir GET "$GATEWAY/api/dashboard/periodos/${2:-$PERIODO}/avance" "Bearer $token"
+}
+
+# --- 15. Un periodo sin distributivo: creado en false, sin parciales ni inconsistencias ---
+avance_sin_distributivo() {
+    avance "$VICERRECTOR" "$SIN_DISTRIBUTIVO"
+    [[ $estado == 200 ]] \
+        && [[ $(jq -c '[.creado, .seccionesSinCargar, has("parciales"), has("inconsistencias")]' <<<"$cuerpo") \
+            == '[false,[],false,false]' ]]
+}
+
+# --- 16. Los parciales, iguales a los del flujo ---
+avance_del_issue=''
+parciales_del_flujo() {
+    avance "$VICERRECTOR"
+    [[ $estado == 200 ]] || return 1
+    avance_del_issue=$cuerpo
+    [[ $(jq -c '.seccionesSinCargar' <<<"$cuerpo") == '[]' ]] || return 1
+    local del_avance del_flujo
+    del_avance=$(jq -c '[.parciales[] | [.carrera, .estado == "ENVIADO"]] | sort' <<<"$cuerpo")
+    pedir GET "$FLUJO" "Bearer $token"
+    [[ $estado == 200 ]] || return 1
+    del_flujo=$(jq -c '[.parciales[] | [.carrera, .enviado]] | sort' <<<"$cuerpo")
+    [[ $del_avance == "$del_flujo" ]] \
+        || { echo "       avance: $del_avance; flujo: $del_flujo" >&2; return 1; }
+}
+
+# --- 17. Las inconsistencias por carrera suman las abiertas del panel; 403 y 401 ---
+inconsistencias_que_suman_el_panel() {
+    iniciar "$VICERRECTOR"
+    pedir GET "$PANEL" "Bearer $token"
+    [[ $estado == 200 ]] || return 1
+    local del_panel por_carrera
+    del_panel=$(jq -c '[.version, .abiertas.duras, .abiertas.blandas]' <<<"$cuerpo")
+    por_carrera=$(jq -c '[.inconsistencias.version, ([.inconsistencias.carreras[].duras] | add // 0),
+        ([.inconsistencias.carreras[].blandas] | add // 0)]' <<<"$avance_del_issue")
+    [[ $por_carrera == "$del_panel" ]] \
+        || { echo "       panel: $del_panel; por carrera: $por_carrera" >&2; return 1; }
+    avance "$COORDINADOR"
+    es_codigo 403 SEGURIDAD_ACCESO_NO_AUTORIZADO || return 1
+    pedir GET "$AVANCE"
+    [[ $estado == 401 ]]
+}
+
 verificar 1 "$SIN_DISTRIBUTIVO, sin distributivo: 200 con creado en false y sin secciones" sin_distributivo
 verificar 2 "$PERIODO en CONGELADO_EN_FIRMA y $DESIGNADO firma F1; F2, de $VICERRECTOR, en turno" en_firma_con_f1
 esperar 30 quieta || true
@@ -732,6 +855,16 @@ verificar 5 "$RECTOR ve los mismos totales" el_rector_ve_lo_mismo
 verificar 6 "$COORDINADOR, que lee solo su carrera: 403" el_coordinador_no
 verificar 7 "Sin token: 401" sin_token
 verificar 8 "Las consultas no dejan entradas en la bitácora" sin_bitacora
+verificar 9 "El recorrido de $SIN_DISTRIBUTIVO, sin distributivo: 200 con creado en false" recorrido_sin_distributivo
+verificar 10 "El recorrido de $PERIODO: los cinco tramos en orden, solo el último sin salida" tramos_en_orden
+verificar 11 "Los eventos, iguales a las transiciones del flujo, con el rol y el nombre de quien actuó" eventos_del_flujo
+verificar 12 "Las firmas de la versión 1: F1 firmada, F2 en turno, F3 pendiente" firmas_de_la_version
+verificar 13 "El recorrido: $COORDINADOR, 403, y sin token, 401" recorrido_sin_permiso
+verificar 14 "El recorrido no deja entradas en la bitácora" sin_bitacora
+verificar 15 "El avance de $SIN_DISTRIBUTIVO, sin distributivo: 200 con creado en false" avance_sin_distributivo
+verificar 16 "El avance de $PERIODO: los parciales, iguales a los del flujo" parciales_del_flujo
+verificar 17 "Las inconsistencias por carrera suman las del panel; $COORDINADOR, 403, y sin token, 401" inconsistencias_que_suman_el_panel
+verificar 18 "El avance tampoco deja entradas en la bitácora" sin_bitacora
 
 if ((fallas > 0)); then
     echo "El estado del periodo de punta a punta: $fallas paso(s) fallan."

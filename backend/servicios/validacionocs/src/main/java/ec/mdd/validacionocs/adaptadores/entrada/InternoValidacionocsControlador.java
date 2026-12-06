@@ -1,17 +1,26 @@
 package ec.mdd.validacionocs.adaptadores.entrada;
 
+import ec.mdd.validacionocs.adaptadores.entrada.api.EtapaActivaDelProceso;
+import ec.mdd.validacionocs.adaptadores.entrada.api.EventoDelProceso;
 import ec.mdd.validacionocs.adaptadores.entrada.api.FlujoParaElEstadoDelPeriodo;
 import ec.mdd.validacionocs.adaptadores.entrada.api.InternoApi;
 import ec.mdd.validacionocs.adaptadores.entrada.api.ParcialParaElEstadoDelPeriodo;
 import ec.mdd.validacionocs.adaptadores.entrada.api.PlazoDeLaEtapa;
+import ec.mdd.validacionocs.adaptadores.entrada.api.PlazoDelTramo;
 import ec.mdd.validacionocs.adaptadores.entrada.api.PublicacionParaElEstadoDelPeriodo;
 import ec.mdd.validacionocs.adaptadores.entrada.api.PublicacionVigente;
 import ec.mdd.validacionocs.adaptadores.entrada.api.RechazoParaElEstadoDelPeriodo;
+import ec.mdd.validacionocs.adaptadores.entrada.api.RecorridoDelProceso;
 import ec.mdd.validacionocs.adaptadores.entrada.api.ReformaParaElEstadoDelPeriodo;
 import ec.mdd.validacionocs.adaptadores.entrada.api.TipoDeEtapa;
+import ec.mdd.validacionocs.adaptadores.entrada.api.TramoDelProceso;
+import ec.mdd.validacionocs.dominio.EtapaDelRecorrido;
+import ec.mdd.validacionocs.dominio.EventoDelRecorrido;
 import ec.mdd.validacionocs.dominio.Solicitante;
+import ec.mdd.validacionocs.dominio.TramoDeEtapa;
 import ec.mdd.validacionocs.puertos.entrada.ConsultarFlujo;
 import ec.mdd.validacionocs.puertos.entrada.ConsultarPublicaciones;
+import ec.mdd.validacionocs.puertos.entrada.ConsultarRecorrido;
 import ec.mdd.validacionocs.puertos.entrada.FlujoDelDistributivo;
 import ec.mdd.validacionocs.puertos.entrada.FlujoDelDistributivo.Parcial;
 import java.time.ZoneOffset;
@@ -36,10 +45,74 @@ class InternoValidacionocsControlador implements InternoApi {
 
     private final ConsultarPublicaciones publicaciones;
     private final ConsultarFlujo flujo;
+    private final ConsultarRecorrido recorrido;
 
-    InternoValidacionocsControlador(ConsultarPublicaciones publicaciones, ConsultarFlujo flujo) {
+    InternoValidacionocsControlador(
+            ConsultarPublicaciones publicaciones,
+            ConsultarFlujo flujo,
+            ConsultarRecorrido recorrido) {
         this.publicaciones = publicaciones;
         this.flujo = flujo;
+        this.recorrido = recorrido;
+    }
+
+    @Override
+    public ResponseEntity<RecorridoDelProceso> consultarRecorridoDelProceso(String periodo) {
+        ec.mdd.validacionocs.dominio.RecorridoDelProceso uno = recorrido.recorrido(periodo);
+        return ResponseEntity.ok(
+                new RecorridoDelProceso(
+                        uno.periodo(),
+                        uno.etapas().stream().map(InternoValidacionocsControlador::etapa).toList(),
+                        uno.tramos().stream().map(InternoValidacionocsControlador::tramo).toList(),
+                        uno.eventos().stream()
+                                .map(InternoValidacionocsControlador::evento)
+                                .toList()));
+    }
+
+    private static EtapaActivaDelProceso etapa(EtapaDelRecorrido una) {
+        EtapaActivaDelProceso etapa =
+                new EtapaActivaDelProceso(TipoDeEtapa.fromValue(una.etapa().name()), una.nombre());
+        una.plazoDias().ifPresent(etapa::plazoDias);
+        return etapa;
+    }
+
+    private static TramoDelProceso tramo(TramoDeEtapa uno) {
+        TramoDelProceso tramo =
+                new TramoDelProceso(
+                        TipoDeEtapa.fromValue(uno.etapa().name()),
+                        uno.nombreDeEtapa(),
+                        uno.version(),
+                        uno.llegada().atOffset(ZoneOffset.UTC));
+        uno.salida().ifPresent(salida -> tramo.salida(salida.atOffset(ZoneOffset.UTC)));
+        uno.plazo()
+                .ifPresent(
+                        plazo ->
+                                tramo.plazo(
+                                        new PlazoDelTramo(
+                                                plazo.dias(),
+                                                plazo.fechaLimite(),
+                                                PlazoDelTramo.EstadoEnum.fromValue(
+                                                        uno.situacion()
+                                                                .orElseThrow()
+                                                                .estado()
+                                                                .name()),
+                                                uno.diasVencidos())));
+        return tramo;
+    }
+
+    private static EventoDelProceso evento(EventoDelRecorrido uno) {
+        EventoDelProceso evento =
+                new EventoDelProceso(
+                        EventoDelProceso.TipoEnum.fromValue(uno.tipo().name()),
+                        TipoDeEtapa.fromValue(uno.desde().name()),
+                        TipoDeEtapa.fromValue(uno.hacia().name()),
+                        uno.version(),
+                        uno.quien(),
+                        uno.momento().atOffset(ZoneOffset.UTC));
+        uno.carrera().ifPresent(evento::carrera);
+        uno.rol().ifPresent(evento::rol);
+        uno.observacion().ifPresent(evento::observacion);
+        return evento;
     }
 
     @Override

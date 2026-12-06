@@ -19,6 +19,7 @@ import ec.mdd.usuarios.adaptadores.salida.VerificadorArgon2;
 import ec.mdd.usuarios.aplicacion.ConsultarBitacoraServicio;
 import ec.mdd.usuarios.aplicacion.ConsultarCuentaPorIdentificacionServicio;
 import ec.mdd.usuarios.aplicacion.ConsultarIdentificacionServicio;
+import ec.mdd.usuarios.aplicacion.ConsultarNombresServicio;
 import ec.mdd.usuarios.aplicacion.EmitirTokenDeProcesoServicio;
 import ec.mdd.usuarios.aplicacion.IniciarSesionServicio;
 import ec.mdd.usuarios.aplicacion.ListarUsuariosServicio;
@@ -28,6 +29,7 @@ import ec.mdd.usuarios.dominio.PoliticaDeIntentos;
 import ec.mdd.usuarios.puertos.entrada.ConsultarBitacora;
 import ec.mdd.usuarios.puertos.entrada.ConsultarCuentaPorIdentificacion;
 import ec.mdd.usuarios.puertos.entrada.ConsultarIdentificacion;
+import ec.mdd.usuarios.puertos.entrada.ConsultarNombres;
 import ec.mdd.usuarios.puertos.entrada.EmitirTokenDeProceso;
 import ec.mdd.usuarios.puertos.entrada.IniciarSesion;
 import ec.mdd.usuarios.puertos.entrada.ListarUsuarios;
@@ -147,6 +149,12 @@ public class ConfiguracionUsuarios {
     @Bean
     public ConsultarIdentificacion consultarIdentificacion(RepositorioUsuarios repositorio) {
         return new ConsultarIdentificacionServicio(repositorio);
+    }
+
+    /** Los nombres de varias cuentas, para el tablero (D-132). */
+    @Bean
+    public ConsultarNombres consultarNombres(RepositorioUsuarios repositorio) {
+        return new ConsultarNombresServicio(repositorio);
     }
 
     /** La cuenta de una identificación, para Notificaciones (F16-H02, D-110). */

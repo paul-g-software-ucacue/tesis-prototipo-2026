@@ -8,15 +8,18 @@ import type { PeriodoAcademico } from './consultas';
 import { PERIODOS } from './datosDePrueba';
 import { usePeriodoElegido } from './periodoElegido';
 
-function montar(direccion: string, conPeriodos = true) {
+function montar(direccion: string, conPeriodos = true, preferido?: string) {
   // Los datos de prueba son los de la API simulada, sin el tipo del contrato.
   const periodos = conPeriodos ? (PERIODOS as PeriodoAcademico[]) : undefined;
   const envoltura = ({ children }: { children: ReactNode }) => (
     <MemoryRouter initialEntries={[direccion]}>{children}</MemoryRouter>
   );
-  return renderHook(() => ({ elegido: usePeriodoElegido(periodos), ubicacion: useLocation() }), {
-    wrapper: envoltura,
-  });
+  return renderHook(
+    () => ({ elegido: usePeriodoElegido(periodos, preferido), ubicacion: useLocation() }),
+    {
+      wrapper: envoltura,
+    },
+  );
 }
 
 describe('El periodo elegido (F16-H01)', () => {
@@ -51,5 +54,17 @@ describe('El periodo elegido (F16-H01)', () => {
     const { result } = montar('/consolidado?periodo=2026-1', false);
 
     expect(result.current.elegido[0]).toBeUndefined();
+  });
+
+  it('sin periodo en la dirección, el que prefiere la pantalla (D-133)', () => {
+    const { result } = montar('/tablero', true, '2026-1');
+
+    expect(result.current.elegido[0]).toBe('2026-1');
+  });
+
+  it('el de la dirección gana al que prefiere la pantalla', () => {
+    const { result } = montar('/tablero?periodo=2026-2', true, '2026-1');
+
+    expect(result.current.elegido[0]).toBe('2026-2');
   });
 });

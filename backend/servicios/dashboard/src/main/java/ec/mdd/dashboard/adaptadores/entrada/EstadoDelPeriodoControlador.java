@@ -48,7 +48,7 @@ class EstadoDelPeriodoControlador implements EstadoDelPeriodoApi {
         return ResponseEntity.ok(respuesta(consultar.estado(periodo)));
     }
 
-    private static Set<String> autoridades() {
+    static Set<String> autoridades() {
         return SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
                 .collect(Collectors.toSet());
@@ -152,7 +152,7 @@ class EstadoDelPeriodoControlador implements EstadoDelPeriodoApi {
         return respuesta;
     }
 
-    private static ec.mdd.dashboard.adaptadores.entrada.api.PasoDeFirma paso(PasoDeFirma paso) {
+    static ec.mdd.dashboard.adaptadores.entrada.api.PasoDeFirma paso(PasoDeFirma paso) {
         ec.mdd.dashboard.adaptadores.entrada.api.PasoDeFirma modelo =
                 new ec.mdd.dashboard.adaptadores.entrada.api.PasoDeFirma(
                         paso.orden(),

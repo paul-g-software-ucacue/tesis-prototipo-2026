@@ -82,9 +82,15 @@ class InternoFirmaContratoTest {
                 .isEqualTo(
                         "{\"periodo\":\"2026-I\",\"version\":1,\"hashContenido\":\""
                                 + HASH
-                                + "\",\"pasos\":[{\"orden\":1,\"estado\":\"FIRMADO\"},"
-                                + "{\"orden\":2,\"estado\":\"FIRMADO\"},"
-                                + "{\"orden\":3,\"estado\":\"FIRMADO\"}],"
+                                + "\",\"pasos\":[{\"orden\":1,\"estado\":\"FIRMADO\","
+                                + "\"firmadoEn\":\"2026-11-18T09:00:01Z\","
+                                + "\"firmante\":\"Docente Uno\",\"rotulo\":\"Elaborado por\"},"
+                                + "{\"orden\":2,\"estado\":\"FIRMADO\","
+                                + "\"firmadoEn\":\"2026-11-18T09:00:02Z\","
+                                + "\"firmante\":\"Vicerrector Dos\",\"rotulo\":\"Revisado por\"},"
+                                + "{\"orden\":3,\"estado\":\"FIRMADO\","
+                                + "\"firmadoEn\":\"2026-11-18T09:00:03Z\","
+                                + "\"firmante\":\"Rector Tres\",\"rotulo\":\"Aprobado por\"}],"
                                 + "\"anulada\":false,\"rechazada\":false}");
         contrato.validar(resultado);
     }
@@ -97,9 +103,13 @@ class InternoFirmaContratoTest {
         assertThat(resultado.getResponse().getStatus()).isEqualTo(200);
         assertThat(resultado.getResponse().getContentAsString())
                 .contains(
-                        "\"pasos\":[{\"orden\":1,\"estado\":\"FIRMADO\"},"
-                                + "{\"orden\":2,\"estado\":\"PENDIENTE\"},"
-                                + "{\"orden\":3,\"estado\":\"PENDIENTE\"}]",
+                        "{\"orden\":1,\"estado\":\"FIRMADO\","
+                                + "\"firmadoEn\":\"2026-11-18T09:00:01Z\","
+                                + "\"firmante\":\"Docente Uno\",\"rotulo\":\"Elaborado por\"}",
+                        "{\"orden\":2,\"estado\":\"PENDIENTE\","
+                                + "\"firmante\":\"Vicerrector Dos\",\"rotulo\":\"Revisado por\"}",
+                        "{\"orden\":3,\"estado\":\"PENDIENTE\","
+                                + "\"firmante\":\"Rector Tres\",\"rotulo\":\"Aprobado por\"}",
                         "\"anulada\":false,\"rechazada\":false");
         contrato.validar(resultado);
     }
@@ -112,7 +122,8 @@ class InternoFirmaContratoTest {
         assertThat(resultado.getResponse().getStatus()).isEqualTo(200);
         assertThat(resultado.getResponse().getContentAsString())
                 .contains(
-                        "{\"orden\":2,\"estado\":\"RECHAZADO\"}",
+                        "{\"orden\":2,\"estado\":\"RECHAZADO\","
+                                + "\"firmante\":\"Vicerrector Dos\",\"rotulo\":\"Revisado por\"}",
                         "\"anulada\":false,\"rechazada\":true");
         contrato.validar(resultado);
     }

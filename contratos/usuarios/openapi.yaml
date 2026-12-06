@@ -231,6 +231,48 @@ paths:
           $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
         '503':
           $ref: '../comun/errores.yaml#/components/responses/ServicioNoDisponible'
+  /interno/usuarios/nombres:
+    get:
+      tags: [Nombres]
+      operationId: consultarNombresDeUsuarios
+      summary: El nombre para mostrar de cada cuenta pedida.
+      description: >-
+        Solo entre procesos, con un token de proceso (rol PROCESO): lo usa el Dashboard para decir
+        quién actuó en el recorrido del distributivo (historia 1 del tablero, D-132). Devuelve solo
+        la cuenta y el nombre, sin identificación, correo ni roles (principio IX). Una cuenta que no
+        existe no viene; las demás, en el orden pedido.
+      parameters:
+        - name: usuario
+          in: query
+          required: true
+          description: Las cuentas, de 1 a 200; no distingue mayúsculas y minúsculas.
+          style: form
+          explode: true
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 200
+            items:
+              type: string
+              minLength: 1
+              maxLength: 64
+      responses:
+        '200':
+          description: Los nombres de las cuentas que existen.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NombreDeUsuario'
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
   /interno/usuarios/{usuario}/identificacion:
     parameters:
       - name: usuario
@@ -415,6 +457,17 @@ components:
     bearer:
       $ref: '../comun/seguridad.yaml#/components/securitySchemes/bearer'
   schemas:
+    NombreDeUsuario:
+      type: object
+      additionalProperties: false
+      required: [usuario, nombre]
+      properties:
+        usuario:
+          description: La cuenta, como se pidió.
+          type: string
+        nombre:
+          description: El nombre para mostrar.
+          type: string
     Identificacion:
       type: object
       additionalProperties: false

@@ -657,6 +657,19 @@ components:
           description: El paso en turno se informa como PENDIENTE.
           type: string
           enum: [FIRMADO, PENDIENTE, RECHAZADO]
+        rotulo:
+          description: El rótulo del paso en el PDF, como «Elaborado por» (D-132).
+          type: string
+          minLength: 1
+        firmante:
+          description: >-
+            El nombre impreso en el PDF para el paso, si el documento guarda los firmantes esperados
+            (D-110, D-132).
+          type: string
+        firmadoEn:
+          description: Cuándo se firmó; solo en un paso FIRMADO (D-132).
+          type: string
+          format: date-time
     EstadoDelDocumento:
       type: object
       additionalProperties: false

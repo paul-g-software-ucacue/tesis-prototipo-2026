@@ -25,7 +25,7 @@ import { useSesionActual } from '../../sesion/useSesionActual';
 import { SELECCION } from '../comun/formulario';
 import { usePeriodos, type PeriodoAcademico } from '../periodos/consultas';
 import { NOMBRE_DEL_ESTADO } from '../periodos/estados';
-import { usePeriodoElegido } from '../periodos/periodoElegido';
+
 import {
   useEstadoDelPeriodo,
   type DistributivoDelPeriodo,
@@ -34,6 +34,8 @@ import {
   type ParcialDeCarrera,
   type Seccion,
 } from './consultas';
+import { PestanasDelDashboard } from './PestanasDelDashboard';
+import { usePeriodoDelDashboard } from './periodoDelDashboard';
 
 const ZONA = 'America/Guayaquil';
 const HORA = new Intl.DateTimeFormat('es-EC', {
@@ -270,7 +272,7 @@ export function EstadoDelPeriodo() {
   useTitulo('Estado del periodo');
   const sesion = useSesionActual();
   const periodos = usePeriodos();
-  const [periodo, elegir] = usePeriodoElegido(periodos.data);
+  const [periodo, elegir] = usePeriodoDelDashboard(periodos.data);
   const estado = useEstadoDelPeriodo(periodo);
   const [anuncio, setAnuncio] = useState('');
   const datos = estado.data;
@@ -287,6 +289,7 @@ export function EstadoDelPeriodo() {
 
   return (
     <>
+      <PestanasDelDashboard periodo={periodo} />
       <Typography component="h1" variant="h4" gutterBottom>
         Estado del periodo
       </Typography>
