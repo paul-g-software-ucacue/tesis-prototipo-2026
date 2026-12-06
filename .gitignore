@@ -7,3 +7,6 @@
 backend/.gradle/
 backend/buildSrc/.gradle/
 **/build/
+
+# Informes del escenario de carga (pruebas/k6/medir.sh, D-135)
+/k6/
