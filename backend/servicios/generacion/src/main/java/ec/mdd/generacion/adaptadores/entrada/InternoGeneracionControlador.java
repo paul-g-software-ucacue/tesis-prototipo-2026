@@ -12,6 +12,8 @@ import ec.mdd.generacion.adaptadores.entrada.api.DocenteCongelado;
 import ec.mdd.generacion.adaptadores.entrada.api.HorasPorComponente;
 import ec.mdd.generacion.adaptadores.entrada.api.InconsistenciasAbiertasDelPeriodo;
 import ec.mdd.generacion.adaptadores.entrada.api.InconsistenciasAlCongelar;
+import ec.mdd.generacion.adaptadores.entrada.api.InconsistenciasDeCarrera;
+import ec.mdd.generacion.adaptadores.entrada.api.InconsistenciasPorCarrera;
 import ec.mdd.generacion.adaptadores.entrada.api.InternoApi;
 import ec.mdd.generacion.adaptadores.entrada.api.TotalesDelPanel;
 import ec.mdd.generacion.dominio.CargaCongelada;
@@ -21,6 +23,7 @@ import ec.mdd.generacion.dominio.PanelDeInconsistencias;
 import ec.mdd.generacion.dominio.Severidad;
 import ec.mdd.generacion.puertos.entrada.ConsultarContenidoCongelado;
 import ec.mdd.generacion.puertos.entrada.ConsultarContenidoCongelado.CargaDeLaVersion;
+import ec.mdd.generacion.puertos.entrada.ConsultarInconsistenciasPorCarrera;
 import ec.mdd.generacion.puertos.entrada.ConsultarPanel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -28,19 +31,55 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Las consultas de Generación entre procesos (F20-H01, D-115, F02-H03, D-130, ADR-023). Solo con el
- * token de proceso, por la ruta {@code /interno/**}; el API Gateway no las enruta. Un 404 dice que
- * la versión no existe o no está congelada, o que el docente no está en ella.
+ * Las consultas de Generación entre procesos (F20-H01, D-115, F02-H03, D-130, D-133, ADR-023). Solo
+ * con el token de proceso, por la ruta {@code /interno/**}; el API Gateway no las enruta. Un 404
+ * dice que la versión no existe o no está congelada, o que el docente no está en ella.
  */
 @RestController
 class InternoGeneracionControlador implements InternoApi {
 
     private final ConsultarContenidoCongelado contenido;
     private final ConsultarPanel panel;
+    private final ConsultarInconsistenciasPorCarrera porCarrera;
 
-    InternoGeneracionControlador(ConsultarContenidoCongelado contenido, ConsultarPanel panel) {
+    InternoGeneracionControlador(
+            ConsultarContenidoCongelado contenido,
+            ConsultarPanel panel,
+            ConsultarInconsistenciasPorCarrera porCarrera) {
         this.contenido = contenido;
         this.panel = panel;
+        this.porCarrera = porCarrera;
+    }
+
+    /**
+     * Las inconsistencias del panel repartidas por carrera, para el tablero (D-133). Sin
+     * distributivo, creado en false.
+     */
+    @Override
+    public ResponseEntity<InconsistenciasPorCarrera> consultarInconsistenciasPorCarrera(
+            String periodo) {
+        return ResponseEntity.ok(
+                porCarrera
+                        .porCarrera(periodo)
+                        .map(
+                                cuentas ->
+                                        new InconsistenciasPorCarrera(periodo, true)
+                                                .version(cuentas.numero())
+                                                .carreras(
+                                                        cuentas.carreras().stream()
+                                                                .map(
+                                                                        InternoGeneracionControlador
+                                                                                ::deCarrera)
+                                                                .toList()))
+                        .orElseGet(() -> new InconsistenciasPorCarrera(periodo, false)));
+    }
+
+    private static InconsistenciasDeCarrera deCarrera(
+            ec.mdd.generacion.dominio.InconsistenciasPorCarrera.DeCarrera una) {
+        InconsistenciasDeCarrera respuesta =
+                new InconsistenciasDeCarrera(una.duras(), una.blandas(), una.justificadas());
+        una.carrera().ifPresent(respuesta::carrera);
+        return respuesta;
     }
 
     /**

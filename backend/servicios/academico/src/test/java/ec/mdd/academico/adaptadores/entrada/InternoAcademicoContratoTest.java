@@ -66,16 +66,18 @@ class InternoAcademicoContratoTest {
         contrato.validar(resultado);
     }
 
-    // F13-H02: los nombres de las carreras, para el documento firmable.
+    // F13-H02: los nombres de las carreras, para el documento firmable; D-132: la sede y su nombre.
     @Test
-    void dadoUnProceso_cuandoConsultaLasCarreras_entonces200SoloConCodigoYNombre()
+    void dadoUnProceso_cuandoConsultaLasCarreras_entonces200ConCodigoNombreYSede()
             throws Exception {
         MvcResult resultado =
                 mvc.perform(get("/interno/academico/carreras").with(deProceso())).andReturn();
 
         assertThat(resultado.getResponse().getStatus()).isEqualTo(200);
         assertThat(resultado.getResponse().getContentAsString())
-                .isEqualTo("[{\"codigo\":\"TDS\",\"nombre\":\"DESARROLLO DE SOFTWARE\"}]");
+                .isEqualTo(
+                        "[{\"codigo\":\"TDS\",\"nombre\":\"DESARROLLO DE SOFTWARE\","
+                                + "\"nombreDeSede\":\"Matriz Cuenca\",\"sede\":\"S01\"}]");
         contrato.validar(resultado);
         assertThat(
                         mvc.perform(get("/interno/academico/carreras").with(jwt()))
@@ -291,6 +293,7 @@ class InternoAcademicoContratoTest {
                     org.mockito.Mockito.mock(ec.mdd.academico.dominio.Carrera.class);
             org.mockito.Mockito.when(carrera.codigo()).thenReturn("TDS");
             org.mockito.Mockito.when(carrera.nombre()).thenReturn("DESARROLLO DE SOFTWARE");
+            org.mockito.Mockito.when(carrera.sede()).thenReturn("S01");
             ec.mdd.academico.puertos.entrada.ConsultarCarreras consultar =
                     org.mockito.Mockito.mock(
                             ec.mdd.academico.puertos.entrada.ConsultarCarreras.class);
@@ -300,6 +303,24 @@ class InternoAcademicoContratoTest {
                                     new ec.mdd.academico.puertos.entrada.CarreraConMallas(
                                             carrera, java.util.List.of())));
             return consultar;
+        }
+
+        // D-132: la sede de la carrera, con su nombre, y otra unidad que no es de ninguna carrera.
+        @Bean
+        ec.mdd.academico.puertos.entrada.ConsultarEstructura consultarEstructura() {
+            ec.mdd.academico.puertos.entrada.ConsultarEstructura estructura =
+                    org.mockito.Mockito.mock(
+                            ec.mdd.academico.puertos.entrada.ConsultarEstructura.class);
+            ec.mdd.academico.dominio.UnidadOrganica matriz =
+                    org.mockito.Mockito.mock(ec.mdd.academico.dominio.UnidadOrganica.class);
+            org.mockito.Mockito.when(matriz.codigo()).thenReturn("S01");
+            org.mockito.Mockito.when(matriz.nombre()).thenReturn("Matriz Cuenca");
+            ec.mdd.academico.dominio.UnidadOrganica otra =
+                    org.mockito.Mockito.mock(ec.mdd.academico.dominio.UnidadOrganica.class);
+            org.mockito.Mockito.when(otra.codigo()).thenReturn("S02");
+            org.mockito.Mockito.when(otra.nombre()).thenReturn("Extensión");
+            org.mockito.Mockito.when(estructura.unidades()).thenReturn(List.of(matriz, otra));
+            return estructura;
         }
 
         @Bean

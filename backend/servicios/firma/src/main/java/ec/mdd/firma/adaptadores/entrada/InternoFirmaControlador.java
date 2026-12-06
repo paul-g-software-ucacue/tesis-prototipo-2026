@@ -85,11 +85,18 @@ class InternoFirmaControlador implements InternoApi {
                 documento.documento().periodo(),
                 documento.documento().version(),
                 documento.documento().hashContenido(),
-                documento.cadenaConEstado().stream()
-                        .map(paso -> new PasoDeLaVersion(paso.orden(), estado(paso.estado())))
-                        .toList(),
+                documento.cadenaConEstado().stream().map(InternoFirmaControlador::paso).toList(),
                 documento.anulacion().isPresent(),
                 documento.rechazo().isPresent());
+    }
+
+    // El rótulo, el firmante y la fecha, para el árbol del tablero (D-132); Reporting no los lee.
+    private static PasoDeLaVersion paso(ec.mdd.firma.dominio.PasoConEstado uno) {
+        PasoDeLaVersion paso =
+                new PasoDeLaVersion(uno.orden(), estado(uno.estado())).rotulo(uno.rotulo());
+        uno.firmante().ifPresent(paso::firmante);
+        uno.firmadoEn().ifPresent(en -> paso.firmadoEn(en.atOffset(ZoneOffset.UTC)));
+        return paso;
     }
 
     private static PasoDeLaVersion.EstadoEnum estado(

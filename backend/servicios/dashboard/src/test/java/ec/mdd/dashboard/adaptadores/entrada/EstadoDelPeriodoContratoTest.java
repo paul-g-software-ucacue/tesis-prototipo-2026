@@ -280,7 +280,7 @@ class EstadoDelPeriodoContratoTest {
     }
 
     // El Dashboard no depende de Roles: se lee la matriz D-16 del repositorio, desde el módulo.
-    private static Map<String, List<String>> matrizD16() {
+    static Map<String, List<String>> matrizD16() {
         String sql;
         try {
             String todo =

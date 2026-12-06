@@ -1293,6 +1293,14 @@ components:
           type: string
         nombre:
           type: string
+        sede:
+          description: >-
+            El código de la sede, extensión o campus de la carrera en la estructura orgánica; con
+            él filtra por unidad el tablero (D-132).
+          type: string
+        nombreDeSede:
+          description: El nombre de esa unidad orgánica, si existe en la estructura (D-132).
+          type: string
     ParaleloDeLaOferta:
       description: Lo que Generación necesita de una asignatura-paralelo (principio IX).
       type: object

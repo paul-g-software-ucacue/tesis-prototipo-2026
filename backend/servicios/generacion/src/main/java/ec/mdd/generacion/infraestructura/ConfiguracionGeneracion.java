@@ -265,9 +265,12 @@ public class ConfiguracionGeneracion {
         return new RepositorioJustificacionesJdbc(jdbc);
     }
 
-    /** El panel de inconsistencias de un periodo (RF-29). */
+    /**
+     * El panel de inconsistencias de un periodo (RF-29) y su reparto por carrera para el tablero
+     * (D-133): un solo bean para los dos puertos, que evalúan igual.
+     */
     @Bean
-    public ConsultarPanel consultarPanel(
+    public ConsultarPanelServicio consultarPanel(
             DatosParaSugerencia datos,
             DatosParaElPanel normativa,
             RepositorioDistributivos distributivos,

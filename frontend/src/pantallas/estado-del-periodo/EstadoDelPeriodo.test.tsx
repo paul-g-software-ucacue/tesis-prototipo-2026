@@ -48,6 +48,27 @@ describe('Estado del periodo', () => {
   }
 
   describe('el periodo y la consulta', () => {
+    it('sin periodo en la dirección, abre el más reciente con distributivo (D-133)', async () => {
+      responder(SIN_DISTRIBUTIVO);
+      responder({ ...ESTADO, periodo: '2026-1' }, '/api/dashboard/periodos/2026-1/estado');
+      await abrir();
+
+      await waitFor(() => {
+        expect(screen.getByLabelText('Periodo')).toHaveValue('2026-1');
+      });
+      expect(
+        screen.queryByText('Este periodo todavía no tiene distributivo.'),
+      ).not.toBeInTheDocument();
+    });
+
+    it('con el periodo en la dirección, abre ese aunque no tenga distributivo', async () => {
+      responder(SIN_DISTRIBUTIVO);
+      await abrir(VICERRECTOR, '/estado-del-periodo?periodo=2026-2');
+
+      expect(await screen.findByText('Este periodo todavía no tiene distributivo.')).toBeVisible();
+      expect(simulada.peticiones.some((una) => una.url.includes('/periodos/2026-1/'))).toBe(false);
+    });
+
     it('abre por omisión el periodo en Planificación', async () => {
       await abrir();
 

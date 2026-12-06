@@ -129,6 +129,9 @@ Este archivo es la **fuente única** de las decisiones que se toman durante el d
 | D-128 | 2026-12-05 | `cloudflared` sube a 2026.12.0 (con menos de dos semanas, como excepción), que resuelve las excepciones de D-96 y D-118; `libssl3t64` espera con una excepción de Grype hasta que Cloudflare reconstruya la imagen | Aceptada | D-54, D-80, D-81, D-96, D-118 |
 | D-129 | 2026-12-05 | La devolución desde la revisión: el rol de EN_REVISION_VRA devuelve el distributivo solo a EN_CONSOLIDACION con una observación sobre el consolidado, en una transición `DEVOLUCION_DE_REVISION` propia; sin versión nueva y con los parciales enviados; se rechaza si la copia de la configuración no la admite o EN_CONSOLIDACION está desactivada; notifica al rol de EN_CONSOLIDACION | Aceptada | D-98, D-108 |
 | D-130 | 2026-12-05 | El estado del periodo: el Dashboard arma la vista de un periodo en el momento, sin guardar nada, con rutas internas nuevas de Aprobación (el flujo), Firma (el documento y su cadena) y Generación (la cuenta de inconsistencias abiertas) y los nombres de carreras de Académico; la abre quien tiene «Distributivo: lectura» sobre toda la institución, que ve los totales de inconsistencias sin su detalle; una sección que falla se marca sin cargar y las demás se responden; consultar no deja entrada en la bitácora | Aceptada | D-17 |
+| D-131 | 2026-12-05 | El tablero visual (RF-49) pasa de W a Must para el prototipo en dos historias, con 26 h de la holgura: la pestaña «Tablero» con sus filtros y «Etapas y aprobaciones», y «Avance por carrera»; «Carga docente» y «Comparación entre periodos» (20 h) quedan condicionadas a la holgura que quede, con el visto bueno del autor; RF-50 sigue en W | Aceptada | D-01, D-17, D-130 |
+| D-132 | 2026-12-05 | El recorrido del periodo en el tablero: Validación OCS calcula los tramos de cada etapa con su plazo y los eventos con su rol en una ruta interna nueva; Usuarios da los nombres de las cuentas en otra; las rutas internas de firmas por versión y de carreras suman campos opcionales; el Dashboard lo arma en `GET /api/dashboard/periodos/{periodo}/recorrido`; la unidad y la carrera filtran en la SPA, que suma `@mui/x-charts` 9.18.1 y `@mui/x-tree-view` 9.18.0 en una ruta diferida | Aceptada | D-130, D-131 |
+| D-133 | 2026-12-05 | El avance por carrera en el tablero (historia 2 de D-131) entra en el mismo PR que la 1: Generación da las inconsistencias abiertas por carrera en una ruta interna nueva; el Dashboard las junta con los parciales en `GET /api/dashboard/periodos/{periodo}/avance`; la SPA suma los envíos en el tiempo, la puntualidad y las devoluciones por carrera, calculados del recorrido, y el estilo macOS; 8 h más 4 h de la holgura | Aceptada | D-131, D-132 |
 | ADR-020 | 2026-10-17 | Sesión por inactividad sin estado: token corto que la SPA renueva mientras hay actividad | Aceptada | ADR-014 (claims `nombre` e `inicio`, operación de renovación) |
 
 ---
@@ -3143,3 +3146,103 @@ La raíz del BCE se sacó de la cadena que trae el certificado de firma del auto
 - La prueba de punta a punta va en `deploy/probar_estado_periodo.sh`.
 
 **Documentos que hay que poner al día.** Ninguno: el glosario ya tiene «Estado del periodo» (D-17), «Firma pendiente» e «Inconsistencia abierta».
+
+## D-131. El tablero visual (RF-49) entra al prototipo en dos historias, con 26 h de la holgura; las otras dos quedan condicionadas
+
+- **Estado:** Aceptada · **Fecha:** 2026-12-05 · **Decidido por:** autor de la tesis
+- **Origen:** pedido del autor del 2026-12-05, después de desplegar F02-H03 (#311); `specs/070-tablero-visual/spec.md` y sus aclaraciones
+- **Modifica a:** D-01 (RF-49 deja de ser W) y D-17 (el Dashboard del prototipo es el estado del periodo más el tablero)
+- **Relacionadas:** D-16, D-19, D-130, principio X de la constitución
+
+**Decisión.**
+- **RF-49 pasa de W a Must** para el prototipo: una pestaña «Tablero» en el Dashboard, de solo lectura, con gráficos y filtros por periodo, unidad y carrera que recalculan todo. La abren los mismos seis roles que «Estado del periodo» (D-130), y su disposición es fija, como un informe.
+- **Entra en dos historias, con 26 h de la holgura:**
+  1. la pestaña, los filtros, la lectura de cada gráfico como tabla y «Etapas y aprobaciones» (la línea de tiempo por etapas, con su plazo, y el árbol de cada etapa): 18 h;
+  2. «Avance por carrera» (los parciales por estado y las inconsistencias por carrera): 8 h.
+- **Quedan condicionadas** «Carga docente» (12 h) y «Comparación entre periodos» (8 h): cada una entra solo si queda holgura al terminar las anteriores, y con el visto bueno del autor en ese momento.
+- **RF-50** (el mapa de calor) sigue en W.
+
+**Por qué.** El estado del periodo (D-17, D-130) dice en qué va un periodo, pero no cómo llegó ni dónde se atrasó, y el Vicerrector lo pregunta en cada revisión. Las dos primeras historias responden eso con lo que ya calculan los dueños. Las cuatro suman unas 46 h, más que la holgura que queda (entre 32 y 45 h, estimación de la planilla, no una medición), que el principio X reserva primero a los Should y a las pruebas transversales de la semana 18.
+
+**Alternativas.**
+- Las cuatro historias ahora (46 h): supera la holgura y deja fuera los Should.
+- Solo la primera (18 h): deja el tablero sin la comparación entre carreras, que es la mitad de lo pedido.
+- Dejar RF-49 en W, como trabajo futuro: no responde al pedido.
+
+**Consecuencias.**
+- Las estimaciones son del agente, no una medición; la evidencia de cada historia registra las horas reales.
+- Las historias 1 y 2 usan la holgura antes que los Should (RF-20, RF-60, RN-26, la votación de RF-37 y la interfaz de RF-57).
+- El diseño de la historia 1 (rutas internas, bibliotecas de la SPA) va en su propia decisión, con el plan.
+
+**Documentos que hay que poner al día.** El glosario: «Tablero» (la pestaña de RF-49). La matriz de trazabilidad: RF-49 pasa a Must, con estas historias.
+
+## D-132. El recorrido del periodo en el tablero: Validación OCS calcula los tramos y sus plazos; el Dashboard lo arma con los nombres de Usuarios y las firmas de cada versión; la SPA usa `@mui/x-charts` y `@mui/x-tree-view`
+
+- **Estado:** Aceptada · **Fecha:** 2026-12-05 · **Decidido por:** autor de la tesis
+- **Origen:** historia 1 de D-131; `specs/070-tablero-visual/plan.md` y `research.md` §1 a §10
+- **Precisa a:** D-131 (el diseño de su historia 1)
+- **Relacionadas:** ADR-023, D-16, D-81, D-106, D-110, D-114, D-120, D-125, D-129, D-130
+
+**Decisión.**
+- **La operación:** `GET /api/dashboard/periodos/{periodo}/recorrido`, con el mismo permiso que el estado del periodo (D-130). Devuelve los tramos, los eventos, las carreras y las firmas de cada versión que llegó a firma. No guarda nada y no deja entradas en la bitácora.
+- **Los tramos y sus plazos los calcula Validación OCS,** dueño del flujo, en una ruta interna nueva, `GET /interno/validacionocs/periodos/{periodo}/recorrido`: cada etapa por la que pasó el distributivo, con su llegada, su salida y su plazo evaluado con `Plazo` (D-114), al día de la salida o a hoy; y cada transición, con el rol con el que actuó quien la hizo, según la configuración del proceso.
+- **Los nombres** salen de una ruta interna nueva de Usuarios, `GET /interno/usuarios/nombres`, que devuelve solo la cuenta y el nombre. «sistema» no se pregunta.
+- **Dos rutas internas suman campos opcionales:** la de firmas por versión (D-120), el rótulo, el firmante y la fecha de cada paso; la de carreras de Académico, la sede y su nombre.
+- **Los filtros:** el periodo consulta de nuevo; la unidad (la sede de la carrera) y la carrera filtran en la SPA; los tres quedan en la dirección.
+- **Las fallas:** dos tandas en paralelo, como D-130. Si fallan el recorrido o las firmas, la sección va en `seccionesSinCargar`; si fallan los nombres o las carreras, se muestran la cuenta y el código. Siempre un 200.
+- **La SPA:** «Estado del periodo» y «Tablero» comparten unas pestañas; el menú no cambia. Dos dependencias nuevas, de MUI y con licencia MIT: `@mui/x-charts` 9.18.1 y `@mui/x-tree-view` 9.18.0, las últimas con dos semanas o más de publicadas (D-81), en la ruta `/tablero` con carga diferida. Cada gráfico se puede leer como tabla.
+
+**Por qué.**
+- El plazo es una regla del flujo (principio VI): calcularlo fuera de Validación OCS podría dar números distintos de la tarjeta del flujo.
+- Las transiciones guardan la cuenta, y la única ruta interna de Usuarios devuelve la identificación, que el tablero no debe mostrar.
+- La respuesta de un periodo es chica: filtrar en la SPA es inmediato y evita una consulta por cada filtro.
+- Las bibliotecas de MUI siguen el tema de la SPA y traen resuelto el patrón de árbol accesible y los ejes de los gráficos.
+
+**Alternativas.**
+- Ampliar `…/estado` con el recorrido: mezcla dos vistas y engorda la consulta del estado.
+- Calcular los plazos en el Dashboard: la misma regla en dos lugares.
+- Filtrar en el servidor: una consulta por cada cambio de filtro, para los mismos datos.
+- Recharts, o dibujar con CSS y `List`: otro sistema de estilos, o escribir a mano la accesibilidad del árbol y de los gráficos.
+
+**Consecuencias.**
+- Sin tablas, eventos ni códigos de error nuevos.
+- Grype y el SBOM de la SPA cubren las dos dependencias nuevas.
+- La prueba de punta a punta suma pasos a `deploy/probar_estado_periodo.sh`.
+
+**Documentos que hay que poner al día.** Ninguno además de los de D-131.
+
+## D-133. El avance por carrera en el tablero: Generación da las inconsistencias por carrera; el Dashboard las junta con los parciales; la SPA suma tres métricas del recorrido y el estilo macOS; las historias 1 y 2 van en un PR
+
+- **Estado:** Aceptada · **Fecha:** 2026-12-05 · **Decidido por:** autor de la tesis
+- **Origen:** revisión del tablero de la historia 1 en el perfil local, el 2026-12-05: el autor pidió que el filtro de carrera cambie las métricas, más métricas y un aspecto más visual
+- **Precisa a:** D-131 (el diseño de su historia 2, sus horas y la entrega) y D-132 (el aspecto de la pestaña)
+- **Relacionadas:** D-16, D-113, D-125, D-127, D-130, MD-07, principio X de la constitución
+
+**Decisión.**
+- **Las inconsistencias por carrera las calcula Generación,** dueño del panel, en una ruta interna nueva, `GET /interno/generacion/periodos/{periodo}/inconsistencias/por-carrera`: de la versión vigente, evaluadas igual que el panel, las abiertas duras, las abiertas blandas y las justificadas de cada carrera. A qué carrera va cada una:
+  - la de un paralelo, a la carrera del paralelo;
+  - la de una carrera, a esa carrera;
+  - la de un docente, a su carrera si sus clases propuestas son de una sola; si son de varias o de ninguna, a «Sin carrera»;
+  - la del periodo, a «Sin carrera».
+  Cada inconsistencia cuenta una vez, así que la suma es el total del panel.
+- **La operación:** `GET /api/dashboard/periodos/{periodo}/avance`, con el mismo permiso que el estado del periodo (D-130). Junta el estado del parcial de cada carrera, de la ruta interna de Validación OCS que ya lee el estado del periodo, con las inconsistencias por carrera. Cada fuente que no responde va en `seccionesSinCargar` (PARCIALES o INCONSISTENCIAS), sin ceros que no son. No guarda nada ni deja entradas en la bitácora.
+- **La SPA muestra:** los parciales por estado en una dona, con el número y el porcentaje; las inconsistencias por carrera en barras apiladas, de la que tiene más a la que tiene menos, con «Sin carrera» aparte y el porcentaje justificado; y, calculados del recorrido que ya llega (D-132), los envíos acumulados en el tiempo frente a la fecha límite del borrador, la puntualidad de cada carrera en un histograma y las devoluciones por carrera con su observación. Los indicadores y los gráficos se recalculan con la unidad y la carrera.
+- **El aspecto, solo en la pestaña:** fondo blanco, tarjetas con sombra suave, la letra del sistema (San Francisco en Mac, Roboto en los demás, sin CDN), números grandes, filtros centrados y una paleta tipo Apple con contraste de 3:1 o más en los gráficos. Cada estado sigue dicho con texto y cada gráfico se lee como tabla (FR-009).
+- **La entrega:** las historias 1 y 2 van en un solo PR. Cambia la aclaración de la spec del 2026-12-05 que pedía un PR por historia; las historias 3 y 4 siguen condicionadas.
+
+**Por qué.** Con solo la historia 1, el filtro de carrera cambia poco: las etapas y las firmas son del distributivo entero. Las métricas por carrera son las que dicen a qué coordinación llamar. Cada número sale de su dueño, como en D-130 y D-132; las tres métricas del recorrido no piden rutas nuevas.
+
+**Alternativas.**
+- Solo lo que la spec pedía para la historia 2 (los parciales y las inconsistencias), con 8 h: deja sin responder cuándo envió cada carrera y quién se atrasó.
+- Un PR por historia: el autor prefirió revisar el tablero completo una vez.
+- Repartir en el Dashboard las inconsistencias del panel entero: el Dashboard tendría que saber las reglas de cada inconsistencia, que son de Generación.
+
+**Consecuencias.**
+- Las horas: las 8 h de la historia 2 más 4 h por las tres métricas y el rediseño, de la holgura, antes que los Should. La evidencia registra las reales.
+- La prueba de punta a punta suma pasos a `deploy/probar_estado_periodo.sh`: los parciales iguales al flujo y las inconsistencias por carrera que suman el panel.
+- Las otras pantallas no cambian de aspecto.
+- **El tablero es el inicio** (a pedido del autor, el 2026-12-05): quien tiene el permiso del tablero («Distributivo: lectura» sobre toda la institución, D-130: Vicerrector, Rector, Secretaría General, Miembro del OCS, Responsable de consolidación y Administrador) abre el tablero en `/`, con «Inicio» marcado en el menú y la pestaña «Tablero» activa. Los demás roles siguen con el saludo, sus roles y sus funciones (FR-005). `/tablero` sigue igual. No cambia ningún permiso ni el menú.
+- **Dos pestañas de métricas** (a pedido del autor, el mismo día): «Avance por carrera», por omisión, y «Etapas y aprobaciones», con la elegida en la dirección (`?vista=etapas`).
+- **El periodo de omisión del Dashboard** (a pedido del autor, el mismo día): sin periodo en la dirección, «Estado del periodo» y «Tablero» abren el más reciente que tiene distributivo, para que el inicio no abra en un periodo vacío. La SPA lo busca con el estado del periodo, que sin distributivo responde enseguida; si ninguno tiene, o la búsqueda falla, la regla de siempre (D-108): el más reciente en Planificación. El periodo de la dirección, como el de una notificación, sigue ganando. Las demás pantallas con selector de periodo no cambian.
+
+**Documentos que hay que poner al día.** Ninguno además de los de D-131.

@@ -10,6 +10,7 @@ import ec.mdd.validacionocs.dominio.ParcialesPendientes;
 import ec.mdd.validacionocs.dominio.Plazo;
 import ec.mdd.validacionocs.dominio.PlazosDeEtapas;
 import ec.mdd.validacionocs.dominio.ProcesoAprobacion;
+import ec.mdd.validacionocs.dominio.RecorridoDelProceso;
 import ec.mdd.validacionocs.dominio.Solicitante;
 import ec.mdd.validacionocs.dominio.TipoDeEtapa;
 import ec.mdd.validacionocs.dominio.TipoDeTransicion;
@@ -17,6 +18,7 @@ import ec.mdd.validacionocs.dominio.Transicion;
 import ec.mdd.validacionocs.puertos.entrada.AprobarContenido;
 import ec.mdd.validacionocs.puertos.entrada.AvanzarEtapa;
 import ec.mdd.validacionocs.puertos.entrada.ConsultarFlujo;
+import ec.mdd.validacionocs.puertos.entrada.ConsultarRecorrido;
 import ec.mdd.validacionocs.puertos.entrada.DevolverDesdeLaRevision;
 import ec.mdd.validacionocs.puertos.entrada.DevolverParciales;
 import ec.mdd.validacionocs.puertos.entrada.EnviarARevision;
@@ -60,6 +62,7 @@ import java.util.Optional;
  */
 public final class FlujoDelDistributivoServicio
         implements ConsultarFlujo,
+                ConsultarRecorrido,
                 EnviarParcial,
                 AvanzarEtapa,
                 EnviarARevision,
@@ -110,6 +113,17 @@ public final class FlujoDelDistributivoServicio
         DistributivoActual actual = actual(periodo);
         ProcesoAprobacion proceso = transaccion.ejecutar(() -> proceso(periodo, actual, false));
         return vista(proceso, actual, quien);
+    }
+
+    // Lee el proceso como la consulta del flujo; los plazos con los días de la configuración que
+    // regía al crear el distributivo (D-114) y el día de hoy en la zona del proceso.
+    @Override
+    public RecorridoDelProceso recorrido(String periodo) {
+        DistributivoActual actual = actual(periodo);
+        ProcesoAprobacion proceso = transaccion.ejecutar(() -> proceso(periodo, actual, false));
+        PlazosDeEtapas plazos = etapas.plazos(proceso.periodo(), proceso.distributivoCreadoEn());
+        return RecorridoDelProceso.de(
+                proceso, plazos, LocalDate.ofInstant(reloj.instant(), ProcesoAprobacion.ZONA));
     }
 
     @Override

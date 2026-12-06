@@ -8,14 +8,18 @@ import ec.mdd.academico.adaptadores.entrada.api.InternoApi;
 import ec.mdd.academico.adaptadores.entrada.api.NombreDeCarrera;
 import ec.mdd.academico.adaptadores.entrada.api.ParaleloDeLaOferta;
 import ec.mdd.academico.dominio.PeriodoAcademico;
+import ec.mdd.academico.dominio.UnidadOrganica;
 import ec.mdd.academico.puertos.entrada.ConsultarAsignaturasOfertadas;
 import ec.mdd.academico.puertos.entrada.ConsultarCarreras;
+import ec.mdd.academico.puertos.entrada.ConsultarEstructura;
 import ec.mdd.academico.puertos.entrada.ConsultarParaleloDeLaOferta;
 import ec.mdd.academico.puertos.entrada.ConsultarPeriodos;
 import ec.mdd.academico.puertos.entrada.ParaleloConCampos;
 import ec.mdd.academico.puertos.entrada.PeriodoNoEncontrado;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
@@ -32,27 +36,45 @@ class InternoAcademicoControlador implements InternoApi {
     private final ConsultarParaleloDeLaOferta paralelos;
     private final ConsultarPeriodos periodos;
     private final ConsultarCarreras carreras;
+    private final ConsultarEstructura estructura;
 
     InternoAcademicoControlador(
             ConsultarAsignaturasOfertadas consultar,
             ConsultarParaleloDeLaOferta paralelos,
             ConsultarPeriodos periodos,
-            ConsultarCarreras carreras) {
+            ConsultarCarreras carreras,
+            ConsultarEstructura estructura) {
         this.consultar = consultar;
         this.paralelos = paralelos;
         this.periodos = periodos;
         this.carreras = carreras;
+        this.estructura = estructura;
     }
 
-    // F13-H02: solo el código y el nombre, para el documento firmable.
+    // F13-H02: el código y el nombre, para el documento firmable; D-132: la sede y su nombre, para
+    // filtrar el tablero por unidad.
     @Override
     public ResponseEntity<List<NombreDeCarrera>> consultarNombresDeCarreras() {
+        Map<String, String> sedes =
+                estructura.unidades().stream()
+                        .collect(
+                                Collectors.toMap(
+                                        UnidadOrganica::codigo,
+                                        UnidadOrganica::nombre,
+                                        (una, otra) -> una));
         return ResponseEntity.ok(
                 carreras.carreras().stream()
                         .map(
-                                una ->
-                                        new NombreDeCarrera(
-                                                una.carrera().codigo(), una.carrera().nombre()))
+                                una -> {
+                                    NombreDeCarrera carrera =
+                                            new NombreDeCarrera(
+                                                            una.carrera().codigo(),
+                                                            una.carrera().nombre())
+                                                    .sede(una.carrera().sede());
+                                    Optional.ofNullable(sedes.get(una.carrera().sede()))
+                                            .ifPresent(carrera::nombreDeSede);
+                                    return carrera;
+                                })
                         .toList());
     }
 

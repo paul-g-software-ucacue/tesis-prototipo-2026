@@ -150,4 +150,44 @@ describe('Inicio', () => {
     );
     expect(document.body).not.toHaveTextContent('COMUN_');
   });
+
+  describe('el tablero como inicio (D-133)', () => {
+    it('quien lee el distributivo de toda la institución abre el tablero, con «Inicio» marcado', async () => {
+      simulada.responder(
+        'GET',
+        '/api/usuarios/sesion',
+        json(200, {
+          usuario: 'vicerrectorado.demo',
+          roles: ['VICERRECTOR'],
+          permisos: ['DISTRIBUTIVO:LECTURA'],
+        }),
+      );
+      simulada.responder('GET', '/api/academico/periodos', json(200, []));
+      montarSpa('/');
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'Tablero' })).toBeVisible();
+      expect(screen.getByRole('tab', { name: 'Tablero' })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('link', { name: 'Inicio' })).toHaveAttribute('aria-current', 'page');
+      expect(screen.queryByRole('heading', { name: /^Hola/ })).not.toBeInTheDocument();
+    });
+
+    it('el Coordinador, que lee solo su carrera, sigue viendo el saludo', async () => {
+      simulada.responder(
+        'GET',
+        '/api/usuarios/sesion',
+        json(200, {
+          usuario: 'coordinacion.demo',
+          roles: ['COORDINADOR_CARRERA'],
+          permisos: ['DISTRIBUTIVO:LECTURA:PROPIO'],
+          carrera: 'DSW',
+        }),
+      );
+      montarSpa('/');
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Hola, coordinacion.demo' }),
+      ).toBeVisible();
+      expect(screen.queryByRole('heading', { name: 'Tablero' })).not.toBeInTheDocument();
+    });
+  });
 });
