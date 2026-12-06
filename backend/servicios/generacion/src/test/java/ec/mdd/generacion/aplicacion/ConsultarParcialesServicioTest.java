@@ -253,6 +253,7 @@ class ConsultarParcialesServicioTest {
                                         "PEREZ LUIS",
                                         Dedicacion.TC,
                                         horasContratadas,
+                                        "C1",
                                         new FormacionDelDocente(
                                                 new TituloDeTercerNivel("Título", "06", "061"),
                                                 List.of(),

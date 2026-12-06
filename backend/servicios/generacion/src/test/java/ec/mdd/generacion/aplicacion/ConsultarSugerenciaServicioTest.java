@@ -72,6 +72,7 @@ class ConsultarSugerenciaServicioTest {
                     "PEREZ LUIS",
                     Dedicacion.TC,
                     40,
+                    "C1",
                     new FormacionDelDocente(
                             new TituloDeTercerNivel("Ingeniería", "06", "061"),
                             List.of(new ElementoDeFormacion("Maestría", "061")),
@@ -85,6 +86,7 @@ class ConsultarSugerenciaServicioTest {
                     "LOPEZ ANA",
                     Dedicacion.TC,
                     40,
+                    "C1",
                     new FormacionDelDocente(
                             new TituloDeTercerNivel("Medicina", "09", "091"),
                             List.of(),
@@ -190,6 +192,7 @@ class ConsultarSugerenciaServicioTest {
                         DOCENTE.nombre(),
                         Dedicacion.TP,
                         2,
+                        "C1",
                         DOCENTE.formacion());
         conLosDatos();
         when(datos.docentesActivos()).thenReturn(List.of(sinHoras));

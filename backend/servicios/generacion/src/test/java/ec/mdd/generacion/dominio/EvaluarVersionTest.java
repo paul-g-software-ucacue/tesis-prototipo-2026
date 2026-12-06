@@ -474,6 +474,7 @@ class EvaluarVersionTest {
                 "Docente " + identificacion,
                 Dedicacion.TC,
                 contratadas,
+                "C1",
                 new FormacionDelDocente(
                         new TituloDeTercerNivel("Tercer nivel", "06", "061"),
                         List.of(),

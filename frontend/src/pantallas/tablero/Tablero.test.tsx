@@ -8,11 +8,23 @@ import { instalarApiSimulada, json, type ApiSimulada } from '../../pruebas/apiSi
 import { montarSpa } from '../../pruebas/montarSpa';
 import { cerrarSesion, iniciarSesion } from '../../sesion/almacen';
 import { PERIODOS } from '../periodos/datosDePrueba';
-import { AVANCE, EVENTOS, FIRMAS, RECORRIDO, SIN_DISTRIBUTIVO, TRAMOS } from './datosDePrueba';
+import {
+  AVANCE,
+  CARGA,
+  CARGA_SIN_ASIGNAR,
+  EVENTOS,
+  FIRMAS,
+  RECORRIDO,
+  SIN_DISTRIBUTIVO,
+  TRAMOS,
+} from './datosDePrueba';
 
 const VICERRECTOR = ['DISTRIBUTIVO:LECTURA', 'DISTRIBUTIVO:ESCRITURA'];
 const RUTA = '/api/dashboard/periodos/2026-2/recorrido';
 const AVANCE_RUTA = '/api/dashboard/periodos/2026-2/avance';
+const CARGA_RUTA = '/api/dashboard/periodos/2026-2/carga';
+// La pestaña de la carga docente (D-134).
+const CARGA_VISTA = '/tablero?vista=carga';
 // La pestaña de las etapas, el recorrido y las firmas (D-133).
 const ETAPAS = '/tablero?vista=etapas';
 
@@ -33,6 +45,7 @@ describe('Tablero', () => {
     simulada.responder('GET', '/api/academico/periodos', json(200, PERIODOS));
     simulada.responder('GET', RUTA, json(200, RECORRIDO));
     simulada.responder('GET', AVANCE_RUTA, json(200, AVANCE));
+    simulada.responder('GET', CARGA_RUTA, json(200, CARGA));
     iniciarSesion('cabecera.cuerpo.firma', new Date(Date.now() + 60_000));
   });
 
@@ -427,6 +440,144 @@ describe('Tablero', () => {
       expect(simulada.peticiones.filter((una) => una.url.includes('/avance')).length).toBe(
         antes + 1,
       );
+    });
+  });
+
+  describe('la carga docente (D-134)', () => {
+    function filas(region: HTMLElement) {
+      return [...region.querySelectorAll('tbody tr')].map((fila) =>
+        [...fila.querySelectorAll('th, td')].map((celda) => celda.textContent),
+      );
+    }
+
+    async function comoTabla(nombre: string) {
+      const region = tarjeta(nombre);
+      await userEvent.click(within(region).getByRole('button', { name: 'Ver como tabla' }));
+      return region;
+    }
+
+    function consultasDeLaCarga() {
+      return simulada.peticiones.filter((una) => una.url.includes('/carga')).length;
+    }
+
+    it('es la segunda pestaña y queda en la dirección', async () => {
+      const { enrutador } = await abrir();
+      await screen.findByRole('region', { name: 'Parciales enviados' });
+
+      const pestanas = screen.getAllByRole('tab').map((una) => una.textContent);
+      expect(pestanas.slice(-3)).toEqual([
+        'Avance por carrera',
+        'Carga docente',
+        'Etapas y aprobaciones',
+      ]);
+      await userEvent.click(screen.getByRole('tab', { name: 'Carga docente' }));
+
+      expect(enrutador.state.location.search).toBe('?periodo=2026-2&vista=carga');
+      expect(screen.getByRole('tab', { name: 'Carga docente' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+      expect(await screen.findByRole('region', { name: 'Docentes' })).toBeVisible();
+      expect(screen.getByText('Todas las carreras · 3')).toBeVisible();
+    });
+
+    it('los indicadores: docentes, horas frente a los límites, y a quién le faltan o sobran', async () => {
+      await abrir(CARGA_VISTA);
+      await screen.findByRole('region', { name: 'Docentes' });
+
+      expect(within(tarjeta('Docentes')).getByText('5')).toBeVisible();
+      const asignadas = tarjeta('Horas asignadas');
+      expect(within(asignadas).getByText('101 h')).toBeVisible();
+      expect(within(asignadas).getByText('92 % de 110 h de sus límites')).toBeVisible();
+      expect(
+        within(tarjeta('Les faltan horas')).getByText('2 docentes · faltan 14 h'),
+      ).toBeVisible();
+      expect(within(tarjeta('Les sobran horas')).getByText('1 docente · sobran 2 h')).toBeVisible();
+    });
+
+    it('las horas por carrera, de más a menos y con «Sin carrera» al final, como tabla', async () => {
+      await abrir(CARGA_VISTA);
+      await screen.findByRole('region', { name: 'Docentes' });
+
+      const region = await comoTabla('Horas por carrera');
+
+      expect(within(region).getByText('101 h · 55 % de clase')).toBeVisible();
+      expect(filas(region)).toEqual([
+        ['Desarrollo de Software', '25,5 h', '20 h', '45,5 h'],
+        ['Redes', '20 h', '20 h', '40 h'],
+        ['Contabilidad', '10 h', '3,5 h', '13,5 h'],
+        ['Sin carrera', '0 h', '2 h', '2 h'],
+      ]);
+    });
+
+    it('las horas por dedicación, con quien ya no está activo aparte, como tabla', async () => {
+      await abrir(CARGA_VISTA);
+      await screen.findByRole('region', { name: 'Docentes' });
+
+      const region = await comoTabla('Horas por dedicación');
+
+      expect(filas(region)).toEqual([
+        ['Tiempo completo', '2', '42 h', '40 h', '82 h'],
+        ['Medio tiempo', '1', '12,5 h', '3,5 h', '16 h'],
+        ['Tiempo parcial', '1', '0 h', '0 h', '0 h'],
+        ['Sin dedicación vigente', '1', '1 h', '2 h', '3 h'],
+      ]);
+    });
+
+    it('la lista «Fuera de la política»: primero a quien le sobran, con la diferencia en texto', async () => {
+      await abrir(CARGA_VISTA);
+      await screen.findByRole('region', { name: 'Docentes' });
+
+      expect(filas(tarjeta('Fuera de la política'))).toEqual([
+        ['ALVAREZ PEDRO', 'Tiempo completo', '42 h', '40 h', 'Sobran 2 h'],
+        ['DUTAN JOSE', 'Tiempo parcial', '0 h', '10 h', 'Faltan 10 h'],
+        ['BRAVO LUCIA', 'Medio tiempo', '16 h', '20 h', 'Faltan 4 h'],
+      ]);
+    });
+
+    it('al elegir una carrera, todo cambia a los suyos sin volver a consultar', async () => {
+      await abrir(CARGA_VISTA);
+      await screen.findByRole('region', { name: 'Docentes' });
+      const antes = consultasDeLaCarga();
+
+      await userEvent.selectOptions(screen.getByLabelText('Carrera'), 'RED');
+
+      expect(screen.getByText('Solo Redes')).toBeVisible();
+      expect(within(tarjeta('Docentes')).getByText('2')).toBeVisible();
+      expect(within(tarjeta('Horas asignadas')).getByText('40 h')).toBeVisible();
+      expect(filas(tarjeta('Fuera de la política'))).toEqual([
+        ['DUTAN JOSE', 'Tiempo parcial', '0 h', '10 h', 'Faltan 10 h'],
+      ]);
+      const region = await comoTabla('Horas por carrera');
+      expect(filas(region)).toEqual([['Redes', '20 h', '20 h', '40 h']]);
+      expect(consultasDeLaCarga()).toBe(antes);
+    });
+
+    it('sin carga asignada lo dice, sin gráficos', async () => {
+      simulada.responder('GET', CARGA_RUTA, json(200, CARGA_SIN_ASIGNAR));
+      await abrir(CARGA_VISTA);
+
+      expect(
+        await screen.findByText('Todavía no hay carga asignada en este periodo.'),
+      ).toBeVisible();
+      expect(screen.queryByRole('region', { name: 'Horas por carrera' })).not.toBeInTheDocument();
+    });
+
+    it('con la carga sin cargar lo dice, y «Actualizar» la vuelve a pedir', async () => {
+      simulada.responder(
+        'GET',
+        CARGA_RUTA,
+        json(200, { ...CARGA, carga: undefined, seccionesSinCargar: ['CARGA'] }),
+      );
+      await abrir(CARGA_VISTA);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'No se pudo cargar esta sección. Intenta actualizar.',
+      );
+      const antes = consultasDeLaCarga();
+      await userEvent.click(screen.getByRole('button', { name: 'Actualizar' }));
+      await screen.findByText('Tablero actualizado');
+      expect(consultasDeLaCarga()).toBe(antes + 1);
     });
   });
 

@@ -147,6 +147,7 @@ class InternoDocentesControlador implements InternoApi {
                 docente.datos().nombreCompleto(),
                 Dedicacion.fromValue(docente.datos().dedicacion().name()),
                 docente.datos().horasContratadas(),
+                docente.datos().carreraBase(),
                 respuesta(docente.datos().ficha()));
     }
 

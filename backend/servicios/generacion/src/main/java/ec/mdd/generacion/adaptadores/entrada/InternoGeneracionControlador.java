@@ -3,12 +3,15 @@ package ec.mdd.generacion.adaptadores.entrada;
 import ec.mdd.generacion.adaptadores.entrada.api.ActividadCongelada;
 import ec.mdd.generacion.adaptadores.entrada.api.AsignaturaCongelada;
 import ec.mdd.generacion.adaptadores.entrada.api.CargaCongeladaDelDocente;
+import ec.mdd.generacion.adaptadores.entrada.api.CargaDeDocente;
+import ec.mdd.generacion.adaptadores.entrada.api.CargaDocenteDelPeriodo;
 import ec.mdd.generacion.adaptadores.entrada.api.CargasCongeladas;
 import ec.mdd.generacion.adaptadores.entrada.api.Componente;
 import ec.mdd.generacion.adaptadores.entrada.api.ContenidoCongeladoCompleto;
 import ec.mdd.generacion.adaptadores.entrada.api.DatosDelDocenteCongelado;
 import ec.mdd.generacion.adaptadores.entrada.api.Dedicacion;
 import ec.mdd.generacion.adaptadores.entrada.api.DocenteCongelado;
+import ec.mdd.generacion.adaptadores.entrada.api.HorasEnCarrera;
 import ec.mdd.generacion.adaptadores.entrada.api.HorasPorComponente;
 import ec.mdd.generacion.adaptadores.entrada.api.InconsistenciasAbiertasDelPeriodo;
 import ec.mdd.generacion.adaptadores.entrada.api.InconsistenciasAlCongelar;
@@ -21,6 +24,7 @@ import ec.mdd.generacion.dominio.CargaHoraria;
 import ec.mdd.generacion.dominio.DocenteDeLaVersion;
 import ec.mdd.generacion.dominio.PanelDeInconsistencias;
 import ec.mdd.generacion.dominio.Severidad;
+import ec.mdd.generacion.puertos.entrada.ConsultarCargaDocente;
 import ec.mdd.generacion.puertos.entrada.ConsultarContenidoCongelado;
 import ec.mdd.generacion.puertos.entrada.ConsultarContenidoCongelado.CargaDeLaVersion;
 import ec.mdd.generacion.puertos.entrada.ConsultarInconsistenciasPorCarrera;
@@ -31,9 +35,10 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Las consultas de Generación entre procesos (F20-H01, D-115, F02-H03, D-130, D-133, ADR-023). Solo
- * con el token de proceso, por la ruta {@code /interno/**}; el API Gateway no las enruta. Un 404
- * dice que la versión no existe o no está congelada, o que el docente no está en ella.
+ * Las consultas de Generación entre procesos (F20-H01, D-115, F02-H03, D-130, D-133, D-134,
+ * ADR-023). Solo con el token de proceso, por la ruta {@code /interno/**}; el API Gateway no las
+ * enruta. Un 404 dice que la versión no existe o no está congelada, o que el docente no está en
+ * ella.
  */
 @RestController
 class InternoGeneracionControlador implements InternoApi {
@@ -41,14 +46,62 @@ class InternoGeneracionControlador implements InternoApi {
     private final ConsultarContenidoCongelado contenido;
     private final ConsultarPanel panel;
     private final ConsultarInconsistenciasPorCarrera porCarrera;
+    private final ConsultarCargaDocente cargaDocente;
 
     InternoGeneracionControlador(
             ConsultarContenidoCongelado contenido,
             ConsultarPanel panel,
-            ConsultarInconsistenciasPorCarrera porCarrera) {
+            ConsultarInconsistenciasPorCarrera porCarrera,
+            ConsultarCargaDocente cargaDocente) {
         this.contenido = contenido;
         this.panel = panel;
         this.porCarrera = porCarrera;
+        this.cargaDocente = cargaDocente;
+    }
+
+    /**
+     * La carga de cada docente en la versión vigente, para el tablero (D-134), sin número de
+     * identificación. Sin distributivo, creado en false.
+     */
+    @Override
+    public ResponseEntity<CargaDocenteDelPeriodo> consultarCargaDocente(String periodo) {
+        return ResponseEntity.ok(
+                cargaDocente
+                        .carga(periodo)
+                        .map(
+                                carga ->
+                                        new CargaDocenteDelPeriodo(periodo, true)
+                                                .version(carga.numero())
+                                                .docentes(
+                                                        carga.docentes().stream()
+                                                                .map(
+                                                                        InternoGeneracionControlador
+                                                                                ::deDocente)
+                                                                .toList()))
+                        .orElseGet(() -> new CargaDocenteDelPeriodo(periodo, false)));
+    }
+
+    private static CargaDeDocente deDocente(ec.mdd.generacion.dominio.CargaDeDocente carga) {
+        CargaDeDocente respuesta =
+                new CargaDeDocente(
+                        carga.nombre(),
+                        carga.asignadas(),
+                        carga.clase().stream()
+                                .map(una -> new HorasEnCarrera(una.carrera(), una.horas()))
+                                .toList(),
+                        carga.noLectivas());
+        carga.contrato()
+                .ifPresent(
+                        contrato ->
+                                respuesta
+                                        .dedicacion(
+                                                Dedicacion.fromValue(contrato.dedicacion().name()))
+                                        .horasContratadas(contrato.horasContratadas())
+                                        .limite(contrato.limite())
+                                        .carreraBase(contrato.carreraBase()));
+        carga.faltan().ifPresent(respuesta::faltan);
+        carga.sobran().ifPresent(respuesta::sobran);
+        return respuesta;
     }
 
     /**

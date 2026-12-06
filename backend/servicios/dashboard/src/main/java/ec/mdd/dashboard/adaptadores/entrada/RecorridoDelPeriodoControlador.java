@@ -1,15 +1,20 @@
 package ec.mdd.dashboard.adaptadores.entrada;
 
 import ec.mdd.dashboard.adaptadores.entrada.api.AvanceDelPeriodo;
+import ec.mdd.dashboard.adaptadores.entrada.api.CargaDeDocente;
+import ec.mdd.dashboard.adaptadores.entrada.api.CargaDocente;
+import ec.mdd.dashboard.adaptadores.entrada.api.CargaDocenteDelTablero;
 import ec.mdd.dashboard.adaptadores.entrada.api.CarreraDelRecorrido;
 import ec.mdd.dashboard.adaptadores.entrada.api.EtapaDelTablero;
 import ec.mdd.dashboard.adaptadores.entrada.api.EventoDelRecorrido;
 import ec.mdd.dashboard.adaptadores.entrada.api.FirmasDeVersion;
+import ec.mdd.dashboard.adaptadores.entrada.api.HorasEnCarrera;
 import ec.mdd.dashboard.adaptadores.entrada.api.InconsistenciasDeCarrera;
 import ec.mdd.dashboard.adaptadores.entrada.api.InconsistenciasPorCarrera;
 import ec.mdd.dashboard.adaptadores.entrada.api.ParcialDeCarrera;
 import ec.mdd.dashboard.adaptadores.entrada.api.PlazoDelTramo;
 import ec.mdd.dashboard.adaptadores.entrada.api.RecorridoDelPeriodo;
+import ec.mdd.dashboard.adaptadores.entrada.api.SeccionDeLaCarga;
 import ec.mdd.dashboard.adaptadores.entrada.api.SeccionDelAvance;
 import ec.mdd.dashboard.adaptadores.entrada.api.SeccionDelRecorrido;
 import ec.mdd.dashboard.adaptadores.entrada.api.TableroApi;
@@ -18,6 +23,7 @@ import ec.mdd.dashboard.dominio.EtapaDelRecorrido;
 import ec.mdd.dashboard.dominio.Evento;
 import ec.mdd.dashboard.dominio.Tramo;
 import ec.mdd.dashboard.puertos.entrada.ConsultarAvanceDelPeriodo;
+import ec.mdd.dashboard.puertos.entrada.ConsultarCargaDocente;
 import ec.mdd.dashboard.puertos.entrada.ConsultarRecorridoDelPeriodo;
 import ec.mdd.plataforma.errores.nucleo.AlcanceDeCarrera;
 import java.time.ZoneOffset;
@@ -29,9 +35,9 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * El tablero: el recorrido del periodo (historia 1, D-131, D-132) y el avance por carrera (historia
- * 2, D-133), con el mismo permiso que el estado del periodo (D-130): «Distributivo: lectura» sobre
- * toda la institución.
+ * El tablero: el recorrido del periodo (historia 1, D-131, D-132), el avance por carrera (historia
+ * 2, D-133) y la carga docente (historia 3, D-134), con el mismo permiso que el estado del periodo
+ * (D-130): «Distributivo: lectura» sobre toda la institución.
  */
 @RestController
 class RecorridoDelPeriodoControlador implements TableroApi {
@@ -40,11 +46,71 @@ class RecorridoDelPeriodoControlador implements TableroApi {
 
     private final ConsultarRecorridoDelPeriodo consultar;
     private final ConsultarAvanceDelPeriodo avance;
+    private final ConsultarCargaDocente cargaDocente;
 
     RecorridoDelPeriodoControlador(
-            ConsultarRecorridoDelPeriodo consultar, ConsultarAvanceDelPeriodo avance) {
+            ConsultarRecorridoDelPeriodo consultar,
+            ConsultarAvanceDelPeriodo avance,
+            ConsultarCargaDocente cargaDocente) {
         this.consultar = consultar;
         this.avance = avance;
+        this.cargaDocente = cargaDocente;
+    }
+
+    @Override
+    @PreAuthorize("hasAuthority('PERMISO_DISTRIBUTIVO:LECTURA')")
+    public ResponseEntity<CargaDocenteDelTablero> consultarCargaDocente(String periodo) {
+        if (!AlcanceDeCarrera.sobreTodo(EstadoDelPeriodoControlador.autoridades(), LECTURA)) {
+            throw new AccessDeniedException("El tablero es de toda la institución");
+        }
+        ec.mdd.dashboard.dominio.CargaDocenteDelTablero leida = cargaDocente.carga(periodo);
+        Set<SeccionDeLaCarga> sinCargar = new LinkedHashSet<>();
+        leida.seccionesSinCargar().stream()
+                .sorted()
+                .map(una -> SeccionDeLaCarga.fromValue(una.name()))
+                .forEach(sinCargar::add);
+        CargaDocenteDelTablero respuesta =
+                new CargaDocenteDelTablero(
+                        leida.periodo(),
+                        leida.consultadoEn().atOffset(ZoneOffset.UTC),
+                        leida.creado(),
+                        sinCargar);
+        leida.carga()
+                .ifPresent(
+                        carga ->
+                                respuesta.carga(
+                                        new CargaDocente(
+                                                carga.version(),
+                                                carga.docentes().stream()
+                                                        .map(
+                                                                RecorridoDelPeriodoControlador
+                                                                        ::deDocente)
+                                                        .toList())));
+        return ResponseEntity.ok(respuesta);
+    }
+
+    private static CargaDeDocente deDocente(ec.mdd.dashboard.dominio.CargaDeDocente uno) {
+        CargaDeDocente respuesta =
+                new CargaDeDocente(
+                        uno.nombre(),
+                        uno.asignadas(),
+                        uno.clase().stream()
+                                .map(una -> new HorasEnCarrera(una.carrera(), una.horas()))
+                                .toList(),
+                        uno.noLectivas());
+        uno.contrato()
+                .ifPresent(
+                        contrato ->
+                                respuesta
+                                        .dedicacion(
+                                                CargaDeDocente.DedicacionEnum.fromValue(
+                                                        contrato.dedicacion()))
+                                        .horasContratadas(contrato.horasContratadas())
+                                        .limite(contrato.limite())
+                                        .faltan(contrato.faltan())
+                                        .sobran(contrato.sobran())
+                                        .carreraBase(contrato.carreraBase()));
+        return respuesta;
     }
 
     @Override

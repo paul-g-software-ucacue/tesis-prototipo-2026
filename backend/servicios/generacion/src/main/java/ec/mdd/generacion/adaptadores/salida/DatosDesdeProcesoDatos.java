@@ -233,6 +233,7 @@ public final class DatosDesdeProcesoDatos
             String nombre,
             Dedicacion dedicacion,
             int horasContratadas,
+            String carreraBase,
             Formacion formacion) {
 
         DocenteActivo docente() {
@@ -242,6 +243,7 @@ public final class DatosDesdeProcesoDatos
                     nombre,
                     dedicacion,
                     horasContratadas,
+                    carreraBase,
                     formacion.delDocente());
         }
     }

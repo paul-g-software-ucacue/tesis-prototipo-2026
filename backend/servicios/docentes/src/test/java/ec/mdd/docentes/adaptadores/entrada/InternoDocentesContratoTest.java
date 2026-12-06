@@ -138,13 +138,16 @@ class InternoDocentesContratoTest {
         MvcResult resultado = mvc.perform(get(RUTA_ACTIVOS).with(deProceso())).andReturn();
 
         assertThat(resultado.getResponse().getStatus()).isEqualTo(200);
+        // La carrera base, para la carga docente del tablero (D-134).
         assertThat(resultado.getResponse().getContentAsString())
                 .startsWith(
                         "[{\"tipoIdentificacion\":\"CEDULA\","
                                 + "\"identificacion\":\"0109990010\","
                                 + "\"nombre\":\"PERALTA MALDONADO JUAN ANDRES\","
                                 + "\"dedicacion\":\"TC\",\"horasContratadas\":40,"
-                                + "\"formacion\":{\"tercerNivel\":")
+                                + "\"carreraBase\":\""
+                                + DocentesDePrueba.docente().datos().carreraBase()
+                                + "\",\"formacion\":{\"tercerNivel\":")
                 .doesNotContain(
                         "correo",
                         "telefono",
@@ -152,8 +155,7 @@ class InternoDocentesContratoTest {
                         "fechaIngreso",
                         "EMPRESA XYZ",
                         "registroSenescyt",
-                        "asignaturasAfines",
-                        "carreraBase");
+                        "asignaturasAfines");
         contrato.validar(resultado);
     }
 
