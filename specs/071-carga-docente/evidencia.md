@@ -94,4 +94,14 @@ Vuelven 2 h a la holgura del principio X. «Comparación entre periodos» (8 h) 
 
 ## El equipo de demostración
 
-**Pendiente:** se verifica después de fusionar y desplegar, en el PR de evidencia, como en las historias anteriores.
+Verificado el 2026-12-06 en solo lectura, después de fusionar el #316 (`dce89bfc`, a las 12:44 UTC). Los 12 checks del CI del #316 pasaron, también `perfil-consolidado`, que corre en GitHub `probar_estado_periodo.sh` con los pasos 0 a 22. El `cd` de `main` también pasó.
+
+| Comprobación | Resultado |
+|---|---|
+| El despliegue | `mdd-actualizar` desplegó `dce89bfc` a las 12:50 UTC: «Sano en 56 s». Los ocho contenedores, en `*-dce89bfcccfb` y sanos |
+| Las rutas públicas | Por Caddy (`mdd.localhost`) y sin token, `GET /api/dashboard/periodos/2026-I/carga` responde 401 `SEGURIDAD_NO_AUTENTICADO`, como `…/avance`: llega al gateway |
+| Las rutas internas | Por Caddy y sin token, `/interno/generacion/periodos/2026-I/carga-docente` y `/interno/docentes/activos` responden 401: el gateway no las deja pasar |
+| La SPA | `Tablero-*.js` trae «Carga docente», «Fuera de la política», «Horas por dedicación», «Sin dedicación vigente» y la consulta a `/carga`. Se revisó dentro del contenedor del frontend, porque la raíz del sitio pide la clave de Caddy |
+| 2026-I en la demo | Sigue en EN_CONSOLIDACION, con sus 11 transiciones y una versión del distributivo con una propuesta de un docente. La pestaña mostraría a ese docente con su carga y a los demás activos con «Faltan» todo su límite. Esto se **deduce** de la base (consultas de solo lectura) y de las pruebas; verlo exige una sesión |
+| La bitácora | Las mismas 648 entradas que antes del despliegue, ninguna del servicio `dashboard` |
+| El quickstart | **Pendiente.** Exige una sesión de la demo, cuyas claves están solo en el equipo. Con `vicerrectorado.demo`, abrir «Carga docente» en 2026-I, filtrar por carrera y abrir las tablas; con `coordinacion.demo`, ver que no tiene el tablero |
