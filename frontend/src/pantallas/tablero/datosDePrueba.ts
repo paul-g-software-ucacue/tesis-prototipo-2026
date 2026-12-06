@@ -164,3 +164,97 @@ export const AVANCE_SIN_DISTRIBUTIVO = {
   creado: false,
   seccionesSinCargar: [],
 };
+
+// La carga docente (D-134): a ALVAREZ le sobran 2 h; a BRAVO le faltan 4 h y a DUTAN, que no tiene
+// asignaciones, todo su límite; CEDILLO está en su límite; VEGA ya no está activo. Sin filtros:
+// DSW 45,5 h, RED 40 h, CON 13,5 h y 2 h sin carrera; 101 h en total.
+export const CARGA = {
+  periodo: '2026-2',
+  consultadoEn: CONSULTADO_EN,
+  creado: true,
+  seccionesSinCargar: [],
+  carga: {
+    version: 1,
+    docentes: [
+      {
+        nombre: 'ALVAREZ PEDRO',
+        dedicacion: 'TC',
+        horasContratadas: 40,
+        limite: 40,
+        asignadas: 42,
+        faltan: 0,
+        sobran: 2,
+        carreraBase: 'DSW',
+        clase: [{ carrera: 'DSW', horas: 22 }],
+        noLectivas: 20,
+      },
+      {
+        nombre: 'BRAVO LUCIA',
+        dedicacion: 'MT',
+        horasContratadas: 20,
+        limite: 20,
+        asignadas: 16,
+        faltan: 4,
+        sobran: 0,
+        carreraBase: 'CON',
+        clase: [
+          { carrera: 'CON', horas: 10 },
+          { carrera: 'DSW', horas: 2.5 },
+        ],
+        noLectivas: 3.5,
+      },
+      {
+        nombre: 'CEDILLO ANA',
+        dedicacion: 'TC',
+        horasContratadas: 40,
+        limite: 40,
+        asignadas: 40,
+        faltan: 0,
+        sobran: 0,
+        carreraBase: 'RED',
+        clase: [{ carrera: 'RED', horas: 20 }],
+        noLectivas: 20,
+      },
+      {
+        nombre: 'DUTAN JOSE',
+        dedicacion: 'TP',
+        horasContratadas: 10,
+        limite: 10,
+        asignadas: 0,
+        faltan: 10,
+        sobran: 0,
+        carreraBase: 'RED',
+        clase: [],
+        noLectivas: 0,
+      },
+      {
+        nombre: 'VEGA LUIS',
+        asignadas: 3,
+        clase: [{ carrera: 'DSW', horas: 1 }],
+        noLectivas: 2,
+      },
+    ],
+  },
+};
+
+// Un distributivo sin propuestas ni actividades: todos en 0 h.
+export const CARGA_SIN_ASIGNAR = {
+  ...CARGA,
+  carga: {
+    version: 1,
+    docentes: [
+      {
+        nombre: 'DUTAN JOSE',
+        dedicacion: 'TP',
+        horasContratadas: 10,
+        limite: 10,
+        asignadas: 0,
+        faltan: 10,
+        sobran: 0,
+        carreraBase: 'RED',
+        clase: [],
+        noLectivas: 0,
+      },
+    ],
+  },
+};

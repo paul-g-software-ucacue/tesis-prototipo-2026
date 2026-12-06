@@ -19,7 +19,10 @@
 # Vicerrector en lugar de su cuenta; las firmas de la versión 1; el Coordinador, 403, y sin token,
 # 401; y tampoco dejan entradas en la bitácora. Al final, el avance por carrera (D-133): 2026-II sin
 # distributivo; los parciales iguales a los del flujo; las inconsistencias por carrera, que suman las
-# abiertas del panel; el Coordinador, 403, y sin token, 401; y sin entradas en la bitácora.
+# abiertas del panel; el Coordinador, 403, y sin token, 401; y sin entradas en la bitácora. Y la
+# carga docente (D-134): 2026-II sin distributivo; un docente con las cifras de sus totales; la suma
+# por carrera igual a la de las horas asignadas; el Coordinador, 403, y sin token, 401; y sin
+# entradas en la bitácora.
 # Si la base ya tiene alguno de esos datos, falla sin tocar nada. Al terminar, aunque un paso falle,
 # borra lo que creó (también los archivos del volumen), salvo las entradas de la bitácora, que no se
 # pueden borrar. Termina con 0 si todos los pasos pasan y con 1 si alguno falla. Nunca imprime una
@@ -51,6 +54,7 @@ readonly SIN_DISTRIBUTIVO=2026-II
 # D-132: el recorrido del tablero.
 readonly RECORRIDO="$GATEWAY/api/dashboard/periodos/$PERIODO/recorrido"
 readonly AVANCE="$GATEWAY/api/dashboard/periodos/$PERIODO/avance"
+readonly CARGA="$GATEWAY/api/dashboard/periodos/$PERIODO/carga"
 # La firma de prueba (F14-H02): la imagen con la que se compilan los procesos, los certificados
 # ficticios de la CA de prueba y su contraseña ficticia (ca-prueba/generar.sh).
 readonly TEMURIN=eclipse-temurin:25-jdk
@@ -845,6 +849,56 @@ inconsistencias_que_suman_el_panel() {
     [[ $estado == 401 ]]
 }
 
+# --- La carga docente del tablero (D-134) ---
+# carga <usuario> [periodo]: la carga, con su token; deja el estado en $estado y el cuerpo en $cuerpo.
+carga() {
+    iniciar "$1"
+    pedir GET "$GATEWAY/api/dashboard/periodos/${2:-$PERIODO}/carga" "Bearer $token"
+}
+
+# --- 19. Un periodo sin distributivo: creado en false, sin carga ---
+carga_sin_distributivo() {
+    carga "$VICERRECTOR" "$SIN_DISTRIBUTIVO"
+    [[ $estado == 200 ]] \
+        && [[ $(jq -c '[.creado, .seccionesSinCargar, has("carga")]' <<<"$cuerpo") == '[false,[],false]' ]]
+}
+
+# --- 20. Un docente con propuestas, con las cifras de sus totales ---
+carga_del_issue=''
+igual_que_sus_totales() {
+    carga "$VICERRECTOR"
+    [[ $estado == 200 ]] || return 1
+    carga_del_issue=$cuerpo
+    [[ $(jq -c '.seccionesSinCargar' <<<"$cuerpo") == '[]' ]] || return 1
+    jq -e '[.carga.docentes[] | has("identificacion")] | any | not' <<<"$cuerpo" >/dev/null || return 1
+    local docente totales en_la_carga
+    docente=$(consultar_base "select docente from generacion.propuesta order by docente limit 1")
+    [[ -n $docente ]] || return 1
+    iniciar "$RESPONSABLE"
+    pedir GET "$GATEWAY/api/generacion/periodos/$PERIODO/docentes/$docente/carga-horaria" "Bearer $token"
+    [[ $estado == 200 ]] || return 1
+    totales=$(jq -c '[.nombreDocente, .horasContratadas, .asignadas, .disponibles, .exceso]' <<<"$cuerpo")
+    en_la_carga=$(jq -c --arg n "$(jq -r '.nombreDocente' <<<"$cuerpo")" \
+        '.carga.docentes[] | select(.nombre == $n) | [.nombre, .horasContratadas, .asignadas, .faltan, .sobran]' \
+        <<<"$carga_del_issue")
+    [[ $en_la_carga == "$totales" ]] \
+        || { echo "       totales: $totales; carga: $en_la_carga" >&2; return 1; }
+}
+
+# --- 21. La suma por carrera es la de las horas asignadas; 403 y 401 ---
+carga_que_suma() {
+    local por_carrera asignadas
+    por_carrera=$(jq '[.carga.docentes[] | ([.clase[].horas] | add // 0) + .noLectivas] | add // 0' \
+        <<<"$carga_del_issue")
+    asignadas=$(jq '[.carga.docentes[].asignadas] | add // 0' <<<"$carga_del_issue")
+    jq -en --argjson a "$por_carrera" --argjson b "$asignadas" '($a - $b) | fabs < 0.001' >/dev/null \
+        || { echo "       por carrera: $por_carrera; asignadas: $asignadas" >&2; return 1; }
+    carga "$COORDINADOR"
+    es_codigo 403 SEGURIDAD_ACCESO_NO_AUTORIZADO || return 1
+    pedir GET "$CARGA"
+    [[ $estado == 401 ]]
+}
+
 verificar 1 "$SIN_DISTRIBUTIVO, sin distributivo: 200 con creado en false y sin secciones" sin_distributivo
 verificar 2 "$PERIODO en CONGELADO_EN_FIRMA y $DESIGNADO firma F1; F2, de $VICERRECTOR, en turno" en_firma_con_f1
 esperar 30 quieta || true
@@ -865,6 +919,10 @@ verificar 15 "El avance de $SIN_DISTRIBUTIVO, sin distributivo: 200 con creado e
 verificar 16 "El avance de $PERIODO: los parciales, iguales a los del flujo" parciales_del_flujo
 verificar 17 "Las inconsistencias por carrera suman las del panel; $COORDINADOR, 403, y sin token, 401" inconsistencias_que_suman_el_panel
 verificar 18 "El avance tampoco deja entradas en la bitácora" sin_bitacora
+verificar 19 "La carga de $SIN_DISTRIBUTIVO, sin distributivo: 200 con creado en false" carga_sin_distributivo
+verificar 20 "La carga de $PERIODO: un docente con las mismas horas, faltan y sobran que sus totales" igual_que_sus_totales
+verificar 21 "La carga por carrera suma las horas asignadas; $COORDINADOR, 403, y sin token, 401" carga_que_suma
+verificar 22 "La carga tampoco deja entradas en la bitácora" sin_bitacora
 
 if ((fallas > 0)); then
     echo "El estado del periodo de punta a punta: $fallas paso(s) fallan."

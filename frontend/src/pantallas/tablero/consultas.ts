@@ -1,4 +1,4 @@
-// Los tipos y las consultas del tablero (contratos/dashboard, D-131, D-132, D-133).
+// Los tipos y las consultas del tablero (contratos/dashboard, D-131, D-132, D-133, D-134).
 import { useQuery } from '@tanstack/react-query';
 import { apiDashboard, llamar } from '../../api/cliente';
 import type { components } from '../../api/generado/dashboard';
@@ -14,6 +14,9 @@ export type SeccionDelRecorrido = components['schemas']['SeccionDelRecorrido'];
 export type AvanceDelPeriodo = components['schemas']['AvanceDelPeriodo'];
 export type ParcialDeCarrera = components['schemas']['ParcialDeCarrera'];
 export type InconsistenciasDeCarrera = components['schemas']['InconsistenciasDeCarrera'];
+export type CargaDocenteDelTablero = components['schemas']['CargaDocenteDelTablero'];
+export type CargaDocente = components['schemas']['CargaDocente'];
+export type CargaDeDocente = components['schemas']['CargaDeDocente'];
 
 /**
  * El recorrido se arma en el momento con los datos de sus dueños: no guarda en caché; sin periodo,
@@ -40,6 +43,21 @@ export function useAvance(periodo: string | undefined) {
     queryFn: () =>
       llamar(
         apiDashboard.GET('/api/dashboard/periodos/{periodo}/avance', {
+          params: { path: { periodo: periodo ?? '' } },
+        }),
+      ),
+    enabled: Boolean(periodo),
+    gcTime: 0,
+  });
+}
+
+/** La carga docente (D-134): como el avance, sin caché y filtrada en la pantalla. */
+export function useCarga(periodo: string | undefined) {
+  return useQuery({
+    queryKey: ['dashboard', 'carga', periodo],
+    queryFn: () =>
+      llamar(
+        apiDashboard.GET('/api/dashboard/periodos/{periodo}/carga', {
           params: { path: { periodo: periodo ?? '' } },
         }),
       ),

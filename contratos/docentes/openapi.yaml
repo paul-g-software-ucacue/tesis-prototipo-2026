@@ -921,7 +921,7 @@ components:
     DocenteActivo:
       description: Lo que Generación necesita de un docente activo (principio IX).
       type: object
-      required: [tipoIdentificacion, identificacion, nombre, dedicacion, horasContratadas, formacion]
+      required: [tipoIdentificacion, identificacion, nombre, dedicacion, horasContratadas, carreraBase, formacion]
       properties:
         tipoIdentificacion:
           description: El tipo de documento; Generación lo guarda al congelar (F19-H01, D-119).
@@ -938,6 +938,11 @@ components:
           type: integer
           minimum: 1
           maximum: 40
+        carreraBase:
+          description: >-
+            El código de la carrera a la que pertenece. Generación cuenta ahí sus actividades no
+            lectivas en la carga docente del tablero (D-134).
+          type: string
         formacion:
           $ref: '#/components/schemas/FormacionDelDocente'
     FormacionDelDocente:

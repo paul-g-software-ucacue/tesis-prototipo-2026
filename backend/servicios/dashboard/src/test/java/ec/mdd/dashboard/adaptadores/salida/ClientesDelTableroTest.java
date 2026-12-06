@@ -3,12 +3,15 @@ package ec.mdd.dashboard.adaptadores.salida;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ec.mdd.dashboard.dominio.CargaDeDocente;
+import ec.mdd.dashboard.dominio.CargaDocente;
 import ec.mdd.dashboard.dominio.CarreraDelRecorrido;
 import ec.mdd.dashboard.dominio.EstadoDelPaso;
 import ec.mdd.dashboard.dominio.EstadoDelPlazo;
 import ec.mdd.dashboard.dominio.EtapaDelRecorrido;
 import ec.mdd.dashboard.dominio.Evento;
 import ec.mdd.dashboard.dominio.FirmasDeVersion;
+import ec.mdd.dashboard.dominio.HorasEnCarrera;
 import ec.mdd.dashboard.dominio.InconsistenciasPorCarrera;
 import ec.mdd.dashboard.dominio.PasoDeFirma;
 import ec.mdd.dashboard.dominio.PlazoDelTramo;
@@ -19,6 +22,7 @@ import ec.mdd.dashboard.puertos.salida.FuenteNoDisponible;
 import ec.mdd.plataforma.eventos.ConsultasEntreProcesos;
 import ec.mdd.plataforma.eventos.ProveedorDeTokenDeProceso;
 import ec.mdd.plataforma.pruebas.ReceptorSimulado;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -44,6 +48,7 @@ class ClientesDelTableroTest {
     private static final String CARRERAS = "/interno/academico/carreras";
     private static final String POR_CARRERA =
             "/interno/generacion/periodos/2026-I/inconsistencias/por-carrera";
+    private static final String CARGA = "/interno/generacion/periodos/2026-I/carga-docente";
 
     private final ReceptorSimulado receptor = new ReceptorSimulado();
     private final ConsultasEntreProcesos consultas =
@@ -64,6 +69,8 @@ class ClientesDelTableroTest {
             new NombresDesdeAcademico(consultas, receptor.base());
     private final InconsistenciasPorCarreraDesdeGeneracion porCarrera =
             new InconsistenciasPorCarreraDesdeGeneracion(consultas, receptor.base());
+    private final CargaDocenteDesdeGeneracion carga =
+            new CargaDocenteDesdeGeneracion(consultas, receptor.base());
 
     @AfterEach
     void cerrar() {
@@ -197,6 +204,57 @@ class ClientesDelTableroTest {
         for (int i = 0; i < 3; i++) {
             assertThatThrownBy(() -> porCarrera.porCarrera("2026-I"))
                     .isInstanceOf(FuenteNoDisponible.class);
+        }
+    }
+
+    // La carga docente (D-134).
+
+    @Test
+    void dadaLaCargaDeGeneracion_cuandoSePide_entoncesElContratoSoloDeLosActivos() {
+        receptor.responderConsulta(
+                CARGA,
+                200,
+                "{\"periodo\":\"2026-I\",\"creado\":true,\"version\":2,\"docentes\":["
+                        + "{\"nombre\":\"PEREZ ANA\",\"dedicacion\":\"TC\",\"horasContratadas\":40,"
+                        + "\"limite\":40,\"asignadas\":36.5,\"faltan\":3.5,\"sobran\":0,"
+                        + "\"carreraBase\":\"DSW\",\"clase\":[{\"carrera\":\"DSW\",\"horas\":20.5}],"
+                        + "\"noLectivas\":16},"
+                        + "{\"nombre\":\"VEGA LUIS\",\"asignadas\":3,\"clase\":[],\"noLectivas\":3}]}");
+
+        CargaDocente leida = carga.carga("2026-I").orElseThrow();
+
+        assertThat(leida.version()).isEqualTo(2);
+        assertThat(leida.docentes().getFirst().contrato())
+                .contains(
+                        new CargaDeDocente.Contrato(
+                                "TC",
+                                40,
+                                new BigDecimal("40"),
+                                new BigDecimal("3.5"),
+                                new BigDecimal("0"),
+                                "DSW"));
+        assertThat(leida.docentes().getFirst().clase())
+                .containsExactly(new HorasEnCarrera("DSW", new BigDecimal("20.5")));
+        assertThat(leida.docentes().get(1).contrato()).isEmpty();
+        assertThat(leida.docentes().get(1).noLectivas()).isEqualByComparingTo("3");
+    }
+
+    @Test
+    void dadoUnPeriodoSinDistributivo_cuandoSePideLaCarga_entoncesVacia() {
+        receptor.responderConsulta(CARGA, 200, "{\"periodo\":\"2026-I\",\"creado\":false}");
+
+        assertThat(carga.carga("2026-I")).isEmpty();
+    }
+
+    @Test
+    void dadaUnaCargaFueraDeSuEsquemaUn404OUnError_cuandoSePide_entoncesNoEstaDisponible() {
+        receptor.responderConsulta(
+                CARGA, 200, "{\"periodo\":\"2026-I\",\"creado\":true,\"version\":2}");
+        receptor.responderConsulta(CARGA, 404, "{}");
+        receptor.responderConsulta(CARGA, 500, "{}");
+
+        for (int i = 0; i < 3; i++) {
+            assertThatThrownBy(() -> carga.carga("2026-I")).isInstanceOf(FuenteNoDisponible.class);
         }
     }
 

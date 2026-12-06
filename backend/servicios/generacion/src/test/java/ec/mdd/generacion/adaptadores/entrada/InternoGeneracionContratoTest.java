@@ -4,15 +4,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
+import com.jayway.jsonpath.JsonPath;
 import ec.mdd.generacion.dominio.ActividadCongelada;
 import ec.mdd.generacion.dominio.AsignaturaCongelada;
 import ec.mdd.generacion.dominio.CargaCongelada;
+import ec.mdd.generacion.dominio.CargaDeDocente;
+import ec.mdd.generacion.dominio.CargaDocenteDelPeriodo;
 import ec.mdd.generacion.dominio.CargaHoraria;
 import ec.mdd.generacion.dominio.Componente;
 import ec.mdd.generacion.dominio.DatosDeLaInconsistencia;
 import ec.mdd.generacion.dominio.Dedicacion;
 import ec.mdd.generacion.dominio.DocenteDeLaVersion;
 import ec.mdd.generacion.dominio.EntradaDelPanel;
+import ec.mdd.generacion.dominio.HorasEnCarrera;
 import ec.mdd.generacion.dominio.InconsistenciaGlobal;
 import ec.mdd.generacion.dominio.InconsistenciasAlCongelar;
 import ec.mdd.generacion.dominio.InconsistenciasPorCarrera;
@@ -22,16 +26,19 @@ import ec.mdd.generacion.dominio.PanelDeInconsistencias;
 import ec.mdd.generacion.dominio.Severidad;
 import ec.mdd.generacion.dominio.TipoDeIdentificacion;
 import ec.mdd.generacion.dominio.TipoDeInconsistencia;
+import ec.mdd.generacion.puertos.entrada.ConsultarCargaDocente;
 import ec.mdd.generacion.puertos.entrada.ConsultarContenidoCongelado;
 import ec.mdd.generacion.puertos.entrada.ConsultarInconsistenciasPorCarrera;
 import ec.mdd.generacion.puertos.entrada.ConsultarPanel;
 import ec.mdd.generacion.puertos.entrada.PeriodoNoEncontrado;
+import ec.mdd.generacion.puertos.entrada.PeriodoSinAbrir;
 import ec.mdd.plataforma.errores.ErroresAutoConfiguracion;
 import ec.mdd.plataforma.pruebas.ValidadorDeContrato;
 import ec.mdd.plataforma.seguridad.SeguridadProcesoAutoConfiguracion;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -64,6 +71,7 @@ class InternoGeneracionContratoTest {
             "/interno/generacion/periodos/%s/inconsistencias/abiertas";
     private static final String POR_CARRERA =
             "/interno/generacion/periodos/%s/inconsistencias/por-carrera";
+    private static final String CARGA = "/interno/generacion/periodos/%s/carga-docente";
     private static final String ANA = "0109990010";
 
     private final ValidadorDeContrato contrato = ValidadorDeContrato.para("generacion");
@@ -263,6 +271,69 @@ class InternoGeneracionContratoTest {
         contrato.validar(deUsuario);
     }
 
+    @Test
+    void dadaUnaVersion_cuandoUnProcesoPideLaCargaDocente_entoncesCadaDocenteSinIdentificacion()
+            throws Exception {
+        MvcResult resultado = pedir(CARGA.formatted("2026-I"), deProceso());
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(200);
+        String cuerpo = resultado.getResponse().getContentAsString();
+        assertThat(JsonPath.<Integer>read(cuerpo, "$.version")).isEqualTo(2);
+        assertThat(JsonPath.<List<String>>read(cuerpo, "$.docentes[*].nombre"))
+                .containsExactly("PEREZ ANA", "VEGA LUIS");
+        // Ana está activa: su contrato, su límite y lo que le falta.
+        assertThat(JsonPath.<String>read(cuerpo, "$.docentes[0].dedicacion")).isEqualTo("TC");
+        assertThat(JsonPath.<String>read(cuerpo, "$.docentes[0].carreraBase")).isEqualTo("TDS");
+        assertThat(JsonPath.<Double>read(cuerpo, "$.docentes[0].asignadas")).isEqualTo(30.5);
+        assertThat(JsonPath.<Double>read(cuerpo, "$.docentes[0].faltan")).isEqualTo(9.5);
+        assertThat(JsonPath.<List<String>>read(cuerpo, "$.docentes[0].clase[*].carrera"))
+                .containsExactly("CON", "TDS");
+        // Luis ya no está activo: sin contrato, ni lo que falta o sobra.
+        assertThat(JsonPath.<Map<String, Object>>read(cuerpo, "$.docentes[1]"))
+                .containsOnlyKeys("nombre", "asignadas", "clase", "noLectivas");
+        assertThat(cuerpo).doesNotContain(ANA, "identificacion");
+        contrato.validar(resultado);
+    }
+
+    @Test
+    void dadoUnPeriodoSinDistributivo_cuandoUnProcesoPideLaCargaDocente_entoncesCreadoFalso()
+            throws Exception {
+        MvcResult resultado = pedir(CARGA.formatted("2026-II"), deProceso());
+
+        assertThat(resultado.getResponse().getContentAsString())
+                .isEqualTo("{\"periodo\":\"2026-II\",\"creado\":false}");
+        contrato.validar(resultado);
+    }
+
+    @Test
+    void dadoUnPeriodoQueNoExisteOSinNormativa_cuandoSePideLaCargaDocente_entonces404O409()
+            throws Exception {
+        MvcResult noExiste = pedir(CARGA.formatted("2030-I"), deProceso());
+        MvcResult sinNormativa = pedir(CARGA.formatted("2027-I"), deProceso());
+
+        assertThat(noExiste.getResponse().getStatus()).isEqualTo(404);
+        assertThat(noExiste.getResponse().getContentAsString())
+                .contains("GENERACION_PERIODO_NO_ENCONTRADO");
+        assertThat(sinNormativa.getResponse().getStatus()).isEqualTo(409);
+        assertThat(sinNormativa.getResponse().getContentAsString())
+                .contains("GENERACION_PERIODO_SIN_ABRIR");
+        contrato.validar(noExiste);
+        contrato.validar(sinNormativa);
+    }
+
+    @Test
+    void dadoUnTokenDeUsuario_cuandoPideLaCargaDocente_entonces403() throws Exception {
+        MvcResult resultado =
+                pedir(
+                        CARGA.formatted("2026-I"),
+                        jwt().authorities(
+                                        new SimpleGrantedAuthority(
+                                                "PERMISO_DISTRIBUTIVO:LECTURA")));
+
+        assertThat(resultado.getResponse().getStatus()).isEqualTo(403);
+        contrato.validar(resultado);
+    }
+
     private MvcResult pedir(String ruta, JwtRequestPostProcessor token) throws Exception {
         return mvc.perform(get(ruta).with(token)).andReturn();
     }
@@ -274,6 +345,45 @@ class InternoGeneracionContratoTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class Dobles {
+
+        @Bean
+        ConsultarCargaDocente consultarCargaDocente() {
+            return periodo ->
+                    switch (periodo) {
+                        case "2026-I" ->
+                                Optional.of(
+                                        new CargaDocenteDelPeriodo(
+                                                2,
+                                                List.of(
+                                                        new CargaDeDocente(
+                                                                "PEREZ ANA",
+                                                                Optional.of(
+                                                                        new CargaDeDocente.Contrato(
+                                                                                Dedicacion.TC,
+                                                                                40,
+                                                                                new BigDecimal(
+                                                                                        "40"),
+                                                                                "TDS")),
+                                                                List.of(
+                                                                        new HorasEnCarrera(
+                                                                                "CON",
+                                                                                new BigDecimal(
+                                                                                        "4.5")),
+                                                                        new HorasEnCarrera(
+                                                                                "TDS",
+                                                                                new BigDecimal(
+                                                                                        "16"))),
+                                                                new BigDecimal("10")),
+                                                        new CargaDeDocente(
+                                                                "VEGA LUIS",
+                                                                Optional.empty(),
+                                                                List.of(),
+                                                                new BigDecimal("3")))));
+                        case "2026-II" -> Optional.empty();
+                        case "2027-I" -> throw new PeriodoSinAbrir();
+                        default -> throw new PeriodoNoEncontrado();
+                    };
+        }
 
         @Bean
         ConsultarInconsistenciasPorCarrera consultarInconsistenciasPorCarrera() {

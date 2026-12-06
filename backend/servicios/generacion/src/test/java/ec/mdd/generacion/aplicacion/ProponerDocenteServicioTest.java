@@ -999,6 +999,7 @@ class ProponerDocenteServicioTest {
                 "DOCENTE " + id,
                 Dedicacion.TC,
                 horas,
+                "C1",
                 new FormacionDelDocente(
                         new TituloDeTercerNivel("Título", campo.substring(0, 2), campo),
                         List.of(new ElementoDeFormacion("Maestría", campo)),

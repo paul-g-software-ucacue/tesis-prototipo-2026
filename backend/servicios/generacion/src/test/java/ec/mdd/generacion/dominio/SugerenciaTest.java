@@ -373,6 +373,7 @@ class SugerenciaTest {
                 nombre,
                 Dedicacion.TC,
                 horasContratadas,
+                "C1",
                 formacion);
     }
 

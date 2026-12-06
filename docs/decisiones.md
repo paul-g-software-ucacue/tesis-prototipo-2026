@@ -132,6 +132,7 @@ Este archivo es la **fuente única** de las decisiones que se toman durante el d
 | D-131 | 2026-12-05 | El tablero visual (RF-49) pasa de W a Must para el prototipo en dos historias, con 26 h de la holgura: la pestaña «Tablero» con sus filtros y «Etapas y aprobaciones», y «Avance por carrera»; «Carga docente» y «Comparación entre periodos» (20 h) quedan condicionadas a la holgura que quede, con el visto bueno del autor; RF-50 sigue en W | Aceptada | D-01, D-17, D-130 |
 | D-132 | 2026-12-05 | El recorrido del periodo en el tablero: Validación OCS calcula los tramos de cada etapa con su plazo y los eventos con su rol en una ruta interna nueva; Usuarios da los nombres de las cuentas en otra; las rutas internas de firmas por versión y de carreras suman campos opcionales; el Dashboard lo arma en `GET /api/dashboard/periodos/{periodo}/recorrido`; la unidad y la carrera filtran en la SPA, que suma `@mui/x-charts` 9.18.1 y `@mui/x-tree-view` 9.18.0 en una ruta diferida | Aceptada | D-130, D-131 |
 | D-133 | 2026-12-05 | El avance por carrera en el tablero (historia 2 de D-131) entra en el mismo PR que la 1: Generación da las inconsistencias abiertas por carrera en una ruta interna nueva; el Dashboard las junta con los parciales en `GET /api/dashboard/periodos/{periodo}/avance`; la SPA suma los envíos en el tiempo, la puntualidad y las devoluciones por carrera, calculados del recorrido, y el estilo macOS; 8 h más 4 h de la holgura | Aceptada | D-131, D-132 |
+| D-134 | 2026-12-06 | La carga docente en el tablero (historia 3 de D-131) entra con 12 h de la holgura: Generación calcula la carga de cada docente con su carrera base y su límite; el Dashboard la expone en `GET /api/dashboard/periodos/{periodo}/carga`; la SPA la muestra en una tercera pestaña; «fuera de la política» es tener horas asignadas distintas del límite (RN-02, D-75) | Aceptada | D-131, D-133 |
 | ADR-020 | 2026-10-17 | Sesión por inactividad sin estado: token corto que la SPA renueva mientras hay actividad | Aceptada | ADR-014 (claims `nombre` e `inicio`, operación de renovación) |
 
 ---
@@ -3246,3 +3247,33 @@ La raíz del BCE se sacó de la cadena que trae el certificado de firma del auto
 - **El periodo de omisión del Dashboard** (a pedido del autor, el mismo día): sin periodo en la dirección, «Estado del periodo» y «Tablero» abren el más reciente que tiene distributivo, para que el inicio no abra en un periodo vacío. La SPA lo busca con el estado del periodo, que sin distributivo responde enseguida; si ninguno tiene, o la búsqueda falla, la regla de siempre (D-108): el más reciente en Planificación. El periodo de la dirección, como el de una notificación, sigue ganando. Las demás pantallas con selector de periodo no cambian.
 
 **Documentos que hay que poner al día.** Ninguno además de los de D-131.
+
+## D-134. La carga docente en el tablero (historia 3 de D-131): Generación calcula la carga de cada docente; el Dashboard la expone en `/carga`; la SPA la muestra en una tercera pestaña
+
+- **Estado:** Aceptada · **Fecha:** 2026-12-06 · **Decidido por:** autor de la tesis
+- **Origen:** pedido del autor del 2026-12-06, después de desplegar las historias 1 y 2 del tablero (#314, #315)
+- **Precisa a:** D-131 (la historia 3 entra, sus horas y qué es «fuera de la política») y D-133 (una tercera pestaña)
+- **Relacionadas:** D-01, D-16, D-75, D-82, D-125, D-130, principio X de la constitución
+
+**Decisión.**
+- **Entra la historia 3 de D-131,** «Carga docente», con 12 h de la holgura. Las historias 1 y 2 tomaron unas 20 h de las 30 h estimadas; con la holgura de D-131 (entre 32 y 45 h), quedan entre 12 y 25 h.
+- **Generación calcula la carga de cada docente** en `GET /interno/generacion/periodos/{periodo}/carga-docente`, de la versión vigente: sus horas de clase por carrera (la de cada asignatura-paralelo), sus actividades no lectivas (a su carrera base, también las de una unidad), su límite y lo que le falta o le sobra. Son las cifras de los totales del docente (RF-27, D-75). Un docente que ya no está activo pero tiene asignaciones cuenta sin dedicación ni límite, y sus actividades van a «Sin carrera».
+- **«Fuera de la política»** es tener horas asignadas distintas del límite, el menor entre las horas contratadas y el tope de RN-02. No se usa la tabla de horas de clase por perfil de Normativa.
+- **Docentes entrega la carrera base** en `GET /interno/docentes/activos`.
+- **La operación:** `GET /api/dashboard/periodos/{periodo}/carga`, con el permiso de D-130, sin bitácora; si Generación no responde, `seccionesSinCargar: [CARGA]`. Sin números de identificación (principio IX).
+- **La SPA:** una tercera pestaña, «Carga docente» (`?vista=carga`), entre «Avance por carrera» y «Etapas y aprobaciones», con cuatro indicadores, las horas por carrera en barras apiladas (clase y no lectivas), las horas por dedicación y la lista «Fuera de la política». Los filtros de unidad y de carrera recalculan sin consultar.
+- **«Comparación entre periodos»** sigue condicionada.
+
+**Por qué.** El autor la pidió al ver las dos primeras pestañas. Es la medida que más discute el OCS al aprobar, y casi todo ya está calculado en Generación.
+
+**Alternativas.**
+- Las horas de clase frente al mínimo y el máximo de la tabla de carga por perfil de Normativa: exige el perfil de cada docente por su cargo y el tipo de IST, y unas 6 a 8 h más.
+- Las dos medidas juntas: unas 8 a 10 h más.
+- Dejar la historia para después: el autor quiso hacerla ahora.
+
+**Consecuencias.**
+- La prueba de punta a punta suma los pasos 19 a 22 a `deploy/probar_estado_periodo.sh`.
+- FR-015 de la spec del tablero (los bloques en orden fijo) ya había cambiado con las pestañas de D-133.
+- La evidencia registra las horas reales frente a las 12 h.
+
+**Documentos que hay que poner al día.** `specs/071-carga-docente`.

@@ -1915,6 +1915,54 @@ paths:
                 $ref: '../comun/errores.yaml#/components/schemas/Error'
         '500':
           $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
+  /interno/generacion/periodos/{periodo}/carga-docente:
+    parameters:
+      - name: periodo
+        in: path
+        required: true
+        description: Código del periodo académico, el que usa Académico.
+        schema:
+          type: string
+          pattern: '^[A-Za-z0-9._-]{1,20}$'
+        example: 2026-I
+    get:
+      tags: [Interno]
+      operationId: consultarCargaDocente
+      summary: Devuelve la carga de cada docente en la versión vigente.
+      description: >-
+        Solo entre procesos, con el token de proceso: lo usa el Dashboard para la carga docente del
+        tablero (D-134, ADR-023). Un docente por cada activo y por cada uno con asignaciones en la
+        versión que ya no está activo. Las horas de clase van en la carrera de cada asignatura-paralelo
+        (un paralelo retirado no cuenta) y las actividades no lectivas en la carrera base. El límite,
+        lo que falta y lo que sobra son los de los totales del docente (RF-27, D-75). Sin número de
+        identificación (principio IX). Un periodo sin distributivo responde 200 con creado en false.
+      responses:
+        '200':
+          description: La carga docente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CargaDocenteDelPeriodo'
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '404':
+          description: El periodo no existe (GENERACION_PERIODO_NO_ENCONTRADO).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '409':
+          description: Sin versión de normativa (GENERACION_PERIODO_SIN_ABRIR).
+          content:
+            application/json:
+              schema:
+                $ref: '../comun/errores.yaml#/components/schemas/Error'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
 components:
   parameters:
     PeriodoDelAjuste:
@@ -2602,6 +2650,86 @@ components:
           type: array
           items:
             type: string
+    CargaDocenteDelPeriodo:
+      description: >-
+        La carga de cada docente en la versión vigente (D-134), por nombre. Sin distributivo, creado
+        en false y nada más.
+      type: object
+      additionalProperties: false
+      required: [periodo, creado]
+      properties:
+        periodo:
+          type: string
+        creado:
+          description: Si el periodo tiene distributivo.
+          type: boolean
+        version:
+          description: La versión vigente; solo si está creado.
+          type: integer
+          format: int32
+          minimum: 1
+        docentes:
+          description: Solo si está creado.
+          type: array
+          items:
+            $ref: '#/components/schemas/CargaDeDocente'
+    CargaDeDocente:
+      description: >-
+        La carga de un docente. Sin dedicación, horas contratadas, límite ni carrera base si ya no
+        está activo.
+      type: object
+      additionalProperties: false
+      required: [nombre, asignadas, clase, noLectivas]
+      properties:
+        nombre:
+          description: Los apellidos y los nombres.
+          type: string
+        dedicacion:
+          $ref: '#/components/schemas/Dedicacion'
+        horasContratadas:
+          type: integer
+          format: int32
+          minimum: 1
+        limite:
+          description: El menor entre las horas contratadas y el tope de RN-02.
+          type: number
+          minimum: 0
+        asignadas:
+          description: La suma de la clase y las actividades no lectivas.
+          type: number
+          minimum: 0
+        faltan:
+          description: El límite menos las asignadas, nunca menos de 0 (D-75); solo si está activo.
+          type: number
+          minimum: 0
+        sobran:
+          description: Las asignadas menos el límite, nunca menos de 0; solo si está activo.
+          type: number
+          minimum: 0
+        carreraBase:
+          description: El código de su carrera base; solo si está activo.
+          type: string
+        clase:
+          description: Sus horas de clase por carrera de la asignatura, sin ceros.
+          type: array
+          items:
+            $ref: '#/components/schemas/HorasEnCarrera'
+        noLectivas:
+          description: Sus horas de actividades no lectivas, que van a su carrera base.
+          type: number
+          minimum: 0
+    HorasEnCarrera:
+      type: object
+      additionalProperties: false
+      required: [carrera, horas]
+      properties:
+        carrera:
+          description: El código de la carrera.
+          type: string
+        horas:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
     InconsistenciasPorCarrera:
       description: >-
         Las inconsistencias de la versión vigente por carrera (D-133), de la que tiene más abiertas a

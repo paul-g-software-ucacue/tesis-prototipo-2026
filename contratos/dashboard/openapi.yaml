@@ -150,6 +150,43 @@ paths:
           $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
         '500':
           $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
+  /api/dashboard/periodos/{periodo}/carga:
+    parameters:
+      - name: periodo
+        in: path
+        required: true
+        description: Código del periodo académico, el que usa Académico.
+        schema:
+          type: string
+          pattern: '^[A-Za-z0-9._-]{1,20}$'
+        example: 2026-I
+    get:
+      tags: [Tablero]
+      operationId: consultarCargaDocente
+      summary: La carga de cada docente, para el tablero.
+      description: >-
+        La carga de cada docente en la versión vigente, de Generación: sus horas de clase por
+        carrera, sus actividades no lectivas, su límite y lo que le falta o le sobra (historia 3 del
+        tablero, D-131, D-134). Sin número de identificación. El mismo permiso que el recorrido:
+        «Distributivo: lectura» sobre toda la institución. Si Generación no responde, CARGA va en
+        seccionesSinCargar. Un periodo sin distributivo responde creado en false. Consultar no deja
+        entrada en la bitácora.
+      x-mdd-permiso: DISTRIBUTIVO:LECTURA
+      responses:
+        '200':
+          description: La carga docente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CargaDocenteDelTablero'
+        '400':
+          $ref: '../comun/errores.yaml#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '../comun/seguridad.yaml#/components/responses/NoAutenticado'
+        '403':
+          $ref: '../comun/seguridad.yaml#/components/responses/AccesoNoAutorizado'
+        '500':
+          $ref: '../comun/errores.yaml#/components/responses/ErrorInterno'
 components:
   securitySchemes:
     bearer:
@@ -476,6 +513,99 @@ components:
           type: integer
           format: int32
           minimum: 0
+    CargaDocenteDelTablero:
+      description: >-
+        La carga docente (D-134). Sin distributivo, creado en false y nada más. CARGA está en
+        seccionesSinCargar o hay carga, nunca las dos.
+      type: object
+      additionalProperties: false
+      required: [periodo, consultadoEn, creado, seccionesSinCargar]
+      properties:
+        periodo:
+          type: string
+          pattern: '^[A-Za-z0-9._-]{1,20}$'
+        consultadoEn:
+          type: string
+          format: date-time
+        creado:
+          type: boolean
+        seccionesSinCargar:
+          type: array
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/SeccionDeLaCarga'
+        carga:
+          $ref: '#/components/schemas/CargaDocente'
+    SeccionDeLaCarga:
+      type: string
+      enum: [CARGA]
+    CargaDocente:
+      description: La versión vigente y la carga de cada docente, por nombre.
+      type: object
+      additionalProperties: false
+      required: [version, docentes]
+      properties:
+        version:
+          type: integer
+          format: int32
+          minimum: 1
+        docentes:
+          type: array
+          items:
+            $ref: '#/components/schemas/CargaDeDocente'
+    CargaDeDocente:
+      description: >-
+        La carga de un docente. Sin dedicación, horas contratadas, límite, faltan, sobran ni carrera
+        base si ya no está activo.
+      type: object
+      additionalProperties: false
+      required: [nombre, asignadas, clase, noLectivas]
+      properties:
+        nombre:
+          type: string
+        dedicacion:
+          description: Tiempo completo, medio tiempo o tiempo parcial (RN-01).
+          type: string
+          enum: [TC, MT, TP]
+        horasContratadas:
+          type: integer
+          format: int32
+          minimum: 1
+        limite:
+          description: El menor entre las horas contratadas y el tope de RN-02.
+          type: number
+          minimum: 0
+        asignadas:
+          type: number
+          minimum: 0
+        faltan:
+          type: number
+          minimum: 0
+        sobran:
+          type: number
+          minimum: 0
+        carreraBase:
+          description: El código de su carrera base, donde van sus actividades no lectivas.
+          type: string
+        clase:
+          description: Sus horas de clase por carrera de la asignatura.
+          type: array
+          items:
+            $ref: '#/components/schemas/HorasEnCarrera'
+        noLectivas:
+          type: number
+          minimum: 0
+    HorasEnCarrera:
+      type: object
+      additionalProperties: false
+      required: [carrera, horas]
+      properties:
+        carrera:
+          type: string
+        horas:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
     EtapaDelTablero:
       type: object
       additionalProperties: false

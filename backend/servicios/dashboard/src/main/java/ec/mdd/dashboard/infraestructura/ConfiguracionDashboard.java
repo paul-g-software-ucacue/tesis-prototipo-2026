@@ -1,5 +1,6 @@
 package ec.mdd.dashboard.infraestructura;
 
+import ec.mdd.dashboard.adaptadores.salida.CargaDocenteDesdeGeneracion;
 import ec.mdd.dashboard.adaptadores.salida.DocumentoDesdeFirma;
 import ec.mdd.dashboard.adaptadores.salida.FirmasDesdeFirma;
 import ec.mdd.dashboard.adaptadores.salida.FlujoDesdeAprobacion;
@@ -9,9 +10,11 @@ import ec.mdd.dashboard.adaptadores.salida.NombresDesdeAcademico;
 import ec.mdd.dashboard.adaptadores.salida.NombresDesdeUsuarios;
 import ec.mdd.dashboard.adaptadores.salida.RecorridoDesdeAprobacion;
 import ec.mdd.dashboard.aplicacion.ConsultarAvanceDelPeriodoServicio;
+import ec.mdd.dashboard.aplicacion.ConsultarCargaDocenteServicio;
 import ec.mdd.dashboard.aplicacion.ConsultarEstadoDelPeriodoServicio;
 import ec.mdd.dashboard.aplicacion.ConsultarRecorridoDelPeriodoServicio;
 import ec.mdd.dashboard.puertos.entrada.ConsultarAvanceDelPeriodo;
+import ec.mdd.dashboard.puertos.entrada.ConsultarCargaDocente;
 import ec.mdd.dashboard.puertos.entrada.ConsultarEstadoDelPeriodo;
 import ec.mdd.dashboard.puertos.entrada.ConsultarRecorridoDelPeriodo;
 import ec.mdd.plataforma.eventos.ConsultasEntreProcesos;
@@ -74,5 +77,17 @@ public class ConfiguracionDashboard {
                 new FlujoDesdeAprobacion(consultas, distributivo),
                 new InconsistenciasPorCarreraDesdeGeneracion(consultas, distributivo),
                 Clock.systemUTC());
+    }
+
+    /**
+     * La carga docente del tablero (D-134), con su fuente: Generación (proceso {@code
+     * distributivo}).
+     */
+    @Bean
+    public ConsultarCargaDocente consultarCargaDocente(
+            ConsultasEntreProcesos consultas,
+            @Value("${mdd.procesos.distributivo}") URI distributivo) {
+        return new ConsultarCargaDocenteServicio(
+                new CargaDocenteDesdeGeneracion(consultas, distributivo), Clock.systemUTC());
     }
 }

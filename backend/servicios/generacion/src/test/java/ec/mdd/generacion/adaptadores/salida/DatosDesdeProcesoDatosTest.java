@@ -312,7 +312,8 @@ class DatosDesdeProcesoDatosTest {
                 200,
                 "[{\"tipoIdentificacion\":\"PASAPORTE\","
                         + "\"identificacion\":\"0109990010\",\"nombre\":\"PEREZ LUIS\","
-                        + "\"dedicacion\":\"MT\",\"horasContratadas\":20,\"formacion\":{"
+                        + "\"dedicacion\":\"MT\",\"horasContratadas\":20,\"carreraBase\":\"C1\","
+                        + "\"formacion\":{"
                         + "\"tercerNivel\":{\"nombre\":\"Ingeniería\",\"campoAmplio\":\"06\","
                         + "\"campoEspecifico\":\"061\"},"
                         + "\"cuartoNivel\":[],\"experiencia\":[],\"cursos\":[]}}]");
@@ -325,11 +326,28 @@ class DatosDesdeProcesoDatosTest {
                                 "PEREZ LUIS",
                                 Dedicacion.MT,
                                 20,
+                                "C1",
                                 new FormacionDelDocente(
                                         new TituloDeTercerNivel("Ingeniería", "06", "061"),
                                         List.of(),
                                         List.of(),
                                         List.of())));
+    }
+
+    @Test
+    void dadoUnActivoSinCarreraBase_cuandoSePiden_entoncesFalla() {
+        // Principio XIV: Docentes siempre la envía (D-134).
+        receptor.responderConsulta(
+                RUTA_ACTIVOS,
+                200,
+                "[{\"tipoIdentificacion\":\"CEDULA\","
+                        + "\"identificacion\":\"0109990010\",\"nombre\":\"PEREZ LUIS\","
+                        + "\"dedicacion\":\"MT\",\"horasContratadas\":20,\"formacion\":{"
+                        + "\"tercerNivel\":{\"nombre\":\"Ingeniería\",\"campoAmplio\":\"06\","
+                        + "\"campoEspecifico\":\"061\"},"
+                        + "\"cuartoNivel\":[],\"experiencia\":[],\"cursos\":[]}}]");
+
+        assertThatThrownBy(datos::docentesActivos).isInstanceOf(RuntimeException.class);
     }
 
     @Test

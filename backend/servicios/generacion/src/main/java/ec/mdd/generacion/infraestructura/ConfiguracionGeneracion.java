@@ -36,7 +36,6 @@ import ec.mdd.generacion.puertos.entrada.Consolidar;
 import ec.mdd.generacion.puertos.entrada.ConsultarActividades;
 import ec.mdd.generacion.puertos.entrada.ConsultarActividadesPosibles;
 import ec.mdd.generacion.puertos.entrada.ConsultarAfinidad;
-import ec.mdd.generacion.puertos.entrada.ConsultarCargaHoraria;
 import ec.mdd.generacion.puertos.entrada.ConsultarConsolidado;
 import ec.mdd.generacion.puertos.entrada.ConsultarContenidoCongelado;
 import ec.mdd.generacion.puertos.entrada.ConsultarPanel;
@@ -377,9 +376,12 @@ public class ConfiguracionGeneracion {
         return new EnRevisionServicio(etapa, distributivos);
     }
 
-    /** La carga horaria de un docente (RF-27, D-82). */
+    /**
+     * La carga horaria de un docente (RF-27, D-82) y la de todos para el tablero (D-134): el mismo
+     * servicio sirve los dos puertos.
+     */
     @Bean
-    public ConsultarCargaHoraria consultarCargaHoraria(
+    public ConsultarCargaHorariaServicio consultarCargaHoraria(
             DatosParaSugerencia datos,
             DatosParaActividades normativa,
             RepositorioDistributivos distributivos) {

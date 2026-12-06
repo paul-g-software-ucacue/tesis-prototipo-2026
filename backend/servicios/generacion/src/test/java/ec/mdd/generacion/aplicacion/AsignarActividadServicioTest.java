@@ -946,6 +946,7 @@ class AsignarActividadServicioTest {
                 "PEREZ LUIS",
                 Dedicacion.TC,
                 40,
+                "C1",
                 new FormacionDelDocente(
                         new TituloDeTercerNivel("Título", "06", "061"),
                         List.of(),

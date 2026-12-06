@@ -1,5 +1,6 @@
-// El tablero en un navegador, con la API simulada (historia 1 de D-131, D-132): el Vicerrector
-// pasa de pestaña, filtra por unidad, recorre el árbol con el teclado y abre la tabla, con axe-core
+// El tablero en un navegador, con la API simulada (historias 1 a 3 de D-131, D-132, D-134): el
+// Vicerrector pasa de pestaña, filtra por unidad, recorre el árbol con el teclado, abre la carga
+// docente y abre las tablas, con axe-core
 // sin fallas con el árbol abierto y con la tabla (WCAG 2.1 AA, SC-006); el Coordinador no ve las
 // pestañas.
 import AxeBuilder from '@axe-core/playwright';
@@ -141,6 +142,59 @@ const AVANCE = {
   },
 };
 
+// La carga docente (D-134): a uno le sobran horas, a otro le faltan y otro ya no está activo.
+const CARGA = {
+  periodo: '2026-II',
+  consultadoEn: '2026-12-05T21:40:00Z',
+  creado: true,
+  seccionesSinCargar: [],
+  carga: {
+    version: 1,
+    docentes: [
+      {
+        nombre: 'ALVAREZ PEDRO',
+        dedicacion: 'TC',
+        horasContratadas: 40,
+        limite: 40,
+        asignadas: 42,
+        faltan: 0,
+        sobran: 2,
+        carreraBase: 'DSW',
+        clase: [{ carrera: 'DSW', horas: 22 }],
+        noLectivas: 20,
+      },
+      {
+        nombre: 'BRAVO LUCIA',
+        dedicacion: 'MT',
+        horasContratadas: 20,
+        limite: 20,
+        asignadas: 16,
+        faltan: 4,
+        sobran: 0,
+        carreraBase: 'CON',
+        clase: [
+          { carrera: 'CON', horas: 10 },
+          { carrera: 'DSW', horas: 2.5 },
+        ],
+        noLectivas: 3.5,
+      },
+      {
+        nombre: 'CEDILLO ANA',
+        dedicacion: 'TC',
+        horasContratadas: 40,
+        limite: 40,
+        asignadas: 40,
+        faltan: 0,
+        sobran: 0,
+        carreraBase: 'RED',
+        clase: [{ carrera: 'RED', horas: 20 }],
+        noLectivas: 20,
+      },
+      { nombre: 'VEGA LUIS', asignadas: 3, clase: [{ carrera: 'DSW', horas: 1 }], noLectivas: 2 },
+    ],
+  },
+};
+
 async function entrar(pagina: Page, sesion: typeof VICERRECTOR) {
   await simularApi(pagina, { sesion });
   await pagina.route('**/api/academico/periodos', (ruta) => ruta.fulfill({ json: PERIODOS }));
@@ -153,6 +207,7 @@ async function entrar(pagina: Page, sesion: typeof VICERRECTOR) {
   await pagina.route('**/api/dashboard/periodos/*/avance', (ruta) =>
     ruta.fulfill({ json: AVANCE }),
   );
+  await pagina.route('**/api/dashboard/periodos/*/carga', (ruta) => ruta.fulfill({ json: CARGA }));
   await pagina.goto('/iniciar-sesion');
   await ingresar(pagina, sesion.cuerpo.usuario);
 }
@@ -239,6 +294,33 @@ test('el Vicerrector pasa al tablero, filtra, recorre el árbol con el teclado y
     .getByRole('button', { name: 'Ver como tabla' })
     .click();
   await expect(page.getByRole('table', { name: 'Días en cada etapa' })).toBeVisible();
+  await sinFallas(page);
+});
+
+test('el Vicerrector abre la carga docente, filtra por carrera y abre la tabla', async ({
+  page,
+}) => {
+  await entrar(page, VICERRECTOR);
+  await page.getByRole('tab', { name: 'Carga docente' }).click();
+
+  await expect(page).toHaveURL(/vista=carga/);
+  await expect(page.getByRole('region', { name: 'Horas por carrera' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Docentes' })).toContainText('4');
+  const fuera = page.getByRole('region', { name: 'Fuera de la política' });
+  await expect(fuera.getByRole('row')).toHaveCount(3);
+  await expect(fuera.getByRole('row').nth(1)).toContainText('Sobran 2 h');
+  await sinFallas(page);
+
+  await page.getByLabel('Carrera', { exact: true }).selectOption('DSW');
+  await expect(page).toHaveURL(/carrera=DSW/);
+  await expect(page).toHaveURL(/vista=carga/);
+  await expect(page.getByText('Solo Desarrollo de Software')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Docentes' })).toContainText('3');
+  const porCarrera = page.getByRole('region', { name: 'Horas por carrera' });
+  await porCarrera.getByRole('button', { name: 'Ver como tabla' }).click();
+  const tabla = porCarrera.getByRole('table', { name: 'Horas por carrera' });
+  await expect(tabla.getByRole('row')).toHaveCount(2);
+  await expect(tabla).toContainText('45,5 h');
   await sinFallas(page);
 });
 

@@ -208,6 +208,7 @@ class ConsultarCargaHorariaServicioTest {
                 "PEREZ LUIS",
                 Dedicacion.TC,
                 20,
+                "C1",
                 new FormacionDelDocente(
                         new TituloDeTercerNivel("Título", "06", "061"),
                         List.of(),

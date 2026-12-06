@@ -1,11 +1,11 @@
-// La pestaña «Tablero» del Dashboard (RF-49, D-131, D-132, D-133): el avance de cada carrera y el
+// La pestaña «Tablero» del Dashboard (RF-49, D-131, D-132, D-133, D-134): el avance de cada carrera y el
 // recorrido del periodo por las etapas, filtrados por periodo, unidad y carrera. El periodo consulta
 // de nuevo; la unidad y la carrera filtran lo que ya llegó (research §6), y cambian los indicadores
 // y los gráficos del avance. Los tres quedan en la dirección (FR-012). Solo lectura: el servidor lo
 // arma con los datos de sus dueños, y una sección que no se pudo leer se dice sin esconder las
 // demás. Al estilo de macOS: fondo blanco, la letra del sistema y los filtros al centro. Las
-// métricas van en dos pestañas, «Avance por carrera» y «Etapas y aprobaciones», para que el inicio
-// no sea tan largo; la elegida queda en la dirección (`?vista=etapas`).
+// métricas van en tres pestañas, «Avance por carrera», «Carga docente» y «Etapas y aprobaciones»,
+// para que el inicio no sea tan largo; la elegida queda en la dirección (`?vista=carga`).
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -27,12 +27,13 @@ import { usePeriodos } from '../periodos/consultas';
 import { NOMBRE_DEL_ESTADO } from '../periodos/estados';
 import { usePeriodoDelDashboard } from '../estado-del-periodo/periodoDelDashboard';
 import { AvancePorCarrera } from './AvancePorCarrera';
-import { useAvance, useRecorrido, type CarreraDelRecorrido } from './consultas';
+import { CargaDocente } from './CargaDocente';
+import { useAvance, useCarga, useRecorrido, type CarreraDelRecorrido } from './consultas';
 import { EtapasYAprobaciones } from './EtapasYAprobaciones';
 import { hora } from './textos';
 import { GRIS, LETRA } from './tonos';
 
-type Vista = 'avance' | 'etapas';
+type Vista = 'avance' | 'carga' | 'etapas';
 
 // El título de cada pestaña, para el lector de pantalla: a la vista ya está en la pestaña.
 const OCULTO = {
@@ -49,6 +50,7 @@ const OCULTO = {
 
 const VISTAS: readonly { valor: Vista; nombre: string }[] = [
   { valor: 'avance', nombre: 'Avance por carrera' },
+  { valor: 'carga', nombre: 'Carga docente' },
   { valor: 'etapas', nombre: 'Etapas y aprobaciones' },
 ];
 
@@ -76,6 +78,7 @@ export default function Tablero() {
   const [parametros, setParametros] = useSearchParams();
   const recorrido = useRecorrido(periodo);
   const avance = useAvance(periodo);
+  const carga = useCarga(periodo);
   const [anuncio, setAnuncio] = useState('');
   const datos = recorrido.data;
 
@@ -92,7 +95,9 @@ export default function Tablero() {
   const visibles = carrera ? [carrera] : deLaUnidad;
 
   // La pestaña de métricas: el avance por omisión, sin ponerlo en la dirección (D-133).
-  const vista: Vista = parametros.get('vista') === 'etapas' ? 'etapas' : 'avance';
+  const pedidaVista = parametros.get('vista');
+  const vista: Vista =
+    VISTAS.find((una) => una.valor === pedidaVista && una.valor !== 'avance')?.valor ?? 'avance';
 
   const filtrar = (cambios: {
     unidad?: string | null;
@@ -141,8 +146,12 @@ export default function Tablero() {
 
   const actualizar = async () => {
     setAnuncio('');
-    const [resultado, delAvance] = await Promise.all([recorrido.refetch(), avance.refetch()]);
-    if (resultado.isSuccess && delAvance.isSuccess) {
+    const [resultado, delAvance, deLaCarga] = await Promise.all([
+      recorrido.refetch(),
+      avance.refetch(),
+      carga.refetch(),
+    ]);
+    if (resultado.isSuccess && delAvance.isSuccess && deLaCarga.isSuccess) {
       setAnuncio('Tablero actualizado');
     }
   };
@@ -286,7 +295,7 @@ export default function Tablero() {
               <Button
                 size="small"
                 variant="outlined"
-                disabled={recorrido.isFetching || avance.isFetching}
+                disabled={recorrido.isFetching || avance.isFetching || carga.isFetching}
                 onClick={() => void actualizar()}
                 sx={{ borderRadius: 999, textTransform: 'none' }}
               >
@@ -351,7 +360,7 @@ export default function Tablero() {
                 />
               ))}
             </Tabs>
-            {vista === 'avance' && (
+            {vista !== 'etapas' && (
               <Typography sx={{ fontSize: 13, color: GRIS, mt: 1 }}>{alcance}</Typography>
             )}
           </Stack>
@@ -365,6 +374,21 @@ export default function Tablero() {
                 <AvancePorCarrera
                   recorrido={datos}
                   avance={avance.data}
+                  carreras={visibles}
+                  sinFiltros={!unidad && !carrera}
+                />
+              )}
+            </Box>
+          )}
+          {vista === 'carga' && (
+            <Box role="tabpanel" id="panel-carga" aria-labelledby="pestana-carga">
+              <Typography component="h2" sx={OCULTO}>
+                Carga docente
+              </Typography>
+              {carga.error && <AvisoDeError mensaje={traducirError(carga.error)} />}
+              {carga.data?.creado && (
+                <CargaDocente
+                  carga={carga.data}
                   carreras={visibles}
                   sinFiltros={!unidad && !carrera}
                 />

@@ -5,12 +5,14 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import ec.mdd.dashboard.dominio.AvanceDelPeriodo;
+import ec.mdd.dashboard.dominio.CargaDocenteDelTablero;
 import ec.mdd.dashboard.dominio.EstadoDelParcial;
 import ec.mdd.dashboard.dominio.InconsistenciasPorCarrera;
 import ec.mdd.dashboard.dominio.ParcialDeCarrera;
 import ec.mdd.dashboard.dominio.RecorridoDelPeriodo;
 import ec.mdd.dashboard.dominio.SeccionDelAvance;
 import ec.mdd.dashboard.puertos.entrada.ConsultarAvanceDelPeriodo;
+import ec.mdd.dashboard.puertos.entrada.ConsultarCargaDocente;
 import ec.mdd.dashboard.puertos.entrada.ConsultarRecorridoDelPeriodo;
 import ec.mdd.plataforma.errores.ErroresAutoConfiguracion;
 import ec.mdd.plataforma.pruebas.ValidadorDeContrato;
@@ -197,6 +199,11 @@ class AvanceDelPeriodoContratoTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class Dobles {
+
+        @Bean
+        ConsultarCargaDocente consultarCargaDocente() {
+            return periodo -> CargaDocenteDelTablero.sinDistributivo(periodo, AHORA);
+        }
 
         @Bean
         ConsultarAvanceDelPeriodo consultarAvanceDelPeriodo() {
