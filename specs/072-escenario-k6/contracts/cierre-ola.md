@@ -25,7 +25,7 @@ Se quitan el paso «¿Hay escenario de carga para esta ola?» y las acciones `gr
 | `URL_BASE` | `http://localhost:8080` | El API Gateway |
 | `COMPOSE_PROJECT_NAME` | El de `docker compose` en la raíz del repositorio | Para encontrar los contenedores del perfil que se limitan |
 | `SOSTENIDO` | `5m` | Solo para una prueba rápida |
-| `CPUS_SISTEMA` | `2` | Las CPU del sistema (la VM objetivo tiene 2). Otro valor es un diagnóstico: el informe lo marca como corrida de prueba |
+| `CPUS_SISTEMA` | `4` | Las CPU del sistema, como el equipo de D-36 (D-136). Si la máquina no tiene más, k6 las comparte. Otro valor es un diagnóstico: el informe lo marca como corrida de prueba |
 
 La clave sale de `MDD_USUARIOS_DEMO_CLAVE` en `.env`, si existe y la tiene, o en `.env.ejemplo`. Es el mismo orden que `env_file` en `compose.yaml`. No se imprime.
 
@@ -33,7 +33,7 @@ La clave sale de `MDD_USUARIOS_DEMO_CLAVE` en `.env`, si existe y la tiene, o en
 
 1. **Comprueba** que hay Docker, `python3`, `jq`, `curl` y al menos 3 CPU. Comprueba también que `URL_BASE` responde y que el proyecto de Compose tiene contenedores corriendo. Si alguno es del proyecto `mdd` (la demo) o de otro directorio (la etiqueta `com.docker.compose.project.working_dir`), termina con 1 sin tocar nada. Lo mismo si `URL_BASE` no responde.
 2. **Genera** los 1.000 docentes con `generar_docentes.py` en una carpeta temporal, que se borra al salir.
-3. **Limita** los contenedores del proyecto a las CPU 0 y 1 (`docker update --cpuset-cpus 0,1`). Un `trap` los devuelve a todas (`0-<última>`, lo mismo que sin `cpuset`) al salir, también si algo falla.
+3. **Limita** los contenedores del proyecto a las CPU 0 a 3 (`docker update --cpuset-cpus 0-3`; eran 0 y 1 hasta D-136). Un `trap` los devuelve a todas (`0-<última>`, lo mismo que sin `cpuset`) al salir, también si algo falla.
 4. **Corre** `grafana/k6:2.4.0@sha256:d41bb79c…` con:
    - `--network host` y `--cpuset-cpus 2-<última>`;
    - el usuario del equipo;

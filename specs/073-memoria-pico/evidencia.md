@@ -1,0 +1,76 @@
+# Evidencia: El pico de inicio de periodo con el equipo de despliegue
+
+D-136 corrige D-135: el escenario de carga mide con las 4 CPU del equipo de despliegue (D-36), y no con 2. Además, `datos` y `distributivo` suben a 768 MiB con el heap al 40 %, como `identidad` (D-109).
+
+La spec, el plan y el escenario son los de [`specs/072-escenario-k6`](../072-escenario-k6/). Aquí queda solo la medición válida.
+
+## La corrida en el equipo del autor
+
+- **Fecha:** 2026-12-06.
+- **Perfil:** construido desde la rama `073-memoria-pico`, en un proyecto de Compose aparte (`mdd073pico`), con volúmenes nuevos.
+- **Comando:** `pruebas/k6/medir.sh`, con los valores por defecto.
+- **Máquina:** 12 CPU, 31 GiB y Linux 7.3.6.
+- **Límites:**
+  - el sistema, en las CPU 0 a 3 (4 CPU para los 7 contenedores), con los límites de memoria de `compose.yaml` (3 776 MiB en total);
+  - k6, en las CPU 4 a 11;
+  - la base, con 1.047 docentes: 47 de prueba y 1.000 ficticios.
+- **Usuarios:** 35 Coordinadores, 10 autoridades y 5 de Talento Humano. 1 min de subida, 5 min sostenidos y 30 s de bajada.
+
+### Las metas
+
+| Meta | Umbral | Medido | Resultado |
+|---|---|---|---|
+| Validación en línea, p95 (RNF-REN-01) | < 1000 ms | 307 ms | cumplida |
+| Importación de 1.000 docentes (RNF-REN-01) | < 60000 ms | 1440 ms | cumplida |
+| Usuarios simultáneos (RNF-REN-02) | ≥ 50 | 50 | cumplida |
+| Errores: 5xx o tiempo agotado | < 1 % | 0,00 % de 7.604 | cumplida |
+| Checks: el escenario hace lo que debe | > 99 % | 100 % | cumplida |
+
+### Por acción
+
+| Acción | Peticiones | Mediana | p95 | Máximo |
+|---|---|---|---|---|
+| inicio_sesion | 50 | 51 ms | 142 ms | 223 ms |
+| parciales | 1551 | 43 ms | 135 ms | 597 ms |
+| sugerencia | 1551 | 89 ms | 290 ms | 839 ms |
+| validacion | 1551 | 97 ms | 307 ms | 1216 ms |
+| totales_docente | 1551 | 45 ms | 159 ms | 608 ms |
+| estado | 224 | 95 ms | 356 ms | 667 ms |
+| avance | 224 | 91 ms | 313 ms | 643 ms |
+| carga | 224 | 68 ms | 210 ms | 562 ms |
+| inconsistencias | 224 | 94 ms | 268 ms | 697 ms |
+| consolidado | 224 | 89 ms | 285 ms | 783 ms |
+| estado_cargas | 115 | 7 ms | 24 ms | 44 ms |
+| docentes | 115 | 29 ms | 99 ms | 166 ms |
+
+### La memoria al terminar el pico
+
+Todos los contenedores terminaron en marcha, sin OOM y sin reinicios.
+
+| Contenedor | Antes (512 MiB, runner con 2 CPU) | Ahora | Tope |
+|---|---|---|---|
+| datos | 490 MiB (96 %) | 541 MiB (70 %) | 768 MiB |
+| distributivo | 501 MiB (98 %) | 559 MiB (73 %) | 768 MiB |
+| identidad | 530 MiB | 533 MiB (69 %) | 768 MiB |
+| salida | 262 MiB | 263 MiB (51 %) | 512 MiB |
+| gateway | 230 MiB | 242 MiB (63 %) | 384 MiB |
+| postgres | 168 MiB | 165 MiB (32 %) | 512 MiB |
+
+## Frente a las mediciones con 2 CPU
+
+| | 2 CPU y 512 MiB (D-135) | 4 CPU y 768 MiB (D-136) |
+|---|---|---|
+| Validación: mediana / p95 | 434 / 1.574 ms | 97 / 307 ms |
+| Metas cumplidas | 4 de 5 | 5 de 5 |
+| Margen de memoria de datos / distributivo | 22 / 11 MiB | 227 / 209 MiB |
+
+El detalle con 2 CPU, el diagnóstico y los dos cierres en el runner están en [`specs/072-escenario-k6/evidencia.md`](../072-escenario-k6/evidencia.md).
+
+## El cierre en el runner
+
+Pendiente: se completa con el run de `cierre-ola` sobre esta rama. En el runner de 4 vCPU, k6 comparte las CPU del sistema (D-136), así que la medición es algo pesimista.
+
+## Pendiente
+
+- **La demo:** toma la memoria nueva en el primer despliegue después de fusionar.
+- **Las horas reales:** las da el autor. Se cuentan dentro de las 15 h de la planificación para k6.

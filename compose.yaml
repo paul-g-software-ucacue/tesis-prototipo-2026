@@ -4,8 +4,9 @@
 #
 # Las variables llegan por env_file: .env.ejemplo, versionado y con valores ficticios, y encima un
 # .env opcional que Git ignora. No hay interpolación ${…} en este archivo.
-# Límites de memoria: 3 264 MiB en total para los 7 contenedores, en un equipo de 8 GiB (R-19, D-36).
-# identidad tiene 768 MiB y el heap al 40 %; los demás procesos, 512 MiB y el heap al 60 % (D-109).
+# Límites de memoria: 3 776 MiB en total para los 7 contenedores, en un equipo de 8 GiB (R-19, D-36).
+# identidad, datos y distributivo tienen 768 MiB y el heap al 40 % (D-109, D-136); salida, 512 MiB y
+# el heap al 60 %.
 
 x-variables: &variables
   env_file:
@@ -81,6 +82,15 @@ services:
       context: .
       dockerfile: deploy/docker/java.Dockerfile
       args: { MODULO: "apps:datos", NOMBRE: datos }
+    # D-136: en el pico de inicio de periodo (pruebas/k6) llegaba al 98 % de 512 MiB. Como identidad
+    # (D-109): el heap máximo sigue en unos 300 MiB y MALLOC_ARENA_MAX acota la memoria de malloc.
+    environment:
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=40
+      MALLOC_ARENA_MAX: "2"
+    deploy:
+      resources:
+        limits:
+          memory: 768m
 
   distributivo:
     <<: *proceso
@@ -88,6 +98,15 @@ services:
       context: .
       dockerfile: deploy/docker/java.Dockerfile
       args: { MODULO: "apps:distributivo", NOMBRE: distributivo }
+    # D-136: en el pico de inicio de periodo (pruebas/k6) llegaba al 98 % de 512 MiB. Como identidad
+    # (D-109): el heap máximo sigue en unos 300 MiB y MALLOC_ARENA_MAX acota la memoria de malloc.
+    environment:
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=40
+      MALLOC_ARENA_MAX: "2"
+    deploy:
+      resources:
+        limits:
+          memory: 768m
     volumes:
       # Los archivos del negocio, separados de la base (RNF-POR-01, D-88).
       - archivos:/var/mdd/archivos

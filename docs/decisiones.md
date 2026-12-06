@@ -134,6 +134,7 @@ Este archivo es la **fuente única** de las decisiones que se toman durante el d
 | D-133 | 2026-12-05 | El avance por carrera en el tablero (historia 2 de D-131) entra en el mismo PR que la 1: Generación da las inconsistencias abiertas por carrera en una ruta interna nueva; el Dashboard las junta con los parciales en `GET /api/dashboard/periodos/{periodo}/avance`; la SPA suma los envíos en el tiempo, la puntualidad y las devoluciones por carrera, calculados del recorrido, y el estilo macOS; 8 h más 4 h de la holgura | Aceptada | D-131, D-132 |
 | D-134 | 2026-12-06 | La carga docente en el tablero (historia 3 de D-131) entra con 12 h de la holgura: Generación calcula la carga de cada docente con su carrera base y su límite; el Dashboard la expone en `GET /api/dashboard/periodos/{periodo}/carga`; la SPA la muestra en una tercera pestaña; «fuera de la política» es tener horas asignadas distintas del límite (RN-02, D-75) | Aceptada | D-131, D-133 |
 | D-135 | 2026-12-06 | El escenario de carga del cierre de ola: uno solo (`pruebas/k6/escenario.js`), con k6 2.4.0 en Docker antes que ZAP; puebla el sistema vacío, mide la importación de 1.000 docentes ficticios y 50 usuarios con el sistema en 2 CPU; una meta no cumplida no falla el cierre | Aceptada | D-15, D-19, D-27, D-55 |
+| D-136 | 2026-12-06 | El escenario de carga mide con las 4 CPU del equipo de despliegue (D-36), no con 2; datos y distributivo suben a 768 MiB con el heap al 40 %, como identidad (D-109) | Aceptada | D-15, D-36, D-109, D-135 |
 | ADR-020 | 2026-10-17 | Sesión por inactividad sin estado: token corto que la SPA renueva mientras hay actividad | Aceptada | ADR-014 (claims `nombre` e `inicio`, operación de renovación) |
 
 ---
@@ -3313,3 +3314,38 @@ La raíz del BCE se sacó de la cadena que trae el certificado de firma del auto
 - Horas: 8 h de las 15 h que la planificación tiene para «Medición con k6 de un solo escenario (D-19)». No toma holgura.
 
 **Documentos que hay que poner al día.** `specs/072-escenario-k6`; `specs/009-publicacion-despliegue/contracts/cierre-ola.md` (la fila de k6).
+
+## D-136. El escenario de carga mide con las 4 CPU del equipo de despliegue; datos y distributivo suben a 768 MiB
+
+- **Estado:** Aceptada · **Fecha:** 2026-12-06 · **Decidido por:** autor de la tesis
+- **Origen:** las mediciones de `specs/072-escenario-k6/evidencia.md` y el visto bueno del autor del 2026-12-06 a las recomendaciones («hazlo»)
+- **Corrige a:** D-135, que limitaba el sistema a 2 CPU «como la VM objetivo». Ese tamaño es el de RNF-POR-02 en la ERS, que D-36 reemplazó por un equipo de **4 núcleos y 8 GiB**. El registro prevalece sobre la ERS, pero la aclaración 4 de la spec y D-135 se escribieron con el dato viejo.
+- **Precisa a:** D-36, punto 3 (los límites se suben si una medición lo pide), y D-109 (la misma receta que identidad)
+- **Relacionadas:** D-15, R-19, ADR-008, RNF-REN-01, RNF-REN-02
+
+**Decisión.**
+1. **Las CPU de la medición:** `pruebas/k6/medir.sh` deja el sistema en **4 CPU** (`CPUS_SISTEMA=4`), como el equipo de D-36, y k6 en las demás.
+   - Si la máquina no tiene más de 4, como el runner `ubuntu-latest` de 4 vCPU, el sistema y k6 comparten las CPU. El informe lo dice, y la medición queda algo pesimista.
+   - Otro valor de `CPUS_SISTEMA` es un diagnóstico, y el informe lo marca como corrida de prueba.
+2. **La memoria de datos y distributivo:** pasan de 512 a **768 MiB**, con el heap al **40 %** (el heap máximo queda en unos 300 MiB) y `MALLOC_ARENA_MAX=2`. Se aplica en `compose.yaml` y en `deploy/equipo/compose.demo.yml`.
+   - Los límites suman 3 776 MiB en el perfil consolidado y 3 840 MiB en la demo, sin el túnel. Siguen lejos de la alerta de 7 GiB de R-19.
+3. **Las metas de D-135 no cambian.** Con 4 CPU, la validación en línea cumple 1 s en el p95.
+
+**Por qué.**
+- **Las CPU:** con 2 CPU, la validación tuvo un p95 de 1 574 ms en el equipo del autor y de 1 633 ms en el runner. Con 4 CPU bajó a 236 ms: el cuello de botella era la CPU, no el código. Medir con 2 CPU subestimaba un equipo que D-36 ya fijó en 4.
+- **La memoria:** en el pico, datos terminó en 490 de 512 MiB y distributivo en 501 de 512 MiB. El primer cierre en el runner dio un 79 % de 5xx en esos dos procesos, con fallas inmediatas que encajan con un proceso muerto por memoria. El perfil local no reinicia los contenedores. Es la misma situación que identidad en #224, resuelta con D-109.
+
+**Alternativas.**
+- Mantener 2 CPU y fijar la meta del p95 en 1,6 s: mediría un equipo más chico que el decidido.
+- Un runner más grande de GitHub para separar a k6: tiene costo, y la diferencia se declara en el informe.
+- Subir el heap al 60 % de 768 MiB: más heap no hacía falta. Lo que llenaba el contenedor era lo que no es heap, como en D-109.
+- Agregar `restart: unless-stopped` al perfil local: ocultaría una caída que la medición debe mostrar. La demo ya lo tiene.
+
+**Consecuencias.**
+- `medir.sh` y `escenario.js`: `CPUS_SISTEMA` vale 4 por defecto y k6 comparte las CPU si no hay más.
+- `compose.yaml` y `compose.demo.yml`: 768 MiB y el heap al 40 % para datos y distributivo. La demo los toma en el próximo despliegue.
+- La evidencia de 072 conserva las mediciones con 2 CPU como historia. La medición válida es la de `specs/073-memoria-pico/evidencia.md`.
+
+**Documentos que hay que poner al día.**
+- `specs/072-escenario-k6/` (contrato, research §7 y la aclaración 4, con una nota);
+- `specs/073-memoria-pico/`.
