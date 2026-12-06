@@ -106,4 +106,7 @@ En el runner, la mediana de la validación es de 150 ms y la de la sugerencia, d
 ## Pendiente
 
 - **La demo:** toma la memoria nueva en el primer despliegue después de fusionar.
-- **Las horas reales:** las da el autor. Se cuentan dentro de las 15 h de la planificación para k6.
+
+## Las horas
+
+El escenario de carga completo, con 072 y 073, tomó **12 h** según el autor. Se estimaron 8 h, y la planificación tiene 15 h para «Medición con k6 de un solo escenario (D-19)». El tiempo de 073 está incluido en esas 12 h.

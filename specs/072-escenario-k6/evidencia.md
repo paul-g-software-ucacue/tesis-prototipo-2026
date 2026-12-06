@@ -181,7 +181,7 @@ Frente a los 150 min del job, sobra margen.
 
 | | Estimado | Real |
 |---|---|---|
-| El escenario de carga (D-135) | 8 h de las 15 h de la planificación | según el autor |
+| El escenario de carga (D-135 y D-136, con la feature 073) | 8 h de las 15 h de la planificación | **12 h**, según el autor: dentro de las 15 h de la planificación |
 
 ## Los criterios de terminado
 
