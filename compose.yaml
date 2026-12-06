@@ -42,7 +42,7 @@ x-proceso: &proceso
 
 services:
   postgres:
-    image: postgres:18.7-alpine
+    image: postgres:19.0-alpine
     <<: *variables
     volumes:
       - datos-postgres:/var/lib/postgresql
