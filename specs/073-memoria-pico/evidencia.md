@@ -68,7 +68,40 @@ El detalle con 2 CPU, el diagnóstico y los dos cierres en el runner están en [
 
 ## El cierre en el runner
 
-Pendiente: se completa con el run de `cierre-ola` sobre esta rama. En el runner de 4 vCPU, k6 comparte las CPU del sistema (D-136), así que la medición es algo pesimista.
+[Run 47677889310](https://github.com/paul-g-software-ucacue/tesis-prototipo-2026/actions/runs/47677889310), con `gh workflow run cierre-ola.yml --ref 073-memoria-pico`. El job terminó en verde en 20,5 min:
+
+| Tramo | Duración |
+|---|---|
+| El perfil | 3,9 min |
+| k6, con la población | 7,1 min |
+| ZAP de la SPA | 2,5 min |
+| ZAP de la API | 7 min |
+
+- **Máquina:** `ubuntu-latest`, con 4 CPU, 15,6 GiB y Linux 7.0 en Azure.
+- **Límites:** el sistema en las 4 CPU. **k6 comparte esas mismas CPU**, porque el runner no tiene más (D-136), así que la medición es algo pesimista.
+
+| Meta | Runner, 4 CPU compartidas con k6 | Equipo del autor, 4 CPU y k6 aparte |
+|---|---|---|
+| Validación en línea, p95 < 1000 ms | 436 ms, cumplida | 307 ms, cumplida |
+| Importación de 1.000 docentes < 60000 ms | 1751 ms, cumplida | 1440 ms, cumplida |
+| Usuarios simultáneos ≥ 50 | 50, cumplida | 50, cumplida |
+| Errores < 1 % | 0,00 % de 7.420, cumplida | 0,00 % de 7.604, cumplida |
+| Checks > 99 % | 100 %, cumplida | 100 %, cumplida |
+
+En el runner, la mediana de la validación es de 150 ms y la de la sugerencia, de 138 ms. Ninguna acción pasa de 450 ms en el p95.
+
+**La memoria al terminar** (sin OOM ni reinicios):
+
+| Contenedor | Memoria | Tope |
+|---|---|---|
+| datos | 537 MiB (70 %) | 768 MiB |
+| distributivo | 531 MiB (69 %) | 768 MiB |
+| identidad | 525 MiB (68 %) | 768 MiB |
+| salida | 256 MiB (50 %) | 512 MiB |
+| gateway | 225 MiB (59 %) | 384 MiB |
+| postgres | 161 MiB (31 %) | 512 MiB |
+
+**Conclusión (D-15):** con el equipo de despliegue (4 núcleos, D-36) y la memoria de D-136, el sistema cumple RNF-REN-01 y RNF-REN-02 en las dos máquinas, con margen. En el peor caso, el del runner, el p95 de la validación es de 436 ms, menos de la mitad de la meta. Las metas de D-135 se mantienen.
 
 ## Pendiente
 
