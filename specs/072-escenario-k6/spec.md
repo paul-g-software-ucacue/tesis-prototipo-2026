@@ -21,7 +21,7 @@
 - Q: Si el escenario no cumple una meta, ¿qué pasa con el cierre de ola? → A: El informe la marca como no cumplida y la release se publica igual; el cierre no falla por rendimiento (D-15: medir primero y fijar la meta con lo medido).
 - Q: ¿Qué tasa de errores acepta el pico? → A: Menos del 1 % de las peticiones. Un error es una respuesta 5xx o un tiempo agotado; los avisos de reglas y los 4xx esperados no cuentan.
 - Q: ¿La importación de 1.000 docentes entra en el mismo escenario? → A: Sí, como un paso medido antes del pico, con un archivo de 1.000 docentes ficticios; sigue siendo un solo escenario (D-19) y cubre RNF-REN-01 entero.
-- Q: ¿Cómo se acerca la medición a la VM objetivo (2 vCPU y 4 GB)? → A: En el runner, con los límites de memoria del perfil (R-19) y el sistema limitado a 2 CPU en total; el generador de la carga queda fuera de ese límite. El informe lo dice.
+- Q: ¿Cómo se acerca la medición a la VM objetivo (2 vCPU y 4 GB)? → A: En el runner, con los límites de memoria del perfil (R-19) y el sistema limitado a 2 CPU en total; el generador de la carga queda fuera de ese límite. El informe lo dice. **Corregido por D-136:** el equipo de despliegue es de 4 núcleos y 8 GiB (D-36), así que la medición usa 4 CPU; con 2 CPU queda como historia en evidencia.md.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -79,7 +79,7 @@ Como autor, quiero medir en el mismo cierre, como un paso antes del pico, cuánt
 - **FR-007**: El informe DEBE quedar en la evidencia de la ola (la release), legible sin herramientas especiales, con la máquina en la que corrió y los límites que tenía.
 - **FR-008**: El escenario NO DEBE usar datos personales reales ni secretos reales (RNF-SEG-06, principio IX): solo los datos de prueba ficticios y los valores del ejemplo.
 - **FR-009**: El escenario DEBE poder correrse a mano, fuera del cierre, sobre un perfil local aislado, con el mismo resultado de forma.
-- **FR-010**: Durante la medición, el sistema DEBE correr con los límites de memoria del perfil consolidado (R-19) y con 2 CPU en total, como la VM objetivo; el generador de la carga NO DEBE compartir ese límite.
+- **FR-010**: Durante la medición, el sistema DEBE correr con los límites de memoria del perfil consolidado (R-19) y con 4 CPU en total, como el equipo de despliegue (D-36, D-136); el generador de la carga NO DEBE compartir esas CPU si la máquina tiene más.
 
 ### Key Entities
 

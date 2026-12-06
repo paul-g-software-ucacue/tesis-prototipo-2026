@@ -1,5 +1,7 @@
 # Evidencia: El escenario de carga del cierre de ola
 
+> **Corregido por D-136:** el equipo de despliegue es de 4 núcleos y 8 GiB (D-36), así que la medición usa 4 CPU; con 2 CPU queda como historia en evidencia.md. La memoria de datos y distributivo también cambió. La medición válida está en [`specs/073-memoria-pico/evidencia.md`](../073-memoria-pico/evidencia.md).
+
 RNF-REN-01 y RNF-REN-02 (D-15, D-19, D-135). Las comprobaciones son del 2026-12-06, sobre la rama `072-escenario-k6`, antes del pull request.
 
 ## Comprobaciones

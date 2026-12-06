@@ -4,11 +4,13 @@
 #   pruebas/k6/medir.sh
 # Con el perfil de este repositorio recién levantado (docker compose up -d --wait), y vacío: el
 # escenario lo puebla con los datos de prueba ficticios. Genera los 1.000 docentes ficticios, pone
-# los contenedores del perfil en las CPU 0 y 1 (como la VM objetivo de 2 vCPU; CPUS_SISTEMA) mientras mide, corre
-# k6 en Docker en las demás CPU y, al salir, aunque algo falle, devuelve todas las CPU. Nunca corre
+# los contenedores del perfil en CPUS_SISTEMA CPU (4, como el equipo de despliegue de D-36) mientras
+# mide, corre k6 en Docker en las demás CPU y, al salir, aunque algo falle, devuelve todas las CPU. Si
+# la máquina no tiene CPU de sobra (el runner de 4 vCPU), el sistema y k6 las comparten y el informe
+# lo dice. Nunca corre
 # contra la demo (el proyecto de Compose «mdd») ni contra contenedores de otro directorio.
 # Variables: URL_BASE (http://localhost:8080), SOSTENIDO (5m), META_VALIDACION_MS (1000), CPUS_SISTEMA
-# (2, como la VM objetivo; otro valor es un diagnóstico, no evidencia) y las de
+# (4, como el equipo de D-36; otro valor es un diagnóstico, no evidencia) y las de
 # Compose, como COMPOSE_PROJECT_NAME. La clave de las cuentas *.demo sale de .env o de .env.ejemplo
 # y no se imprime. Termina con 0 si la medición terminó (también si una meta no se cumplió: deja un
 # aviso) y con otro código si no se pudo medir.
@@ -21,7 +23,7 @@ readonly DATOS=backend/servicios/cargas/src/test/resources/cargas/datos-de-prueb
 readonly URL_BASE="${URL_BASE:-http://localhost:8080}"
 readonly SOSTENIDO="${SOSTENIDO:-5m}"
 readonly META_VALIDACION_MS="${META_VALIDACION_MS:-1000}"
-readonly CPUS_SISTEMA="${CPUS_SISTEMA:-2}"
+readonly CPUS_SISTEMA="${CPUS_SISTEMA:-4}"
 
 falla() { echo "medir.sh: $*" >&2; exit 1; }
 
@@ -31,8 +33,11 @@ for herramienta in docker python3 jq curl nproc; do
 done
 cpus=$(nproc)
 [[ $CPUS_SISTEMA =~ ^[1-9][0-9]*$ ]] || falla "CPUS_SISTEMA debe ser un número de CPU."
-((cpus > CPUS_SISTEMA)) || falla "hacen falta más de $CPUS_SISTEMA CPU ($CPUS_SISTEMA para el sistema y al menos 1 para k6); hay $cpus."
-((CPUS_SISTEMA == 2)) || echo "medir.sh: el sistema tendrá $CPUS_SISTEMA CPU, no las 2 de la VM objetivo: es un diagnóstico, no evidencia." >&2
+((cpus >= CPUS_SISTEMA)) || falla "hacen falta al menos $CPUS_SISTEMA CPU para el sistema; hay $cpus."
+((CPUS_SISTEMA == 4)) || echo "medir.sh: el sistema tendrá $CPUS_SISTEMA CPU, no las 4 del equipo de despliegue (D-36): es un diagnóstico, no evidencia." >&2
+# Con CPU de sobra, k6 va aparte; si no (el runner de 4 vCPU), comparte las del sistema.
+aparte=false
+((cpus > CPUS_SISTEMA)) && aparte=true
 curl -s -o /dev/null --max-time 10 "$URL_BASE/actuator/health" \
     || falla "$URL_BASE no responde: ¿está levantado el perfil?"
 
@@ -67,17 +72,24 @@ trap limpiar EXIT
 python3 -I pruebas/k6/generar_docentes.py "$DATOS/06_docentes.csv" "$temporal/docentes.csv"
 chmod -R a+rX "$temporal"
 
-# --- CPUS_SISTEMA CPU (2) para el sistema, las demás para k6 ------------------------------------
+# --- CPUS_SISTEMA CPU (4) para el sistema, las demás para k6 ------------------------------------
 docker update --cpuset-cpus "0-$((CPUS_SISTEMA - 1))" "${contenedores[@]}" >/dev/null
+if $aparte; then
+    cpus_k6="$CPUS_SISTEMA-$((cpus - 1))"
+    donde_k6="k6 en las CPU $CPUS_SISTEMA a $((cpus - 1))"
+else
+    cpus_k6="0-$((cpus - 1))"
+    donde_k6="k6 comparte las mismas CPU, porque la máquina no tiene más: la medición es algo pesimista"
+fi
 memoria=$(awk '/MemTotal/ { printf "%.1f GiB", $2 / 1048576 }' /proc/meminfo)
 MAQUINA="$cpus CPU, $memoria, $(uname -sr)"
-LIMITES="sistema en las CPU 0 a $((CPUS_SISTEMA - 1)) ($CPUS_SISTEMA CPU para los ${#contenedores[@]} contenedores) con los límites de memoria de compose.yaml (R-19); k6 en las CPU $CPUS_SISTEMA a $((cpus - 1))"
+LIMITES="sistema en las CPU 0 a $((CPUS_SISTEMA - 1)) ($CPUS_SISTEMA CPU para los ${#contenedores[@]} contenedores) con los límites de memoria de compose.yaml (R-19); $donde_k6"
 export MAQUINA LIMITES
 
 rm -rf k6 && mkdir -p k6
 echo "Midiendo contra $URL_BASE: $MAQUINA; $LIMITES."
 set +e
-docker run --rm --network host --cpuset-cpus "$CPUS_SISTEMA-$((cpus - 1))" -u "$(id -u):$(id -g)" \
+docker run --rm --network host --cpuset-cpus "$cpus_k6" -u "$(id -u):$(id -g)" \
     -v "$RAIZ:/repo:ro" -v "$RAIZ/k6:/repo/k6" -v "$temporal:/docentes:ro" -w /repo \
     -e MDD_USUARIOS_DEMO_CLAVE -e MAQUINA -e LIMITES \
     -e URL_BASE="$URL_BASE" -e DOCENTES=/docentes/docentes.csv \

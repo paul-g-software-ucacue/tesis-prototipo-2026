@@ -2,7 +2,8 @@
 //
 // Sobre el perfil consolidado recién levantado y vacío: setup() lo puebla por la API con los datos de
 // prueba ficticios y mide la importación de 1.000 docentes ficticios (RNF-REN-01); después, 50
-// usuarios simulan el pico de inicio de periodo (RNF-REN-02): 35 Coordinadores de carrera (la
+// usuarios simulan el pico de inicio de periodo (RNF-REN-02), con el sistema en las 4 CPU del equipo
+// de despliegue (D-36, D-136): 35 Coordinadores de carrera (la
 // validación en línea de una propuesta, RNF-REN-01), 10 autoridades y 5 de Talento Humano. Un error
 // es un 5xx o un tiempo agotado; un 4xx esperado (un 409 de regla dura) no lo es. Una meta no
 // cumplida no aborta: k6 termina con 99 y el informe lo dice (k6/informe-k6.md).
@@ -19,7 +20,7 @@ const URL_BASE = __ENV.URL_BASE || 'http://localhost:8080';
 const CLAVE = __ENV.MDD_USUARIOS_DEMO_CLAVE;
 const SOSTENIDO = __ENV.SOSTENIDO || '5m';
 const META_VALIDACION_MS = Number(__ENV.META_VALIDACION_MS || 1000);
-const CPUS_SISTEMA = __ENV.CPUS_SISTEMA || '2';
+const CPUS_SISTEMA = __ENV.CPUS_SISTEMA || '4';
 const PERIODO = '2026-I';
 const ESPERA_S = 60;
 const DATOS = '../../backend/servicios/cargas/src/test/resources/cargas/datos-de-prueba';
@@ -356,7 +357,7 @@ export function handleSummary(data) {
   if (!midio) {
     lineas.push('', '> **No se midió:** la población no terminó (ver el paso que falló en `k6/salida.txt`). Ninguna meta tiene datos.');
   }
-  if (SOSTENIDO !== '5m' || META_VALIDACION_MS !== 1000 || CPUS_SISTEMA !== '2') {
+  if (SOSTENIDO !== '5m' || META_VALIDACION_MS !== 1000 || CPUS_SISTEMA !== '4') {
     lineas.push('', `> **Corrida de prueba, no vale como evidencia:** tramo sostenido de ${SOSTENIDO}, meta de validación de ${META_VALIDACION_MS} ms y ${CPUS_SISTEMA} CPU para el sistema.`);
   }
   lineas.push('', '## Metas', '', '| Meta | Umbral | Medido | Resultado |', '|---|---|---|---|');
