@@ -268,8 +268,8 @@ description: "Tareas de F02-H03: ver el estado del periodo"
 - [X] T048 Correr las comprobaciones de la SPA en `node:24-bookworm-slim`: prettier, `tsc -b`, eslint y vitest. Luego `git checkout -- frontend/*.tsbuildinfo`.
 - [X] T049 Correr `deploy/probar_estado_periodo.sh` y todos los `deploy/probar_*.sh` en el perfil consolidado aislado (`COMPOSE_PROJECT_NAME=mdd069prueba`); después, `down -v`. Nunca sobre el perfil local del autor ni sobre `/opt/mdd`.
 - [X] T050 Correr Gitleaks sobre los cambios. Escribir `specs/069-estado-periodo/evidencia.md` con los resultados de T045–T049 y marcar las tareas.
-- [ ] T051 Abrir el PR con «F02-H03 · Ver el estado del periodo», sin `Closes` (lo lleva el PR de evidencia). Esperar los checks y fusionar **solo con la aprobación del autor**.
-- [ ] T052 Con la aprobación del autor y después del despliegue:
+- [X] T051 Abrir el PR con «F02-H03 · Ver el estado del periodo», sin `Closes` (lo lleva el PR de evidencia). Esperar los checks y fusionar **solo con la aprobación del autor**.
+- [X] T052 Con la aprobación del autor y después del despliegue:
   - comprobar la demostración en solo lectura: el 401 por Caddy y los textos en el bundle;
   - el autor hace el quickstart §3 (SC-001);
   - abrir el PR de evidencia con `Closes #34`.
