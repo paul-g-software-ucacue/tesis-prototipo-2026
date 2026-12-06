@@ -88,6 +88,8 @@ Hay 50 usuarios en el tramo sostenido, en tres perfiles. Cada uno es un escenari
 
 ## 7. Dos CPU para el sistema y el generador aparte
 
+> **Corregido por D-136:** el equipo de despliegue es de 4 núcleos y 8 GiB (D-36), así que la medición usa 4 CPU; con 2 CPU queda como historia en evidencia.md. Con 4 vCPU en el runner, k6 comparte las CPU del sistema.
+
 - **Decisión:** `medir.sh` pone los contenedores del perfil en las CPU 0 y 1 con `docker update --cpuset-cpus 0,1`, durante la corrida. Al terminar los devuelve a todas, con un `trap`, para que ZAP no corra limitado. El contenedor de k6 va en las demás CPU (`--cpuset-cpus 2-…`). Los límites de memoria de `compose.yaml` (R-19: 3 264 MiB en total) no cambian.
 - **Por qué:**
   - Un `cpuset` común reparte 2 CPU entre todos los contenedores, como en la VM de 2 vCPU. `--cpus` es por contenedor y daría 2 a cada uno.
