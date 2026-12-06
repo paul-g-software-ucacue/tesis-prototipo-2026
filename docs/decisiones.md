@@ -133,6 +133,7 @@ Este archivo es la **fuente única** de las decisiones que se toman durante el d
 | D-132 | 2026-12-05 | El recorrido del periodo en el tablero: Validación OCS calcula los tramos de cada etapa con su plazo y los eventos con su rol en una ruta interna nueva; Usuarios da los nombres de las cuentas en otra; las rutas internas de firmas por versión y de carreras suman campos opcionales; el Dashboard lo arma en `GET /api/dashboard/periodos/{periodo}/recorrido`; la unidad y la carrera filtran en la SPA, que suma `@mui/x-charts` 9.18.1 y `@mui/x-tree-view` 9.18.0 en una ruta diferida | Aceptada | D-130, D-131 |
 | D-133 | 2026-12-05 | El avance por carrera en el tablero (historia 2 de D-131) entra en el mismo PR que la 1: Generación da las inconsistencias abiertas por carrera en una ruta interna nueva; el Dashboard las junta con los parciales en `GET /api/dashboard/periodos/{periodo}/avance`; la SPA suma los envíos en el tiempo, la puntualidad y las devoluciones por carrera, calculados del recorrido, y el estilo macOS; 8 h más 4 h de la holgura | Aceptada | D-131, D-132 |
 | D-134 | 2026-12-06 | La carga docente en el tablero (historia 3 de D-131) entra con 12 h de la holgura: Generación calcula la carga de cada docente con su carrera base y su límite; el Dashboard la expone en `GET /api/dashboard/periodos/{periodo}/carga`; la SPA la muestra en una tercera pestaña; «fuera de la política» es tener horas asignadas distintas del límite (RN-02, D-75) | Aceptada | D-131, D-133 |
+| D-135 | 2026-12-06 | El escenario de carga del cierre de ola: uno solo (`pruebas/k6/escenario.js`), con k6 2.4.0 en Docker antes que ZAP; puebla el sistema vacío, mide la importación de 1.000 docentes ficticios y 50 usuarios con el sistema en 2 CPU; una meta no cumplida no falla el cierre | Aceptada | D-15, D-19, D-27, D-55 |
 | ADR-020 | 2026-10-17 | Sesión por inactividad sin estado: token corto que la SPA renueva mientras hay actividad | Aceptada | ADR-014 (claims `nombre` e `inicio`, operación de renovación) |
 
 ---
@@ -3277,3 +3278,38 @@ La raíz del BCE se sacó de la cadena que trae el certificado de firma del auto
 - La evidencia registra las horas reales frente a las 12 h.
 
 **Documentos que hay que poner al día.** `specs/071-carga-docente`.
+
+## D-135. El escenario de carga del cierre de ola: uno solo, en Docker y antes que ZAP; puebla, importa 1.000 docentes y simula 50 usuarios con el sistema en 2 CPU
+
+- **Estado:** Aceptada · **Fecha:** 2026-12-06 · **Decidido por:** autor de la tesis
+- **Origen:** pedido del autor del 2026-12-06, después del tag `ola-4` («empieza por el k6»), y las cuatro aclaraciones de `specs/072-escenario-k6/spec.md`
+- **Precisa a:** D-15 (cómo se mide y qué metas se fijan), D-19 («un escenario de k6») y el contrato del cierre de B00-H08 (D-55), que dejaba k6 opcional
+- **Relacionadas:** D-27, D-60, D-81, R-19, RNF-REN-01, RNF-REN-02, RNF-SEG-06, principio IX de la constitución
+
+**Decisión.**
+- **Un solo escenario** para todos los cierres: `pruebas/k6/escenario.js`. El cierre ya no busca `pruebas/k6/<tag>.js`: corre siempre.
+- **k6 2.4.0 en Docker,** fijado por *digest*, con `pruebas/k6/medir.sh`. Se quitan las acciones de Grafana. Corre antes que ZAP, sobre la base recién levantada.
+- **La población la hace el `setup()`** por la API, sin leer la base: comprueba que el sistema está vacío; sube y confirma las 10 cargas de prueba; importa los docentes; asigna la política de 2026-I y una carrera a cada coordinador; crea el distributivo. Si un paso falla, no mide.
+- **La importación medida:** 1.000 docentes ficticios generados en cada corrida, copias de filas válidas de `06_docentes.csv` con pasaporte `K6NNNN` (no cédulas, que podrían ser de personas reales), desde la subida hasta la confirmación. El pico trabaja después con los 1.047 docentes.
+- **El pico:** 50 usuarios con `ramping-vus` (1 min de subida, 5 min sostenidos, 30 s de bajada): 35 Coordinadores (sugerencia, propuesta y totales), 10 autoridades (estado, avance, carga, inconsistencias y consolidado) y 5 de Talento Humano (cargas y docentes), con pausas de 5 a 20 s.
+- **Un error** es un 5xx o un tiempo agotado. Los 4xx esperados (un 409 de regla dura, una advertencia) no lo son.
+- **Las metas:** la validación en línea con p95 < 1 s y la importación < 60 s (RNF-REN-01); al menos 50 usuarios simultáneos (RNF-REN-02); errores < 1 %. Además, los checks > 99 %, para que un escenario roto (por ejemplo, todo 403) no parezca cumplido.
+- **Una meta no cumplida no falla el cierre:** el informe la marca y `medir.sh` deja un aviso. La población o Docker que fallan sí fallan el paso, y la release se publica igual (`evidencia` con `if: always()`).
+- **Dos CPU para el sistema:** durante la medición los contenedores del perfil van en las CPU 0 y 1 (`docker update --cpuset-cpus`), y k6 en las demás. Los límites de memoria de R-19 no cambian. El informe dice la máquina y los límites.
+- **El informe** queda en `k6/` (HTML del panel de k6, Markdown con las metas y JSON), en el artefacto del cierre y en el resumen del run.
+
+**Por qué.** D-19 y D-27 ya comprometían el escenario, y desde la ola 4 el MVP está completo: un escenario por ola no tiene sentido. La población por la API mantiene los límites de los procesos y deja la corrida a mano en un comando. Las 2 CPU acercan la medición a la VM objetivo (RNF-POR-02) sin otra infraestructura.
+
+**Alternativas.**
+- Un script por ola (`ola-N.js`): duplica sin ganar nada.
+- Las acciones de Grafana: sin control de CPU y no sirven para correr a mano.
+- Fallar el cierre si una meta no se cumple: D-15 pide medir primero y fijar la meta con lo medido.
+- Medir con el runner sin límites: más CPU que la VM objetivo.
+- Dejar la importación fuera: RNF-REN-01 quedaría a medias.
+
+**Consecuencias.**
+- `cierre-ola.yml`: k6 siempre y antes que ZAP; ZAP corre aunque k6 falle; el artefacto sube `k6/`.
+- `k6/` en `.gitignore`.
+- Horas: 8 h de las 15 h que la planificación tiene para «Medición con k6 de un solo escenario (D-19)». No toma holgura.
+
+**Documentos que hay que poner al día.** `specs/072-escenario-k6`; `specs/009-publicacion-despliegue/contracts/cierre-ola.md` (la fila de k6).

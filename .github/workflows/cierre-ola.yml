@@ -1,4 +1,5 @@
-# Cierre de ola: OWASP ZAP (RNF-SEG-04), k6 (D-15) y la evidencia de la ola como release.
+# Cierre de ola: el escenario de carga con k6 (D-15, D-135), OWASP ZAP (RNF-SEG-04) y la evidencia de
+# la ola como release.
 # Se lanza al crear el tag ola-N o a mano. No bloquea pull requests.
 # Desde B00-H08 (D-55) no depende de una URL pública ni del equipo de demostración: levanta el perfil
 # consolidado en el runner, con los valores ficticios de .env.ejemplo, y escanea ese sistema
@@ -29,7 +30,19 @@ jobs:
         shell: bash
         run: docker compose build && docker compose up -d --wait
 
+      # El escenario de carga (D-135), siempre y antes que ZAP, sobre la base recién levantada: la puebla,
+      # mide la importación de 1.000 docentes y 50 usuarios con el sistema en 2 CPU. Una meta no cumplida
+      # deja un aviso y no falla el paso; la población o Docker que fallan, sí.
+      - name: Escenario de carga (k6)
+        shell: bash
+        run: |
+          estado=0
+          pruebas/k6/medir.sh || estado=$?
+          [[ -f k6/informe-k6.md ]] && cat k6/informe-k6.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$estado"
+
       - name: ZAP · SPA
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           mkdir -m 777 -p zap
@@ -39,6 +52,7 @@ jobs:
 
       # Un escaneo por contrato que exista (sin comun/), con el token de autor.prueba del perfil local.
       - name: ZAP · API de cada contrato
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           clave=$(grep -E '^MDD_USUARIO_PRUEBA_CLAVE=' .env.ejemplo | cut -d= -f2-)
@@ -61,35 +75,13 @@ jobs:
           done
           exit "$estado"
 
-      # La carga de la ola (D-15) necesita datos de olas posteriores: sin script, se omite con un aviso.
-      - id: k6
-        name: ¿Hay escenario de carga para esta ola?
-        shell: bash
-        run: |
-          script="pruebas/k6/${GITHUB_REF_NAME}.js"
-          if [[ -f $script ]]; then
-            echo "script=$script" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::Sin $script: k6 se omite en este cierre."
-          fi
-      - if: steps.k6.outputs.script != ''
-        uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0
-      - if: steps.k6.outputs.script != ''
-        uses: grafana/run-k6-action@4082a08c7e40cf6d65863911077dfb60ae0a4f04 # v1.5.0
-        env:
-          URL_BASE: http://localhost:8080
-          K6_WEB_DASHBOARD: "true"
-          K6_WEB_DASHBOARD_EXPORT: informe-k6.html
-        with:
-          path: ${{ steps.k6.outputs.script }}
-
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: zap-k6
           path: |
             zap/
-            informe-k6.html
+            k6/
           if-no-files-found: warn
 
   evidencia:
