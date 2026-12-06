@@ -88,6 +88,32 @@ docker run --rm --network host --cpuset-cpus "$CPUS_SISTEMA-$((cpus - 1))" -u "$
 codigo=${PIPESTATUS[0]}
 set -e
 
+# --- Cómo terminaron los contenedores: un proceso caído explica los errores del informe -------------
+caidos=()
+{
+    echo
+    echo '## Los contenedores al terminar'
+    echo
+    echo '| Contenedor | Estado | Sin memoria (OOM) | Reinicios | Código de salida | Memoria |'
+    echo '|---|---|---|---|---|---|'
+    for contenedor in "${contenedores[@]}"; do
+        IFS=$'\t' read -r nombre estado oom reinicios salida < <(docker inspect -f \
+            '{{.Name}}{{"\t"}}{{.State.Status}}{{"\t"}}{{.State.OOMKilled}}{{"\t"}}{{.RestartCount}}{{"\t"}}{{.State.ExitCode}}' \
+            "$contenedor")
+        nombre=${nombre#/}
+        memoria='—'
+        [[ $estado == running ]] && memoria=$(docker stats --no-stream --format '{{.MemUsage}}' "$contenedor")
+        echo "| $nombre | $estado | $oom | $reinicios | $salida | $memoria |"
+        if [[ $estado != running || $oom == true || $reinicios != 0 ]]; then
+            caidos+=("$nombre")
+            docker logs --tail 80 "$contenedor" >"k6/registro-$nombre.txt" 2>&1 || true
+        fi
+    done
+} >>k6/informe-k6.md
+if ((${#caidos[@]} > 0)); then
+    echo "::warning::Contenedores que no terminaron sanos: ${caidos[*]} (ver k6/informe-k6.md y k6/registro-*.txt)."
+fi
+
 case $codigo in
     0) echo "Todas las metas se cumplieron." ;;
     99)

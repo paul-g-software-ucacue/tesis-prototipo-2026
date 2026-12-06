@@ -319,13 +319,16 @@ function valor(data, metrica, estadistica) {
   return m && m.values && m.values[estadistica] !== undefined ? m.values[estadistica] : null;
 }
 
+// Sin muestras (por ejemplo, si la población abortó) no hay meta cumplida ni no cumplida: «sin datos».
 function cumplida(data, metrica) {
   const m = data.metrics[metrica];
-  if (!m || !m.thresholds) return null;
+  if (!m || !m.thresholds || !m.values) return null;
+  const muestras = m.values.count ?? (m.values.passes ?? 0) + (m.values.fails ?? 0);
+  if (!muestras) return null;
   return Object.values(m.thresholds).every((t) => t.ok);
 }
 
-const ms = (x) => (x === null ? '—' : `${Math.round(x)} ms`);
+const ms = (x) => (x === null || x === undefined ? '—' : `${Math.round(x)} ms`);
 const pct = (x) => (x === null ? '—' : `${(x * 100).toFixed(2)} %`);
 const estado = (ok) => (ok === null ? 'sin datos' : ok ? 'cumplida' : 'no cumplida');
 
@@ -333,10 +336,11 @@ export function handleSummary(data) {
   const usuarios = valor(data, 'vus', 'max');
   const validacion = valor(data, 'http_req_duration{accion:validacion}', 'p(95)');
   const importada = valor(data, 'importacion_docentes', 'max');
+  const midio = (valor(data, 'iterations', 'count') ?? 0) > 0;
   const metas = [
     ['Validación en línea, p95 (RNF-REN-01)', `< ${META_VALIDACION_MS} ms`, ms(validacion), cumplida(data, 'http_req_duration{accion:validacion}')],
     [`Importación de ${CANTIDAD_FICTICIOS} docentes (RNF-REN-01)`, '< 60000 ms', ms(importada), cumplida(data, 'importacion_docentes')],
-    ['Usuarios simultáneos (RNF-REN-02)', '≥ 50', usuarios === null ? '—' : String(usuarios), usuarios === null ? null : usuarios >= 50],
+    ['Usuarios simultáneos (RNF-REN-02)', '≥ 50', usuarios === null ? '—' : String(usuarios), !midio || usuarios === null ? null : usuarios >= 50],
     ['Errores: 5xx o tiempo agotado (D-135)', '< 1 %', pct(valor(data, 'errores', 'rate')), cumplida(data, 'errores')],
     ['Checks: el escenario hace lo que debe (D-135)', '> 99 %', pct(valor(data, 'checks', 'rate')), cumplida(data, 'checks')],
   ];
@@ -349,11 +353,14 @@ export function handleSummary(data) {
     `- **Máquina:** ${__ENV.MAQUINA || 'desconocida'}`,
     `- **Límites:** ${__ENV.LIMITES || 'desconocidos'}`,
   ];
+  if (!midio) {
+    lineas.push('', '> **No se midió:** la población no terminó (ver el paso que falló en `k6/salida.txt`). Ninguna meta tiene datos.');
+  }
   if (SOSTENIDO !== '5m' || META_VALIDACION_MS !== 1000 || CPUS_SISTEMA !== '2') {
     lineas.push('', `> **Corrida de prueba, no vale como evidencia:** tramo sostenido de ${SOSTENIDO}, meta de validación de ${META_VALIDACION_MS} ms y ${CPUS_SISTEMA} CPU para el sistema.`);
   }
   lineas.push('', '## Metas', '', '| Meta | Umbral | Medido | Resultado |', '|---|---|---|---|');
-  for (const [meta, umbral, medido, ok] of metas) lineas.push(`| ${meta} | ${umbral} | ${medido} | ${estado(ok)} |`);
+  for (const [meta, umbral, medido, ok] of metas) lineas.push(`| ${meta} | ${umbral} | ${ok === null ? "—" : medido} | ${estado(ok)} |`);
   lineas.push('', '## Por acción', '', '| Acción | Peticiones | Mediana | p95 | Máximo | Errores |', '|---|---|---|---|---|---|');
   for (const accion of ACCIONES) {
     const metrica = `http_req_duration{accion:${accion}}`;

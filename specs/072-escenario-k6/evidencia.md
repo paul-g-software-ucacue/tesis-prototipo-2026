@@ -75,7 +75,28 @@ En total hubo 6.566 peticiones en el pico y 1.635 iteraciones, sin ningún error
 - **Para fijar la meta con lo medido (D-15), la decisión es del autor.** Hay tres caminos:
   1. Aceptar la marca de 1,6 s en el p95 con 2 CPU y 50 usuarios activos, y dejar la meta de 1 s para el p50.
   2. Reducir el costo de la validación o de la sugerencia, lo que sería una feature nueva.
-  3. Repetir la medición en el runner de 4 vCPU (T020) antes de decidir.
+  3. Repetir la medición en el runner (T020) antes de decidir. El runner también deja el sistema en 2 CPU, así que confirma que el número se repite en otro hardware, no la capacidad. Para la capacidad está el diagnóstico con 4 CPU, más abajo.
+
+## El diagnóstico con 4 CPU
+
+Para saber si el p95 de la validación es un problema de CPU o de código, se repitió la corrida completa con 4 CPU para el sistema (`CPUS_SISTEMA=4`). Se hizo en un perfil limpio (`mdd072cpu4`), con todo lo demás igual. **No es evidencia de RNF-REN-02**, porque la VM objetivo tiene 2 vCPU; el informe la marca como corrida de prueba.
+
+| | 2 CPU (la VM objetivo) | 4 CPU (diagnóstico) |
+|---|---|---|
+| Validación en línea: mediana / p95 | 434 / **1.574 ms** | 91 / **236 ms** |
+| Sugerencia: mediana / p95 | 425 / 1.533 ms | 86 / 221 ms |
+| Estado del periodo: p95 | 1.403 ms | 237 ms |
+| Importación de 1.000 docentes | 1,7 s | 1,3 s |
+| Peticiones del pico | 6.566 | 7.665 |
+| Errores | 0 % | 0 % |
+| Metas | 4 de 5 | 5 de 5 |
+
+- **El cuello de botella es la CPU, no una operación lenta.** Con el doble de CPU, el p95 cae a una séptima parte, no a la mitad. Con 2 CPU, los 7 contenedores están saturados y las peticiones hacen cola. Con 4, no hay cola, y todas las acciones quedan por debajo de 300 ms en el p95.
+- **Para la meta (D-15):**
+  - con 2 vCPU y 50 usuarios activos, la validación cumple 1 s en la mediana, pero no en el p95;
+  - con 4 vCPU cumple holgada en el p95.
+  
+  La decisión es del autor: fijar la meta con 2 vCPU en el p50, o recomendar 4 vCPU para el pico de inicio de periodo.
 
 ## Los casos de quickstart §2 (T016)
 
