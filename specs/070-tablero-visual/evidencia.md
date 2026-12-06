@@ -91,7 +91,15 @@ Las dos historias tomaron unas 10 h menos que lo estimado, que vuelven a la holg
 
 ## El equipo de demostración
 
-**Pendiente:** después de fusionar y desplegar, en solo lectura:
+Verificado el 2026-12-06 en solo lectura, después de fusionar el #314 (`8a02e535`). Todo el CI del #314 pasó, también `perfil-consolidado`, que corre `probar_estado_periodo.sh` en GitHub, con los pasos 0 a 18. «Imágenes» falló la primera vez al bajar dependencias, porque el repositorio respondió 429 (demasiadas solicitudes), y pasó al repetirlo. Como `main` había avanzado con el #313, la rama se puso al día y el CI volvió a pasar entero antes de fusionar.
 
-- sin token, `GET /api/dashboard/periodos/2026-I/recorrido` por Caddy responde 401;
-- el paquete de la SPA trae «Tablero».
+| Comprobación | Resultado |
+|---|---|
+| El despliegue | `mdd-actualizar` desplegó `8a02e535` a las 09:55 UTC: «Sano en 54 s» en GitHub Deployments (`demostracion`). Los ocho contenedores, en `*-8a02e5350bf6` y sanos |
+| Las rutas públicas | Por Caddy (`mdd.localhost`) y sin token, `GET /api/dashboard/periodos/2026-I/recorrido` y `…/avance` responden 401 `SEGURIDAD_NO_AUTENTICADO`: llegan al gateway, como las demás rutas del Dashboard |
+| Las rutas internas | Por Caddy y sin token, `/interno/validacionocs/periodos/2026-I/recorrido`, `/interno/generacion/periodos/2026-I/inconsistencias/por-carrera` y `/interno/usuarios/nombres` responden 401: el gateway no las deja pasar |
+| La SPA | El paquete desplegado trae «Tablero», «Avance por carrera», «Etapas y aprobaciones», «Métricas del tablero», «Parciales por estado», «Inconsistencias por carrera», «Recorrido del distributivo», las consultas a `/recorrido` y `/avance`, y la búsqueda del periodo con distributivo. Se revisó dentro del contenedor del frontend, porque la raíz del sitio pide la clave de Caddy |
+| La carga diferida | Los gráficos y el árbol (`MuiPieChart`, `MuiRichTreeView`) están solo en `Tablero-*.js` (444 KB), no en el paquete inicial |
+| 2026-I en la demo | Es el único periodo con distributivo: EN_CONSOLIDACION, con 8 envíos de parcial de 7 carreras, 1 devolución y 2 pasos de etapa. Con una sesión, el inicio del Vicerrector abriría el tablero en 2026-I, con esos envíos, la devolución y las etapas. Esto se **deduce** de la base (consultas de solo lectura) y de las pruebas; verlo exige una sesión |
+| La bitácora | No hay entradas del servicio `dashboard` |
+| El quickstart | **Pendiente.** Exige una sesión de la demo, cuyas claves están solo en el equipo. Con `vicerrectorado.demo`, entrar y ver que el inicio es el tablero en 2026-I, con las dos pestañas; con `coordinacion.demo`, ver que su inicio es el de siempre |

@@ -133,7 +133,7 @@ description: "Tareas de la historia 1 del tablero visual (D-131, D-132)"
 - [X] T032 Correr las de la SPA en `node:24-bookworm-slim` (prettier, `tsc -b`, eslint, vitest) y Playwright entero; comprobar con `vite build` que los gráficos quedan en el pedazo de `/tablero` y no en el inicial. `git checkout -- frontend/*.tsbuildinfo`.
 - [X] T033 Correr todos los `deploy/probar_*.sh` del workflow en el perfil aislado `COMPOSE_PROJECT_NAME=mdd070prueba` y bajarlo con `down -v`. Nunca sobre el perfil local del autor ni sobre `/opt/mdd`.
 - [X] T034 Correr Gitleaks sobre los cambios y escribir `specs/070-tablero-visual/evidencia.md` con los resultados, las horas reales frente a las 18 h + 12 h de D-131 y D-133, y marcar las tareas.
-- [ ] T035 Abrir el PR «Tablero · Etapas y aprobaciones y avance por carrera» (sin `Closes`); fusionar **solo con la aprobación del autor**; después del despliegue y con su aprobación, el PR de evidencia.
+- [X] T035 Abrir el PR «Tablero · Etapas y aprobaciones y avance por carrera» (sin `Closes`); fusionar **solo con la aprobación del autor**; después del despliegue y con su aprobación, el PR de evidencia.
 
 ---
 
