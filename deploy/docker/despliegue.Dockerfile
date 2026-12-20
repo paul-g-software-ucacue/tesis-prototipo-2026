@@ -4,7 +4,7 @@
 # El equipo lo extrae con «docker create» y «docker cp <id>:/paquete»; nunca se ejecuta.
 # Ejemplo: docker build -f deploy/docker/despliegue.Dockerfile --build-arg REVISION=$(git rev-parse HEAD) .
 
-FROM busybox:1.38@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4 AS version
+FROM busybox:1.38@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5 AS version
 ARG REVISION
 RUN test -n "${REVISION}" && printf '%s\n' "${REVISION}" > /VERSION
 
